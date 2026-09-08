@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Analyze SPF, DKIM, and DMARC records for any domain. Get security scores and recommendations.">
+    <title>MailGuard Pro — Email Authentication Analyzer</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .font-grotesk { font-family: 'Space Grotesk', sans-serif; }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #a78bfa 50%, #f472b6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(108, 99, 255, 0.3);
+            transform: translateY(-8px);
+            box-shadow: 0 20px 60px rgba(108, 99, 255, 0.2);
+        }
+
+        .glow-orbe {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            animation: float 8s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -30px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.9); }
+        }
+
+        .input-modern {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 18px 24px;
+            color: white;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+            width: 100%;
+        }
+
+        .input-modern:focus {
+            outline: none;
+            border-color: #6c63ff;
+            box-shadow: 0 0 40px rgba(108, 99, 255, 0.3);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .btn-modern {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 16px;
+            padding: 18px 32px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 20px rgba(108, 99, 255, 0.4);
+            white-space: nowrap;
+        }
+
+        .btn-modern:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 40px rgba(108, 99, 255, 0.6);
+        }
+
+        .btn-modern:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 1s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-delay-1 { animation-delay: 0.2s; }
+        .animate-delay-2 { animation-delay: 0.4s; }
+        .animate-delay-3 { animation-delay: 0.6s; }
+
+        /* Loading Spinner */
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(108, 99, 255, 0.15);
+            border-top: 5px solid #6c63ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(8, 8, 15, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-text {
+            color: #a78bfa;
+            font-size: 1.2rem;
+            font-weight: 600;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .loading-steps {
+            color: #6b7280;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-[#0a0a0f] min-h-screen overflow-x-hidden">
+
+    <!-- Floating Orbs -->
+    <div class="glow-orbe w-96 h-96 bg-purple-600/20 -top-20 -right-20"></div>
+    <div class="glow-orbe w-72 h-72 bg-blue-600/20 bottom-0 -left-20" style="animation-delay: 2s;"></div>
+    <div class="glow-orbe w-64 h-64 bg-pink-600/10 top-1/2 left-1/2" style="animation-delay: 4s;"></div>
+
+    <!-- LOADING OVERLAY -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">
+            <i class="fas fa-shield-halved mr-2"></i>
+            Analyzing Domain
+        </div>
+        <div class="loading-steps" id="loadingStatus">
+            Initializing analyzers...
+        </div>
+    </div>
+
+    <div class="relative z-10 min-h-screen flex items-center justify-center px-4">
+        <div class="max-w-6xl w-full">
+
+            <!-- Header -->
+            <div class="text-center mb-16 animate-fade-in">
+                <div class="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-white/5 border border-white/10 mb-8">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-sm text-gray-300">Live DNS Analysis Engine</span>
+                </div>
+
+                <h1 class="text-6xl md:text-7xl font-bold font-grotesk gradient-text mb-6">
+                    MailGuard Pro
+                </h1>
+
+                <p class="text-xl text-gray-400 max-w-2xl mx-auto mb-12">
+                    Analyze SPF, DKIM, and DMARC records. Get security scores,
+                    find misconfigurations, and plan your DMARC rollout.
+                </p>
+
+                <!-- Search Form -->
+                <form action="/check" method="POST" class="max-w-2xl mx-auto mb-16" id="analyzeForm">
+                    <div class="flex gap-4 flex-col md:flex-row">
+                        <input type="text" name="domain"
+                               class="input-modern flex-1"
+                               placeholder="Enter domain (e.g., google.com)"
+                               required
+                               aria-label="Domain name to analyze"
+                               autocomplete="off"
+                               spellcheck="false">
+                        <button type="submit" class="btn-modern text-white" id="analyzeBtn" aria-label="Analyze domain">
+                            <i class="fas fa-magnifying-glass mr-2"></i>
+                            <span id="btnText">Analyze</span>
+                        </button>
+                    </div>
+
+                    {% if error %}
+                    <div class="mt-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400" role="alert">
+                        <i class="fas fa-exclamation-circle mr-2"></i>{{ error }}
+                    </div>
+                    {% endif %}
+                </form>
+            </div>
+
+            <!-- Feature Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="glass-card p-8 animate-fade-in animate-delay-1">
+                    <div class="text-4xl mb-4">📧</div>
+                    <h3 class="text-xl font-bold text-white mb-3">SPF Analysis</h3>
+                    <p class="text-gray-400">
+                        Check sender policy framework, detect permissive records,
+                        and count DNS lookups against RFC limits.
+                    </p>
+                </div>
+
+                <div class="glass-card p-8 animate-fade-in animate-delay-2">
+                    <div class="text-4xl mb-4">🔐</div>
+                    <h3 class="text-xl font-bold text-white mb-3">DKIM Verification</h3>
+                    <p class="text-gray-400">
+                        Probe selectors, validate key strength,
+                        and detect testing-mode misconfigurations.
+                    </p>
+                </div>
+
+                <div class="glass-card p-8 animate-fade-in animate-delay-3">
+                    <div class="text-4xl mb-4">🛡️</div>
+                    <h3 class="text-xl font-bold text-white mb-3">DMARC Rollout</h3>
+                    <p class="text-gray-400">
+                        Generate a phased plan to move from monitoring
+                        to full enforcement without breaking legitimate email.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-3 gap-6 mt-16">
+                <div class="text-center">
+                    <div class="text-3xl font-bold text-white">9+</div>
+                    <div class="text-gray-500 text-sm">Analyzers</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-3xl font-bold text-white">30+</div>
+                    <div class="text-gray-500 text-sm">Checks</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-3xl font-bold text-white">100%</div>
+                    <div class="text-gray-500 text-sm">Open Source</div>
+                </div>
+            </div>
+
+            <!-- Links -->
+            <div class="text-center mt-16">
+                <a href="/learn" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 transition-all">
+                    <i class="fas fa-book mr-2"></i>
+                    Learn Email Authentication
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('analyzeForm').addEventListener('submit', function(e) {
+            // Show loading overlay
+            document.getElementById('loadingOverlay').classList.add('active');
+
+            // Disable button
+            const btn = document.getElementById('analyzeBtn');
+            btn.disabled = true;
+            document.getElementById('btnText').textContent = 'Analyzing...';
+
+            // Update status messages
+            const statuses = [
+                'Initializing analyzers...',
+                'Querying DNS records...',
+                'Parsing SPF mechanisms...',
+                'Checking DKIM selectors...',
+                'Reading DMARC policy...',
+                'Calculating scores...',
+                'Generating recommendations...'
+            ];
+
+            let statusIndex = 0;
+            const statusInterval = setInterval(() => {
+                statusIndex++;
+                if (statusIndex < statuses.length) {
+                    document.getElementById('loadingStatus').textContent = statuses[statusIndex];
+                } else {
+                    clearInterval(statusInterval);
+                }
+            }, 1500);
+        });
+    </script>
+
+</body>
+</html>
