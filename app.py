@@ -339,5 +339,28 @@ def ratelimit_handler(e):
     return render_template("index.html", error="Rate limit exceeded. Please wait."), 429
 
 
+@app.route("/email-analyzer")
+def email_analyzer_page():
+    """Page for analyzing email content."""
+    return render_template("email_analyzer.html")
+
+
+@app.route("/analyze-email", methods=["POST"])
+def analyze_email_route():
+    """Analyze raw email content."""
+    from email_checker.email_analyzer import analyze_email
+
+    raw_email = request.form.get("raw_email", "")
+
+    if not raw_email or len(raw_email) < 10:
+        return render_template(
+            "email_analyzer.html", error="Please paste a valid raw email."
+        )
+
+    result = analyze_email(raw_email)
+
+    return render_template("email_results.html", result=result)
+
+
 if __name__ == "__main__":
     app.run(debug=True, host="127.0.0.1", port=5002)

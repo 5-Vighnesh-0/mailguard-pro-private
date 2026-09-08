@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Analyzer — MailGuard Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #a78bfa 50%, #f472b6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-[#08080f] min-h-screen text-white">
+    <nav class="border-b border-white/5 bg-[#08080f]/80 backdrop-blur-xl sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="/" class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center">
+                    <i class="fas fa-shield-halved text-white text-lg"></i>
+                </div>
+                <span class="text-xl font-bold gradient-text">MailGuard Pro</span>
+            </a>
+            <div class="flex gap-4">
+                <a href="/" class="text-gray-400 hover:text-white">Domain Check</a>
+                <a href="/email-analyzer" class="text-purple-400 font-semibold">Email Analyzer</a>
+                <a href="/learn" class="text-gray-400 hover:text-white">Learn</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-4xl mx-auto px-6 py-12">
+        <h1 class="text-4xl font-bold gradient-text mb-4">
+            <i class="fas fa-envelope-open mr-3"></i>Email Content Analyzer
+        </h1>
+        <p class="text-gray-400 mb-8">
+            Paste a raw email to check if it's spam or genuine. We analyze headers, content, URLs, and sender reputation.
+        </p>
+
+        <div class="bg-white/5 rounded-2xl p-6 mb-8">
+            <h2 class="font-bold text-lg mb-4">Paste Raw Email</h2>
+            <form action="/analyze-email" method="POST">
+                <textarea name="raw_email" rows="15"
+                          class="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-sm font-mono text-gray-300 focus:border-purple-500 focus:outline-none"
+                          placeholder="Paste complete email here (including headers)..."></textarea>
+                <button type="submit" class="mt-4 px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-semibold hover:opacity-90 transition-all">
+                    <i class="fas fa-shield mr-2"></i>Analyze Email
+                </button>
+            </form>
+            {% if error %}
+            <div class="mt-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400">
+                <i class="fas fa-exclamation-circle mr-2"></i>{{ error }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="bg-white/5 rounded-2xl p-6">
+            <h3 class="font-bold mb-3"><i class="fas fa-info-circle text-purple-400 mr-2"></i>How to Get Raw Email</h3>
+            <div class="space-y-3 text-gray-400 text-sm">
+                <p><strong class="text-white">Gmail:</strong> Open email → 3 dots → Show original → Copy all</p>
+                <p><strong class="text-white">Outlook:</strong> Open email → File → Properties → Internet Headers → Copy</p>
+                <p><strong class="text-white">Yahoo:</strong> Open email → More → View Raw Message → Copy</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
