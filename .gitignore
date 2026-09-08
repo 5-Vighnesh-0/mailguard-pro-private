@@ -4,3 +4,6 @@ __pycache__/
 logs/
 .env
 *.log
+*.tar.gz
+google-cloud-sdk/
+cloudflared-linux-amd64
