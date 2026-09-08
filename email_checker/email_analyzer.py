@@ -9,6 +9,8 @@ from email.parser import BytesParser
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
+from email_checker.ml_spam_classifier import ml_classifier
+
 logger = logging.getLogger(__name__)
 
 # Spam indicators
@@ -134,6 +136,14 @@ def analyze_email(raw_email: str) -> dict:
     elif body_hits >= 2:
         spam_score += 10
         indicators.append({"type": "some_spam_keywords", "count": body_hits})
+
+        # ML Prediction
+    combined_text = f"{parsed.get('subject', '')} {parsed.get('body', '')}"
+    ml_result = ml_classifier.predict(combined_text)
+    ml_spam_probability = ml_result.get("spam_probability", 0)
+
+    # Combine heuristic score with ML score
+    spam_score = (spam_score * 0.5) + (ml_spam_probability * 0.5)
 
     # 4. URL analysis
     urls = extract_urls(parsed["body"])

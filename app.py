@@ -362,5 +362,19 @@ def analyze_email_route():
     return render_template("email_results.html", result=result)
 
 
+@app.route("/validate")
+def validate_page():
+    """Show validation results from real-world data."""
+    from email_checker.real_world_benchmark import benchmark_domains
+
+    # Run domain benchmark
+    domain_results = benchmark_domains()
+
+    return render_template(
+        "validate.html",
+        domain_results=domain_results,
+    )
+
+
 if __name__ == "__main__":
     app.run(debug=True, host="127.0.0.1", port=5002)
