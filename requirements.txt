@@ -8,7 +8,7 @@ gunicorn==26.2.0           # >=22.0 for CVE-2024-1135 (request smuggling)
 flask-limiter==4.1.1
 
 # DNS
-dnspython==2.7.0           # >=2.6.1 for CVE-2023-29483 (TuDoor)
+dnspython==2.8.0           # >=2.6.1 for CVE-2023-29483 (TuDoor); 2.8.0 closes its per-query epoll selector (2.7.0 leaked one fd per query until the server hit its open-file limit)
 publicsuffixlist==1.0.2.20260925
 
 # HTTPS (MTA-STS policy fetch)
