@@ -1,47 +1,99 @@
 """
 app.py — MailGuard Pro Flask Application
-Production version with async processing, rate limiting, and security.
+
+Serves the JSON API under /api/ and the compiled React frontend
+(frontend/dist) for every other path.
 """
 
 import asyncio
+import hmac
+import json
 import logging
 import os
+import secrets
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-from email_checker.advisor import (generate_recommendations,
-                                   generate_rollout_plan)
+from dotenv import load_dotenv
+
+# Load .env before importing modules that read settings at import time.
+load_dotenv()
+
+from email_checker.resolvers import (active_resolver_info, check_propagation,
+                                     configure_from_env)
+
+# Route every DNS query through the resolvers chosen in DNS_RESOLVERS
+configure_from_env()
+
+from email_checker.advisor import generate_rollout_plan
 from email_checker.audit import log_audit_event
 from email_checker.auth import require_api_key
-from email_checker.bimi_analyzer import analyze_bimi
+from email_checker.bimi_analyzer import analyze_bimi, apply_dmarc_requirement
 from email_checker.blacklist_analyzer import analyze_blacklists
+from email_checker.store import SharedCache
+from email_checker.dane_analyzer import analyze_dane
 from email_checker.dkim_analyzer import analyze_dkim
 from email_checker.dmarc_analyzer import analyze_dmarc
 from email_checker.dnssec_analyzer import analyze_dnssec
 from email_checker.domain_limiter import domain_limiter
-from email_checker.errors import DomainValidationError, MailGuardError
+from email_checker.domains import registrable_domain
+from email_checker.errors import DNSLookupError, DomainValidationError
+from email_checker.generator import generate_records
+from email_checker import history, monitor
+from email_checker import metrics
+from email_checker.mtasts_analyzer import analyze_mtasts
 from email_checker.mx_analyzer import analyze_mx
+from email_checker.ptr_analyzer import analyze_ptr
 # Rate limiting
-from email_checker.rate_limiter import (get_client_ip, limiter,
-                                        log_rate_limit_exceeded)
-# Scoring and advisor
+from email_checker.rate_limiter import get_client_ip, limiter
+# Scoring
 from email_checker.scoring import calculate_overall_score
-from email_checker.spam_analyzer import analyze_spam_signals
 # Analyzers
 from email_checker.spf_analyzer import analyze_spf
 from email_checker.tlsrpt_analyzer import analyze_tlsrpt
 # Validators and errors
 from email_checker.validators import sanitize_selector, validate_domain_safe
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, request, send_from_directory
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+# Configure logging (LOG_FORMAT=json for log aggregators)
+class _JsonFormatter(logging.Formatter):
+    def format(self, record):
+        return json.dumps(
+            {
+                "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+                "level": record.levelname,
+                "logger": record.name,
+                "msg": record.getMessage(),
+            }
+        )
+
+
+_handler = logging.StreamHandler()
+_handler.setFormatter(
+    _JsonFormatter()
+    if os.getenv("LOG_FORMAT", "").lower() == "json"
+    else logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 )
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), handlers=[_handler])
 logger = logging.getLogger(__name__)
 
-app = Flask(__name__)
-app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key")
+FRONTEND_DIST = Path(__file__).resolve().parent / "frontend" / "dist"
+
+app = Flask(__name__, static_folder=None)
+
+# Behind a load balancer the socket peer is the proxy, so every visitor would
+# share one rate-limit bucket. Trust X-Forwarded-For from exactly this many
+# proxies (0 = direct, the safe default: the header can be forged).
+_trusted_proxies = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
+if _trusted_proxies > 0:
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=_trusted_proxies, x_proto=_trusted_proxies)
+# No sessions are used, but never fall back to a guessable constant
+app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # 1 MB request bodies
 
 # Initialize rate limiter
 limiter.init_app(app)
@@ -49,10 +101,38 @@ limiter.init_app(app)
 # Thread pool for concurrent analysis
 executor = ThreadPoolExecutor(max_workers=10)
 
+# Separate pool for benchmark fan-out so it never starves request analyzers
+benchmark_executor = ThreadPoolExecutor(max_workers=6)
+
+# Full assessments are reused for 5 minutes (same as the DNS cache TTL), so
+# navigating between Compare, Benchmark and Results doesn't re-query DNS.
+assessment_cache = SharedCache("scan", ttl=300, capacity=500)
+
+MAX_EMAIL_BYTES = 256 * 1024
+SCAN_DEADLINE = float(os.getenv("SCAN_DEADLINE", "20"))
+
 
 # ============================================
 # SECURITY HEADERS
 # ============================================
+
+
+# Browser origins allowed to call /api cross-origin, e.g. the mobile app's
+# web preview in development (http://localhost:8081). Native apps don't need
+# CORS. Empty (the default) = same-origin only.
+CORS_ORIGINS = {o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()}
+
+
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin")
+    if origin and origin in CORS_ORIGINS and request.path.startswith("/api/"):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Max-Age"] = "600"
+        response.headers.add("Vary", "Origin")
+    return response
 
 
 @app.after_request
@@ -60,15 +140,26 @@ def add_security_headers(response):
     """Add security headers to all responses."""
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.tailwindcss.com; "
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
-        "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
-        "img-src 'self' data:;"
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "font-src 'self' data:; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'"
     )
+    if request.is_secure:
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
     return response
 
 
@@ -83,36 +174,75 @@ async def _run_in_thread(func, *args):
     return await loop.run_in_executor(executor, func, *args)
 
 
-async def _run_all_analyzers(domain: str) -> dict:
-    """Run all analyzers concurrently."""
-    tasks = {
-        "spf": asyncio.create_task(_run_in_thread(analyze_spf, domain)),
-        "dkim": asyncio.create_task(_run_in_thread(analyze_dkim, domain)),
-        "dmarc": asyncio.create_task(_run_in_thread(analyze_dmarc, domain)),
-        "mx": asyncio.create_task(_run_in_thread(analyze_mx, domain)),
-        "dnssec": asyncio.create_task(_run_in_thread(analyze_dnssec, domain)),
-        "tlsrpt": asyncio.create_task(_run_in_thread(analyze_tlsrpt, domain)),
-        "bimi": asyncio.create_task(_run_in_thread(analyze_bimi, domain)),
-        "spam": asyncio.create_task(_run_in_thread(analyze_spam_signals, domain)),
-        "blacklist": asyncio.create_task(_run_in_thread(analyze_blacklists, domain)),
+async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
+    """Run all analyzers concurrently, retrying once any check that failed."""
+    runners = {
+        "spf": lambda: analyze_spf(domain),
+        "dkim": lambda: analyze_dkim(domain, extra_selectors=dkim_selectors),
+        "dmarc": lambda: analyze_dmarc(domain),
+        "mx": lambda: analyze_mx(domain),
+        "dnssec": lambda: analyze_dnssec(domain),
+        "tlsrpt": lambda: analyze_tlsrpt(domain),
+        "bimi": lambda: analyze_bimi(domain),
+        "mtasts": lambda: analyze_mtasts(domain),
+        "dane": lambda: analyze_dane(domain),
+        "blacklist": lambda: analyze_blacklists(domain),
+        "ptr": lambda: analyze_ptr(domain),
     }
+    started = time.monotonic()
+    tasks = {name: asyncio.create_task(_run_in_thread(run)) for name, run in runners.items()}
 
-    results = {}
-    for name, task in tasks.items():
-        try:
-            results[name] = await task
-        except Exception as e:
-            logger.error(f"{name} analyzer failed for {domain}: {e}")
-            results[name] = {
-                "exists": False,
-                "raw_record": "",
-                "analysis": {"error": str(e)},
-                "issues": [],
-                "score": 0,
-                "max_score": 0,
-            }
+    # One slow analyzer (an unresponsive MTA-STS host, a DNS server that
+    # drops packets) must not hold the whole report hostage
+    await asyncio.wait(tasks.values(), timeout=SCAN_DEADLINE)
+    results = {name: _task_result(name, task, domain) for name, task in tasks.items()}
 
+    # Retry checks that errored (not ones that ran out the clock). By now the
+    # resolver layer has sidelined whichever DNS server failed, so a second
+    # pass usually lands instead of scoring the check as unknown.
+    retry = [n for n, r in results.items() if r["analysis"].get("error") and not r["analysis"].get("timed_out")]
+    remaining = SCAN_DEADLINE - (time.monotonic() - started)
+    if retry and remaining > 1:
+        again = {name: asyncio.create_task(_run_in_thread(runners[name])) for name in retry}
+        await asyncio.wait(again.values(), timeout=remaining)
+        for name, task in again.items():
+            second = _task_result(name, task, domain)
+            if not second["analysis"].get("error"):
+                results[name] = second
     return results
+
+
+def _task_result(name: str, task, domain: str) -> dict:
+    if not task.done():
+        task.cancel()
+        metrics.inc("mailguard_analyzer_timeouts_total", analyzer=name)
+        logger.warning(f"{name} analyzer missed the {SCAN_DEADLINE}s deadline for {domain}")
+        return _failed_result(f"Timed out after {SCAN_DEADLINE:g}s", timeout=True)
+    try:
+        result = task.result()
+    except Exception as e:
+        logger.error(f"{name} analyzer failed for {domain}: {e}")
+        return _failed_result(str(e))
+    result.setdefault("analysis", {})
+    return result
+
+
+def _failed_result(message: str, timeout: bool = False) -> dict:
+    """Placeholder for an analyzer that errored: scored as unknown, clearly flagged."""
+    return {
+        "exists": False,
+        "raw_record": "",
+        "analysis": {"error": message, "timed_out": timeout},
+        "issues": [
+            {
+                "type": "analyzer_unavailable",
+                "severity": "low",
+                "description": f"This check couldn't complete ({message}). Rescan to retry.",
+            }
+        ],
+        "score": 0,
+        "max_score": 0,
+    }
 
 
 # ============================================
@@ -163,6 +293,27 @@ def _get_fix_advice(issue: dict) -> str:
         "weak_key": "Rotate DKIM key to 2048+ bits",
         "no_dmarc_record": "Publish DMARC with p=none",
         "monitoring_only": "Move to p=quarantine",
+        "weak_policy": "Move to p=reject",
+        "no_dnssec": "Enable DNSSEC at your registrar and DNS host",
+        "no_tlsrpt": "Publish _smtp._tls TXT: v=TLSRPTv1; rua=mailto:tls@yourdomain",
+        "no_bimi": "Publish default._bimi TXT with your SVG logo (needs DMARC enforcement)",
+        "no_mtasts": "Publish _mta-sts TXT + https://mta-sts.<domain>/.well-known/mta-sts.txt (start in mode: testing)",
+        "mtasts_testing": "Switch the policy to mode: enforce once TLS-RPT reports are clean",
+        "mtasts_mx_mismatch": "Add every MX host (or a *.suffix pattern) as an mx: line in the policy",
+        "policy_fetch_failed": "Serve the policy at https://mta-sts.<domain>/.well-known/mta-sts.txt (HTTP 200, text/plain)",
+        "policy_tls_invalid": "Install a valid certificate for mta-sts.<domain>",
+        "dnssec_bogus": "Fix or remove the DS record at your registrar immediately; validating resolvers can't reach the domain",
+        "dnssec_no_ds": "Publish the DS record for your signed zone at your registrar",
+        "too_many_void_lookups": "Remove include:/a/mx terms that point at names with no DNS records",
+        "include_without_spf": "Remove the include (or fix the target); an include of a domain without SPF is a PermError",
+        "dane_unsigned": "Sign the zone with DNSSEC, or remove the TLSA records",
+        "dane_partial": "Publish TLSA records for every MX host",
+        "single_mx": "Add a second MX host at a higher preference value",
+        "no_ptr": "Ask the IP's owner (your mail host or ISP) to set a PTR record for each MX IP",
+        "ptr_mismatch": "Point the PTR at a hostname whose A record resolves back to the same IP",
+        "unauthorized_external_rua": "Ask the report provider to publish <yourdomain>._report._dmarc.<their domain> TXT \"v=DMARC1\"",
+        "only_revoked_dkim": "Enter your active DKIM selector (s= in a sent message's DKIM-Signature) to verify it",
+        "dkim_selector_unknown": "Enter your DKIM selector (s= in a sent message's DKIM-Signature) to verify it",
         "blacklisted": "Request removal from blacklist",
     }
     return fixes.get(issue.get("type", ""), "Review this issue per RFC standards.")
@@ -170,211 +321,572 @@ def _get_fix_advice(issue: dict) -> str:
 
 def _get_effort(issue_type: str) -> str:
     """Estimate effort."""
-    easy = {"softfail_all", "no_reporting", "testing_mode"}
-    medium = {"no_spf_record", "no_dkim_record", "no_dmarc_record"}
+    easy = {"softfail_all", "no_reporting", "testing_mode", "weak_policy", "no_tlsrpt"}
+    medium = {"no_spf_record", "no_dkim_record", "no_dmarc_record", "single_mx"}
     return (
         "easy" if issue_type in easy else "medium" if issue_type in medium else "hard"
     )
 
 
-# ============================================
-# ROUTES
-# ============================================
+MAX_CUSTOM_SELECTORS = 5
 
 
-@app.route("/")
-def index():
-    return render_template("index.html")
+def parse_selectors(raw) -> list:
+    """Accept a list or comma-separated string; sanitize, dedupe, cap at 5."""
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    if not isinstance(raw, list):
+        return []
+    cleaned = []
+    for item in raw:
+        sel = sanitize_selector(str(item)).strip(".").lower()
+        if sel and ".." not in sel and sel not in cleaned:
+            cleaned.append(sel)
+    return cleaned[:MAX_CUSTOM_SELECTORS]
 
 
-@app.route("/learn")
-def learn():
-    from email_checker.education import (get_known_providers,
-                                         get_protocol_explanation,
-                                         get_real_world_stats,
-                                         get_security_tips)
+def _better_transport(results: dict) -> dict:
+    """MTA-STS and DANE both secure inbound TLS; score whichever is stronger."""
+    def pct(r):
+        return (r or {}).get("score", 0) / max((r or {}).get("max_score", 1), 1)
 
-    protocols = {
-        p: get_protocol_explanation(p) for p in ["spf", "dkim", "dmarc", "mx", "dnssec"]
-    }
-    return render_template(
-        "learn.html",
-        protocols=protocols,
-        tips=get_security_tips(),
-        stats=get_real_world_stats(),
-        providers=get_known_providers(),
+    mts, dane = results.get("mtasts"), results.get("dane")
+    return dane if pct(dane) > pct(mts) else mts
+
+
+def _assess(domain: str, selectors: list = None) -> dict:
+    """Run every analyzer for an already-validated domain and build the report."""
+    start_time = time.time()
+    results = asyncio.run(_run_all_analyzers(domain, selectors or None))
+    analysis_time = round(time.time() - start_time, 2)
+
+    # If even SPF, DMARC and MX got no answer, DNS itself is down for us:
+    # report that rather than grading the domain on nothing
+    if all(results[k]["analysis"].get("error") for k in ("spf", "dmarc", "mx")):
+        raise DNSLookupError(f"DNS lookups for {domain} didn't answer. Please try again in a minute.")
+
+    # BIMI only counts once DMARC is enforced
+    apply_dmarc_requirement(results["bimi"], results["dmarc"])
+
+    overall = calculate_overall_score(
+        spf_result=results.get("spf"),
+        dkim_result=results.get("dkim"),
+        dmarc_result=results.get("dmarc"),
+        mx_result=results.get("mx"),
+        dnssec_result=results.get("dnssec"),
+        tlsrpt_result=results.get("tlsrpt"),
+        bimi_result=results.get("bimi"),
+        mtasts_result=results.get("mtasts"),
+        blacklist_result=results.get("blacklist"),
+        transport_result=_better_transport(results),
     )
 
+    recommendations = _build_recommendations(_collect_all_issues(results))
 
-@app.route("/check", methods=["POST"])
+    severity_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    for rec in recommendations:
+        if rec["severity"] in severity_counts:
+            severity_counts[rec["severity"]] += 1
+
+    report = {
+        "domain": domain,
+        "analysis_time": analysis_time,
+        "scanned_at": int(time.time()),
+        "results": results,
+        "overall": overall,
+        "recommendations": recommendations,
+        "rollout_plan": generate_rollout_plan(results.get("dmarc", {})),
+        "severity_counts": severity_counts,
+        "resolver": active_resolver_info(),
+        "generated_records": generate_records(domain, results),
+    }
+    try:
+        history.record(report)
+    except Exception as e:  # history is a nice-to-have; never fail the scan over it
+        logger.warning(f"Could not record scan history for {domain}: {e}")
+    return report
+
+
+class DomainRateLimited(Exception):
+    """Raised when a domain has been scanned too often recently."""
+
+
+def get_assessment(domain: str, fresh: bool = False, selectors: list = None) -> dict:
+    """Return a cached assessment, or run a new one (subject to the domain limiter)."""
+    selectors = selectors or []
+    key = f"{domain}|{','.join(sorted(selectors))}"
+    if not fresh:
+        cached = assessment_cache.get(key)
+        metrics.inc("mailguard_cache_total", result="hit" if cached is not None else "miss")
+        if cached is not None:
+            return {**cached, "cached": True}
+
+    if not domain_limiter.allow(domain):
+        raise DomainRateLimited(
+            f"'{domain}' has been analyzed too many times. Please wait 5 minutes."
+        )
+
+    try:
+        with metrics.timed("mailguard_scan_seconds"):
+            report = _assess(domain, selectors)
+        metrics.inc("mailguard_scans_total", outcome="ok")
+    except Exception:
+        metrics.inc("mailguard_scans_total", outcome="error")
+        raise
+    report["dkim_selectors"] = selectors
+    # A partial scan (a check failed twice) isn't cached, so a rescan retries it
+    if not report["overall"].get("incomplete"):
+        assessment_cache.set(key, report)
+    return {**report, "cached": False}
+
+
+def _json_error(message: str, status: int):
+    return jsonify({"error": message}), status
+
+
+# ============================================
+# API ROUTES
+# ============================================
+
+
+@app.route("/api/scan", methods=["POST"])
 @limiter.limit("20 per minute")
-def check():
-    domain = request.form.get("domain", "").strip()
+def api_scan():
+    """Full domain assessment used by the web frontend."""
+    payload = request.get_json(silent=True) or {}
+    domain = str(payload.get("domain", "")).strip()
+    fresh = bool(payload.get("fresh", False))
+    selectors = parse_selectors(payload.get("selectors", []))
 
     log_audit_event(
         ip=get_client_ip(),
         method=request.method,
         path=request.path,
         event="analysis_request",
-        details=f"domain={domain}",
+        # repr() escapes newlines/control characters: no forged log lines
+        details=f"domain={domain[:255]!r}",
     )
 
     if not domain:
-        return render_template("index.html", error="Please enter a domain.")
+        return _json_error("Please enter a domain.", 400)
 
     try:
-        # Use secure validation
         domain = validate_domain_safe(domain)
-
-        if not domain_limiter.allow(domain):
-            return render_template(
-                "index.html",
-                error=f"Domain '{domain}' has been analyzed too many times. Please wait 5 minutes.",
-            )
-        start_time = time.time()
-        results = asyncio.run(_run_all_analyzers(domain))
-        analysis_time = round(time.time() - start_time, 2)
-
-        overall = calculate_overall_score(
-            spf_result=results.get("spf"),
-            dkim_result=results.get("dkim"),
-            dmarc_result=results.get("dmarc"),
-            mx_result=results.get("mx"),
-            dnssec_result=results.get("dnssec"),
-            tlsrpt_result=results.get("tlsrpt"),
-            bimi_result=results.get("bimi"),
-        )
-
-        all_issues = _collect_all_issues(results)
-        recommendations = _build_recommendations(all_issues)
-        rollout_plan = generate_rollout_plan(results.get("dmarc", {}))
-
-        severity_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
-        for rec in recommendations:
-            sev = rec["severity"]
-            if sev in severity_counts:
-                severity_counts[sev] += 1
-
-        spf_mechanisms = []
-        for mech in results.get("spf", {}).get("analysis", {}).get("mechanisms", []):
-            spf_mechanisms.append(
-                {
-                    "type": mech["type"],
-                    "qualifier": mech["qualifier"],
-                    "value": mech["value"],
-                    "raw": mech["raw"],
-                }
-            )
-
-        return render_template(
-            "results.html",
-            domain=domain,
-            analysis_time=analysis_time,
-            spf=results.get("spf"),
-            dkim=results.get("dkim"),
-            dmarc=results.get("dmarc"),
-            mx=results.get("mx"),
-            dnssec=results.get("dnssec"),
-            tlsrpt=results.get("tlsrpt"),
-            bimi=results.get("bimi"),
-            spam=results.get("spam"),
-            blacklist=results.get("blacklist"),
-            overall=overall,
-            recommendations=recommendations,
-            rollout_plan=rollout_plan,
-            severity_counts=severity_counts,
-            spf_mechanisms=spf_mechanisms,
-        )
-
+        return jsonify(get_assessment(domain, fresh=fresh, selectors=selectors))
     except DomainValidationError as e:
-        return render_template("index.html", error=str(e))
+        return _json_error(str(e), 400)
+    except DomainRateLimited as e:
+        return _json_error(str(e), 429)
+    except DNSLookupError as e:
+        return _json_error(str(e), 503)
     except Exception as e:
-        logger.error(f"Unexpected error: {e}")
-        return render_template("index.html", error=f"Analysis failed: {e}")
+        logger.exception(f"Unexpected error scanning {domain}: {e}")
+        return _json_error("Analysis failed. Please try again.", 500)
+
+
+@app.route("/api/history/<domain>")
+@limiter.limit("30 per minute")
+def api_history(domain):
+    """Score history for a domain (newest first), for trend charts."""
+    try:
+        domain = validate_domain_safe(domain)
+    except DomainValidationError as e:
+        return _json_error(str(e), 400)
+    return jsonify({"domain": domain, "scans": history.recent(domain)})
 
 
 @app.route("/api/check/<domain>")
 @limiter.limit("10 per minute")
 @require_api_key
 def api_check(domain):
+    """Authenticated programmatic access (X-API-Key / X-API-Secret)."""
     try:
         domain = validate_domain_safe(domain)
-        results = asyncio.run(_run_all_analyzers(domain))
-
-        overall = calculate_overall_score(
-            spf_result=results.get("spf"),
-            dkim_result=results.get("dkim"),
-            dmarc_result=results.get("dmarc"),
-            mx_result=results.get("mx"),
-            dnssec_result=results.get("dnssec"),
-            tlsrpt_result=results.get("tlsrpt"),
-            bimi_result=results.get("bimi"),
-        )
-
-        return jsonify(
-            {
-                "domain": domain,
-                "results": results,
-                "overall": overall,
-            }
-        )
-
+        selectors = parse_selectors(request.args.get("selector", ""))
+        return jsonify(get_assessment(domain, selectors=selectors))
     except DomainValidationError as e:
-        return jsonify({"error": str(e)}), 400
+        return _json_error(str(e), 400)
+    except DomainRateLimited as e:
+        return _json_error(str(e), 429)
+    except DNSLookupError as e:
+        return _json_error(str(e), 503)
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        logger.exception(f"Unexpected error scanning {domain}: {e}")
+        return _json_error("Analysis failed. Please try again.", 500)
+
+
+@app.route("/api/analyze-email", methods=["POST"])
+@limiter.limit("20 per minute")
+def api_analyze_email():
+    """Rule-based triage of a pasted raw message. Nothing is stored."""
+    from email_checker.email_analyzer import analyze_email
+
+    payload = request.get_json(silent=True) or {}
+    raw_email = str(payload.get("raw_email", ""))
+
+    if len(raw_email.strip()) < 10:
+        return _json_error("Please paste a valid raw email.", 400)
+    if len(raw_email.encode(errors="replace")) > MAX_EMAIL_BYTES:
+        return _json_error("Message is larger than 256 KB. Paste headers only.", 413)
+
+    start = time.time()
+    result = analyze_email(raw_email)
+    if "error" in result:
+        return _json_error(f"Could not parse message: {result['error']}", 400)
+    result["latency_ms"] = round((time.time() - start) * 1000)
+    metrics.inc("mailguard_messages_total", verdict=result["verdict"])
+    return jsonify(result)
+
+
+# Benchmark results are shared by all visitors (and workers, with Redis) and
+# refreshed every 6 hours.
+_benchmark_lock = threading.Lock()
+BENCHMARK_TTL = 6 * 60 * 60
+benchmark_cache = SharedCache("benchmark", ttl=BENCHMARK_TTL, capacity=2)
+
+
+def _benchmark_row(domain: str) -> dict:
+    report = _assess(domain)
+    report["dkim_selectors"] = []
+    assessment_cache.set(f"{domain}|", report)
+    r = report["results"]
+    spf_a = r["spf"].get("analysis", {})
+    return {
+        "domain": domain,
+        "score": report["overall"]["overall_score"],
+        "grade": report["overall"]["grade"],
+        "components": {
+            k: v["percentage"] for k, v in report["overall"]["components"].items()
+        },
+        "spf_exists": r["spf"].get("exists", False),
+        "spf_lookups": spf_a.get("lookup_count"),
+        "spf_limit": spf_a.get("lookup_limit", 10),
+        "dmarc_exists": r["dmarc"].get("exists", False),
+        "dmarc_policy": r["dmarc"].get("analysis", {}).get("policy")
+        if r["dmarc"].get("exists")
+        else None,
+        "dkim_exists": r["dkim"].get("exists", False),
+        "dkim_key_bits": r["dkim"].get("analysis", {}).get("best_key_length"),
+        "dnssec": r["dnssec"].get("exists", False),
+        "tlsrpt": r["tlsrpt"].get("exists", False),
+        "bimi": r["bimi"].get("exists", False),
+        "mtasts_mode": r["mtasts"].get("analysis", {}).get("mode"),
+        "dane": r["dane"].get("score", 0) == r["dane"].get("max_score", 5),
+        "dnssec_validated": r["dnssec"].get("analysis", {}).get("validation") == "secure",
+        "severity_counts": report["severity_counts"],
+        "top_issue": report["recommendations"][0]["description"]
+        if report["recommendations"]
+        else None,
+    }
+
+
+def _run_benchmark() -> dict:
+    from email_checker.real_world_benchmark import TOP_DOMAINS
+
+    start = time.time()
+    rows = []
+    for row in benchmark_executor.map(_safe_benchmark_row, TOP_DOMAINS):
+        if row is not None:
+            rows.append(row)
+    rows.sort(key=lambda x: x["score"], reverse=True)
+    return {
+        "generated_at": int(time.time()),
+        "elapsed_seconds": round(time.time() - start, 2),
+        "domains": rows,
+    }
+
+
+def _safe_benchmark_row(domain: str):
+    try:
+        return _benchmark_row(domain)
+    except Exception as e:
+        logger.error(f"Benchmark failed for {domain}: {e}")
+        return None
+
+
+@app.route("/api/benchmark")
+@limiter.limit("30 per minute")
+def api_benchmark():
+    """Live benchmark of well-known domains (cached for 6 hours)."""
+    data = benchmark_cache.get("latest")
+    if data is None:
+        with _benchmark_lock:
+            data = benchmark_cache.get("latest")  # another thread may have built it
+            if data is None:
+                data = _run_benchmark()
+                benchmark_cache.set("latest", data)
+    return jsonify(data)
+
+
+# Records the propagation check may look up, relative to the domain
+# name template, type, and (for TXT) the prefix that identifies the record
+PROPAGATION_RECORDS = {
+    "spf": ("{d}", "TXT", "v=spf1"),
+    "dmarc": ("_dmarc.{d}", "TXT", "v=dmarc1"),
+    "mx": ("{d}", "MX", None),
+    "mtasts": ("_mta-sts.{d}", "TXT", "v=stsv1"),
+    "tlsrpt": ("_smtp._tls.{d}", "TXT", "v=tlsrptv1"),
+    "bimi": ("default._bimi.{d}", "TXT", "v=bimi1"),
+    "dkim": ("{s}._domainkey.{d}", "TXT", None),
+    "ns": ("{d}", "NS", None),
+    "a": ("{d}", "A", None),
+}
+
+
+@app.route("/api/propagation")
+@limiter.limit("20 per minute")
+def api_propagation():
+    """Live lookup of one record across public resolvers and the authoritative server."""
+    domain = request.args.get("domain", "").strip()
+    record = request.args.get("record", "spf").lower()
+    if record not in PROPAGATION_RECORDS:
+        return _json_error(f"record must be one of: {', '.join(PROPAGATION_RECORDS)}", 400)
+    try:
+        domain = validate_domain_safe(domain)
+    except DomainValidationError as e:
+        return _json_error(str(e), 400)
+
+    selector = ""
+    if record == "dkim":
+        picked = parse_selectors(request.args.get("selector", ""))
+        if not picked:
+            return _json_error("A DKIM selector is required for record=dkim.", 400)
+        selector = picked[0]
+
+    template, rtype, prefix = PROPAGATION_RECORDS[record]
+    name = template.format(d=domain, s=selector)
+    try:
+        result = check_propagation(name, rtype, zone=registrable_domain(domain), prefix=prefix)
+    except Exception as e:
+        logger.exception(f"Propagation check failed for {name}: {e}")
+        return _json_error("Propagation check failed. Please try again.", 500)
+    result["record"] = record
+    return jsonify(result)
+
+
+# ============================================
+# MONITORING
+# ============================================
+
+
+def _monitor_assess(domain: str) -> dict:
+    """Scheduled checks are trusted, so they skip the per-domain limiter."""
+    report = _assess(domain)
+    report["dkim_selectors"] = []
+    assessment_cache.set(f"{domain}|", report)
+    return report
+
+
+@app.route("/api/monitor", methods=["POST"])
+@limiter.limit("5 per minute; 30 per day")
+def api_monitor_subscribe():
+    payload = request.get_json(silent=True) or {}
+    try:
+        domain = validate_domain_safe(str(payload.get("domain", "")))
+        monitor.subscribe(domain, str(payload.get("email", "")))
+    except (DomainValidationError, monitor.MonitorError) as e:
+        return _json_error(str(e), 400)
+    # Same response whether or not the address was already subscribed
+    return jsonify({"status": "pending", "message": "Check your inbox for a confirmation link."})
+
+
+@app.route("/api/monitor/<token>", methods=["GET"])
+@limiter.limit("30 per minute")
+def api_monitor_status(token):
+    try:
+        return jsonify(monitor.status(token))
+    except monitor.MonitorError as e:
+        return _json_error(str(e), 404)
+
+
+@app.route("/api/monitor/<token>/confirm", methods=["POST"])
+@limiter.limit("10 per minute")
+def api_monitor_confirm(token):
+    try:
+        info = monitor.confirm(token)
+        if not info["events"]:
+            # Take the baseline snapshot right away so the page isn't empty
+            with monitor.connect() as conn:
+                row = monitor._row(conn, token)
+                if monitor._claim(conn, row, int(time.time())):
+                    monitor.check_watch(conn, row, lambda d: get_assessment(d), int(time.time()))
+            info = monitor.status(token)
+        return jsonify(info)
+    except monitor.MonitorError as e:
+        return _json_error(str(e), 404)
+    except DomainRateLimited as e:
+        return _json_error(str(e), 429)
+
+
+@app.route("/api/monitor/<token>", methods=["DELETE"])
+@limiter.limit("10 per minute")
+def api_monitor_delete(token):
+    try:
+        monitor.unsubscribe(token)
+        return jsonify({"status": "removed"})
+    except monitor.MonitorError as e:
+        return _json_error(str(e), 404)
+
+
+@app.cli.command("monitor-run")
+def monitor_run_command():
+    """Check every due watched domain and email changes. Run from cron."""
+    results = monitor.run_due(_monitor_assess)
+    for r in results:
+        print(f"{r['domain']}: {r['status']}")
+    print(f"{len(results)} domain(s) checked")
+
+
+@app.route("/api/metrics")
+@limiter.exempt
+def api_metrics():
+    """Prometheus metrics. Requires 'Authorization: Bearer $METRICS_TOKEN' when set."""
+    token = os.getenv("METRICS_TOKEN", "")
+    if token:
+        supplied = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied, token):
+            return _json_error("Unauthorized", 401)
+    elif request.remote_addr not in ("127.0.0.1", "::1"):
+        return _json_error("Set METRICS_TOKEN to expose metrics beyond localhost.", 403)
+    return metrics.render(), 200, {"Content-Type": "text/plain; version=0.0.4"}
+
+
+@app.route("/api/ready")
+@limiter.exempt
+def ready():
+    """Readiness: DNS resolves, Redis (if configured) and the monitor DB respond."""
+    from email_checker.store import redis_client
+
+    checks = {}
+    try:
+        import dns.resolver
+
+        dns.resolver.resolve("example.com", "A", lifetime=4)
+        checks["dns"] = "ok"
+    except Exception as e:
+        checks["dns"] = f"fail: {e.__class__.__name__}"
+    if os.getenv("REDIS_URL"):
+        try:
+            client = redis_client()
+            checks["redis"] = "ok" if client is not None and client.ping() else "fail: unreachable"
+        except Exception as e:
+            checks["redis"] = f"fail: {e.__class__.__name__}"
+    try:
+        with monitor.connect() as conn:
+            conn.execute("SELECT 1")
+        checks["monitor_db"] = "ok"
+    except Exception as e:
+        checks["monitor_db"] = f"fail: {e.__class__.__name__}"
+    ok = all(v == "ok" for v in checks.values())
+    return jsonify({"status": "ready" if ok else "degraded", "checks": checks}), 200 if ok else 503
+
+
+@app.cli.command("monitor-backup")
+def monitor_backup_command():
+    """Write a consistent copy of the SQLite database (safe while running)."""
+    import sqlite3
+
+    from email_checker import db
+
+    if not db.is_sqlite():
+        print("DATABASE_URL points at Postgres: back it up with pg_dump or your provider's snapshots.")
+        return
+    db_path = db.database_url().removeprefix("sqlite:///")
+    folder = os.path.dirname(os.path.abspath(db_path))
+    dest = os.path.join(folder, f"monitor-backup-{time.strftime('%Y%m%d-%H%M%S')}.db")
+    src, out = sqlite3.connect(db_path), sqlite3.connect(dest)
+    with out:
+        src.backup(out)
+    src.close()
+    out.close()
+    print(f"Backup written to {dest}")
 
 
 @app.route("/api/health")
+@limiter.exempt
 def health():
     return jsonify(
-        {"status": "healthy", "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")}
+        {
+            "status": "healthy",
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "dns": active_resolver_info(),
+        }
     )
 
 
 @app.errorhandler(429)
 def ratelimit_handler(e):
-    if request.path.startswith("/api/"):
-        return jsonify({"error": "Rate limit exceeded"}), 429
-    return render_template("index.html", error="Rate limit exceeded. Please wait."), 429
+    return _json_error("Rate limit exceeded. Please wait a minute and try again.", 429)
 
 
-@app.route("/email-analyzer")
-def email_analyzer_page():
-    """Page for analyzing email content."""
-    return render_template("email_analyzer.html")
+@app.errorhandler(413)
+def too_large_handler(e):
+    return _json_error("Request body too large.", 413)
 
 
-@app.route("/analyze-email", methods=["POST"])
-def analyze_email_route():
-    """Analyze raw email content."""
-    from email_checker.email_analyzer import analyze_email
+# ============================================
+# FRONTEND (React build)
+# ============================================
 
-    raw_email = request.form.get("raw_email", "")
 
-    if not raw_email or len(raw_email) < 10:
-        return render_template(
-            "email_analyzer.html", error="Please paste a valid raw email."
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+@limiter.exempt  # static assets; each page load fetches many chunks and fonts
+def frontend(path):
+    if path.startswith("api/"):
+        return _json_error("Not found", 404)
+
+    if not (FRONTEND_DIST / "index.html").exists():
+        return (
+            "Frontend not built. Run: cd frontend && npm ci && npm run build",
+            503,
+            {"Content-Type": "text/plain"},
         )
 
-    result = analyze_email(raw_email)
+    if path and (FRONTEND_DIST / path).is_file():
+        response = send_from_directory(FRONTEND_DIST, path)
+        if path.startswith("assets/"):
+            # Vite fingerprints these filenames, so they never change in place.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
-    return render_template("email_results.html", result=result)
+    if path.startswith("assets/"):
+        # A missing hashed chunk must 404, not return HTML the browser tries to run.
+        return "Not found", 404, {"Content-Type": "text/plain"}
+
+    # Client-side routes (/results/x, /learn, ...) all load the SPA shell.
+    response = send_from_directory(FRONTEND_DIST, "index.html")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
-@app.route("/validate")
-def validate_page():
-    """Show validation results from real-world data."""
-    from email_checker.real_world_benchmark import benchmark_domains
+def _port_is_free(host: str, port: int) -> bool:
+    import socket
 
-    # Run domain benchmark
-    domain_results = benchmark_domains()
-
-    return render_template(
-        "validate.html",
-        domain_results=domain_results,
-    )
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        return s.connect_ex((host, port)) != 0
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=5002)
+    host = os.getenv("HOST", "127.0.0.1")
+    wanted = int(os.getenv("PORT", "5002"))
+    debug = os.getenv("DEBUG", "True").lower() == "true"
+
+    # The debug reloader re-runs this file in a child process; it inherits the
+    # port the parent chose through PORT, so both agree.
+    port = wanted
+    if os.environ.get("WERKZEUG_RUN_MAIN") != "true":
+        while not _port_is_free(host, port) and port < wanted + 20:
+            port += 1
+        if port != wanted:
+            print(
+                f"\n  Port {wanted} is already in use (another MailGuard still running?).\n"
+                f"  Using port {port} instead. To free {wanted}: lsof -i :{wanted}  then kill the PID.\n"
+                f"  For the Vite dev server run: API_PORT={port} npm run dev\n"
+            )
+        os.environ["PORT"] = str(port)
+    else:
+        port = int(os.environ["PORT"])
+
+    print(f"  MailGuard running at http://{host}:{port}\n")
+    app.run(debug=debug, host=host, port=port)

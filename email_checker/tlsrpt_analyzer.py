@@ -4,7 +4,6 @@ tlsrpt_analyzer.py — Checks TLS-RPT (TLS Reporting) configuration.
 
 import logging
 
-import requests
 from email_checker.dns_collecter import safe_dns_query
 
 logger = logging.getLogger(__name__)
@@ -91,5 +90,6 @@ def analyze_tlsrpt(domain: str) -> dict:
     except Exception as e:
         logger.debug(f"TLS-RPT check failed for {domain}: {e}")
         result["analysis"]["tlsrpt_enabled"] = False
+        result["analysis"]["error"] = f"TLS-RPT lookup failed: {e.__class__.__name__}"  # unknown, not absent
 
     return result

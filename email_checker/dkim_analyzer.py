@@ -6,10 +6,27 @@ import base64
 import binascii
 import datetime
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 from email_checker.dns_collecter import safe_dns_query
 
 logger = logging.getLogger(__name__)
+
+# Selectors seen in the wild for specific providers, probed first
+KNOWN_PROVIDER_SELECTORS = [
+    # Google (Gmail / Workspace) rotates date-named keys; older ones stay published revoked
+    "20251104", "20230601", "20221208", "20210112", "20161025",
+    "selector1", "selector2",  # Microsoft 365
+    "k1", "k2", "k3",  # Mailchimp / Mandrill
+    "s1", "s2", "smtpapi",  # SendGrid
+    "pm", "pm-bounces",  # Postmark
+    "mandrill", "mailjet", "cm",  # Mandrill, Mailjet, Campaign Monitor
+    "fm1", "fm2", "fm3",  # Fastmail
+    "sig1",  # Apple iCloud
+    "protonmail", "protonmail2", "protonmail3",
+    "zendesk1", "zendesk2", "zoho", "zmail",
+    "mxvault", "sendinblue", "mail", "email",
+]
 
 # Common selectors used by major providers
 COMMON_SELECTORS = [
@@ -46,38 +63,27 @@ def generate_date_selectors() -> list:
     selectors = []
     current_date = datetime.datetime.now()
 
-    # Check current year and previous year
-    for year_offset in range(3):  # Current year + 2 previous
+    # Current year and the previous one
+    for year_offset in range(2):
         year = current_date.year - year_offset
 
         # Monthly selectors (first of each month)
         for month in range(1, 13):
             selectors.append(f"{year}{month:02d}01")
 
-        # Quarterly selectors
-        for quarter in range(4):
-            selectors.append(f"{year}{(quarter * 3 + 1):02d}01")
-
     return selectors
 
 
 def generate_provider_selectors() -> list:
     """
-    Generate provider-specific selectors.
+    Short numbered variants of common prefixes (s1..s3, key1..key3, ...).
+    Kept small on purpose: every guess is a DNS query, and public resolvers
+    rate-limit clients that send hundreds per scan.
     """
     selectors = []
-
-    # Common patterns
     for prefix in ["s", "k", "key", "dkim", "selector", "google", "default"]:
-        for i in range(1, 10):
+        for i in range(1, 4):
             selectors.append(f"{prefix}{i}")
-            selectors.append(f"{prefix}0{i}")
-
-    # Date patterns (common with Gmail)
-    for year in [2022, 2023, 2024, 2025, 2026]:
-        for month in range(1, 13):
-            selectors.append(f"{year}{month:02d}01")
-
     return selectors
 
 
@@ -95,34 +101,70 @@ def parse_dkim_record(record: str) -> dict:
     return tags
 
 
-def extract_key_length(public_key: str) -> int:
-    """Extract RSA key length from DKIM public key."""
+def _der_element(buf: bytes, i: int):
+    """Read one DER TLV at offset i. Returns (tag, content_start, content_end)."""
+    tag = buf[i]
+    length = buf[i + 1]
+    i += 2
+    if length & 0x80:
+        n = length & 0x7F
+        length = int.from_bytes(buf[i : i + n], "big")
+        i += n
+    return tag, i, i + length
+
+
+def _rsa_modulus_bits(der: bytes) -> int:
+    """Bit length of the RSA modulus in a SubjectPublicKeyInfo or PKCS#1 key."""
+    tag, start, _ = _der_element(der, 0)
+    if tag != 0x30:
+        return 0
+    child, c_start, c_end = _der_element(der, start)
+    if child == 0x30:
+        # SubjectPublicKeyInfo: skip AlgorithmIdentifier, then BIT STRING
+        bit_tag, b_start, _ = _der_element(der, c_end)
+        if bit_tag != 0x03:
+            return 0
+        _, seq_start, _ = _der_element(der, b_start + 1)  # skip unused-bits byte
+        child, c_start, c_end = _der_element(der, seq_start)
+    if child != 0x02:
+        return 0
+    modulus = der[c_start:c_end].lstrip(b"\x00")
+    return int.from_bytes(modulus, "big").bit_length() if modulus else 0
+
+
+def extract_key_length(public_key: str, key_type: str = "rsa") -> int:
+    """Key size in bits: RSA modulus length, or 256 for an Ed25519 key."""
     if not public_key:
         return 0
 
     try:
-        public_key = "".join(public_key.split())
-        decoded = base64.b64decode(public_key)
-
-        if len(decoded) >= 270:
-            return 2048
-        elif len(decoded) >= 150:
-            return 1024
-        elif len(decoded) >= 100:
-            return 512
-        else:
-            return len(decoded) * 8
-
+        decoded = base64.b64decode("".join(public_key.split()))
     except (binascii.Error, ValueError) as e:
         logger.debug(f"Invalid base64 key: {e}")
         return 0
+
+    if key_type.lower() == "ed25519":
+        return 256 if len(decoded) == 32 else 0
+
+    try:
+        return _rsa_modulus_bits(decoded)
+    except (IndexError, ValueError):
+        return 0
+
+
+def key_strength(key_length: int, key_type: str = "rsa") -> int:
+    """RSA-equivalent strength, so Ed25519 (256-bit) ranks as a strong key."""
+    if key_type.lower() == "ed25519" and key_length == 256:
+        return 3072
+    return key_length
 
 
 def detect_dkim_issues(tags: dict, key_length: int, selector: str) -> list:
     """Detect DKIM misconfigurations."""
     issues = []
 
-    if tags.get("v") != "DKIM1":
+    # v= is optional, but if present it must be DKIM1 (RFC 6376 §3.6.1)
+    if "v" in tags and tags["v"] != "DKIM1":
         issues.append(
             {
                 "type": "invalid_dkim_version",
@@ -131,15 +173,26 @@ def detect_dkim_issues(tags: dict, key_length: int, selector: str) -> list:
             }
         )
 
-    if key_length == 0:
+    key_type = tags.get("k", "rsa")
+    strength = key_strength(key_length, key_type)
+
+    if not tags.get("p"):
+        issues.append(
+            {
+                "type": "revoked_key",
+                "severity": "low",
+                "description": f"DKIM selector {selector} has an empty p= (key revoked).",
+            }
+        )
+    elif key_length == 0:
         issues.append(
             {
                 "type": "invalid_key",
                 "severity": "high",
-                "description": f"Cannot determine key length for {selector}.",
+                "description": f"Cannot parse the public key for {selector}.",
             }
         )
-    elif key_length < 1024:
+    elif strength < 1024:
         issues.append(
             {
                 "type": "weak_key_critical",
@@ -147,7 +200,7 @@ def detect_dkim_issues(tags: dict, key_length: int, selector: str) -> list:
                 "description": f"DKIM key for {selector} is {key_length} bits — critically weak.",
             }
         )
-    elif key_length < 2048:
+    elif strength < 2048:
         issues.append(
             {
                 "type": "weak_key",
@@ -178,7 +231,22 @@ def detect_dkim_issues(tags: dict, key_length: int, selector: str) -> list:
     return issues
 
 
-def analyze_dkim(domain: str, selectors: list = None, max_queries: int = 100) -> dict:
+def _domainkey_absent(domain: str) -> bool:
+    """True only on a definite NXDOMAIN for _domainkey.<domain>."""
+    import dns.resolver
+
+    try:
+        dns.resolver.resolve(f"_domainkey.{domain}", "TXT", raise_on_no_answer=False)
+        return False
+    except dns.resolver.NXDOMAIN:
+        return True
+    except Exception:
+        return False
+
+
+def analyze_dkim(
+    domain: str, selectors: list = None, max_queries: int = 300, extra_selectors: list = None
+) -> dict:
     """
     Main DKIM analysis function.
 
@@ -186,6 +254,7 @@ def analyze_dkim(domain: str, selectors: list = None, max_queries: int = 100) ->
         domain: Domain to analyze
         selectors: Custom selector list (or None for smart discovery)
         max_queries: Maximum DNS queries to make (rate limiting)
+        extra_selectors: User-supplied selectors, probed first on top of discovery
     """
     result = {
         "exists": False,
@@ -198,8 +267,12 @@ def analyze_dkim(domain: str, selectors: list = None, max_queries: int = 100) ->
 
     # Build selector list
     if selectors is None:
+        # Real provider selectors first, then generic guesses. The cap used to
+        # be 100, which cut off Google's date-style selectors entirely.
         selectors = []
+        selectors.extend(KNOWN_PROVIDER_SELECTORS)
         selectors.extend(COMMON_SELECTORS)
+        selectors.extend(generate_date_selectors())
         selectors.extend(generate_provider_selectors())
         # Remove duplicates while preserving order
         selectors = list(dict.fromkeys(selectors))
@@ -207,60 +280,127 @@ def analyze_dkim(domain: str, selectors: list = None, max_queries: int = 100) ->
     # Limit queries
     selectors = selectors[:max_queries]
 
+    extra_selectors = [x for x in (extra_selectors or []) if x]
+
+    # RFC 8020: NXDOMAIN for _domainkey.<domain> means no name exists below
+    # it, so there is no selector to find. Probe only the most common
+    # provider selectors (a hedge against DNS hosts that mishandle empty
+    # non-terminals) instead of the full guess list.
+    zone_absent = _domainkey_absent(domain)
+    if zone_absent:
+        selectors = KNOWN_PROVIDER_SELECTORS[:12]
+    if extra_selectors:
+        selectors = list(dict.fromkeys(extra_selectors + selectors))
+
     found_records = []
-    best_key_length = 0
+    best_strength = 0
     queries_made = 0
 
-    for selector in selectors:
+    failures = []
+
+    def probe(selector: str) -> list:
         try:
-            queries_made += 1
             records = safe_dns_query(f"{selector}._domainkey.{domain}", "TXT")
-            dkim_records = [r for r in records if "v=DKIM1" in r or "p=" in r]
-
-            for record in dkim_records:
-                tags = parse_dkim_record(record)
-                key_length = extract_key_length(tags.get("p", ""))
-
-                found_records.append(
-                    {
-                        "selector": selector,
-                        "record": record,
-                        "key_length": key_length,
-                        "testing_mode": "y" in tags.get("t", ""),
-                        "tags": tags,
-                    }
-                )
-
-                best_key_length = max(best_key_length, key_length)
-
-                # If we found a strong key, we can stop searching
-                if key_length >= 2048:
-                    logger.info(f"Found strong DKIM key for selector {selector}")
-                    break
-
         except Exception as e:
             logger.debug(f"Error checking selector {selector}: {e}")
+            failures.append(selector)
+            return []
+        found = []
+        for record in records:
+            tags = parse_dkim_record(record)
+            if tags.get("v") != "DKIM1" and "p" not in tags:
+                continue
+            key_type = tags.get("k", "rsa")
+            key_length = extract_key_length(tags.get("p", ""), key_type)
+            found.append(
+                {
+                    "selector": selector,
+                    "record": record,
+                    "key_length": key_length,
+                    "strength": key_strength(key_length, key_type),
+                    "testing_mode": "y" in tags.get("t", ""),
+                    "tags": tags,
+                }
+            )
+        return found
 
-        # Stop if we found a good record
-        if found_records and best_key_length >= 2048:
-            break
+    # Probe in ordered batches (most common selectors first) and stop once a
+    # strong key turns up, instead of up to 100 sequential lookups.
+    batch_size = 16
+    with ThreadPoolExecutor(max_workers=batch_size) as pool:
+        for i in range(0, len(selectors), batch_size):
+            batch = selectors[i : i + batch_size]
+            queries_made += len(batch)
+            for found in pool.map(probe, batch):
+                found_records.extend(found)
+            best_strength = max((r["strength"] for r in found_records), default=0)
+            if best_strength >= 2048:
+                logger.info(f"Found strong DKIM key for {domain}")
+                break
+            # If DNS itself is failing, more guesses only add minutes of timeouts
+            if len(failures) >= batch_size:
+                logger.warning(f"DKIM probing for {domain} stopped: {len(failures)} DNS failures")
+                result["issues"].append(
+                    {
+                        "type": "dkim_probe_incomplete",
+                        "severity": "low",
+                        "description": f"DKIM discovery stopped early: {len(failures)} DNS lookups failed or timed out. Rescan in a minute.",
+                    }
+                )
+                break
 
     if not found_records:
-        result["issues"].append(
-            {
-                "type": "no_dkim_record",
-                "severity": "high",
-                "description": f"No DKIM record found for any of {queries_made} selectors checked.",
-            }
-        )
+        if zone_absent:
+            result["issues"].append(
+                {
+                    "type": "no_dkim_record",
+                    "severity": "high",
+                    "description": f"No DKIM keys are published: _domainkey.{domain} does not exist (NXDOMAIN).",
+                }
+            )
+        else:
+            result["issues"].append(
+                {
+                    "type": "dkim_selector_unknown",
+                    "severity": "medium",
+                    "description": f"Keys are published under _domainkey.{domain}, but none of the {queries_made} common selectors matched. Enter your selector (the s= tag in a sent message's DKIM-Signature) to verify it.",
+                }
+            )
+        result["analysis"]["domainkey_zone"] = "absent" if zone_absent else "present"
         result["analysis"]["selectors_checked"] = queries_made
+        result["analysis"]["custom_selectors"] = extra_selectors
+        if extra_selectors:
+            result["issues"][-1]["description"] += f" (including your selector(s): {', '.join(extra_selectors)})"
         return result
 
-    result["exists"] = True
-    result["raw_record"] = found_records[0]["record"]
+    # A revoked key (empty p=) can't verify anything, so it doesn't count as DKIM
+    active_records = [r for r in found_records if r["tags"].get("p")]
+    if not active_records:
+        revoked = ", ".join(r["selector"] for r in found_records)
+        result["issues"].append(
+            {
+                "type": "only_revoked_dkim",
+                "severity": "medium",
+                "description": f"Only revoked DKIM keys found ({revoked}) on the {queries_made} common selectors checked. Your active key is likely under another selector: enter it (the s= tag in a sent message's DKIM-Signature) to verify it.",
+            }
+        )
+        # Finding any key proves _domainkey exists, so active keys may sit
+        # under a selector we can't guess: unverified, not missing
+        result["analysis"] = {
+            "domainkey_zone": "present",
+            "selectors_checked": queries_made,
+            "revoked_selectors": [r["selector"] for r in found_records],
+            "custom_selectors": extra_selectors,
+        }
+        return result
+    found_records = active_records
 
-    # Use the strongest record for issues
-    best_record = max(found_records, key=lambda r: r["key_length"])
+    result["exists"] = True
+
+    # Use the strongest record for issues and display
+    best_record = max(found_records, key=lambda r: r["strength"])
+    best_key_length = best_record["key_length"]
+    result["raw_record"] = best_record["record"]
     issues = detect_dkim_issues(
         best_record["tags"], best_record["key_length"], best_record["selector"]
     )
@@ -275,15 +415,17 @@ def analyze_dkim(domain: str, selectors: list = None, max_queries: int = 100) ->
         "strongest_selector": best_record["selector"],
         "key_type": best_record["tags"].get("k", "rsa"),
         "hash_algorithms": best_record["tags"].get("h", "sha256"),
+        "custom_selectors": extra_selectors,
+        "domainkey_zone": "absent" if zone_absent else "present",
     }
 
     # Score
     score = 0
     if result["exists"]:
         score += 10
-    if best_key_length >= 2048:
+    if best_strength >= 2048:
         score += 10
-    elif best_key_length >= 1024:
+    elif best_strength >= 1024:
         score += 5
     if not any(r["testing_mode"] for r in found_records):
         score += 5

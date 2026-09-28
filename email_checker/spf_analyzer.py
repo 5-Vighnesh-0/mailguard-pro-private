@@ -2,10 +2,10 @@
 spf_analyzer.py — Comprehensive SPF analysis with recursive lookup counting.
 """
 
+import re
 import ipaddress
 import logging
 
-import dns.resolver
 from email_checker.dns_collecter import safe_dns_query
 
 logger = logging.getLogger(__name__)
@@ -21,15 +21,28 @@ def parse_spf_record(record: str) -> list:
     """Parse SPF record into mechanisms."""
     parts = record.split()
 
-    if not parts or parts[0] != "v=spf1":
+    if not parts or parts[0].lower() != "v=spf1":
         return []
 
     return parts[1:]
 
 
+MODIFIERS = {"redirect", "exp"}
+
+
 def parse_mechanism(mechanism: str) -> dict:
-    """Parse a single SPF mechanism."""
+    """Parse a single SPF mechanism or modifier (redirect=, exp=)."""
     original = mechanism
+
+    # Modifiers use "name=value" and take no qualifier (RFC 7208 §6)
+    name = mechanism.split("=", 1)[0].lower()
+    if "=" in mechanism and name in MODIFIERS:
+        return {
+            "qualifier": "+",
+            "type": name,
+            "value": mechanism.split("=", 1)[1],
+            "raw": original,
+        }
 
     qualifier = "+"
     if mechanism and mechanism[0] in "+-~?":
@@ -42,6 +55,12 @@ def parse_mechanism(mechanism: str) -> dict:
         mech_type = mechanism
         value = ""
 
+    # "a/24" and "mx/24" carry a CIDR length but are still a / mx
+    if "/" in mech_type:
+        mech_type, cidr = mech_type.split("/", 1)
+        value = f"/{cidr}" if not value else value
+    mech_type = mech_type.lower()
+
     return {
         "qualifier": qualifier,
         "type": mech_type,
@@ -50,80 +69,172 @@ def parse_mechanism(mechanism: str) -> dict:
     }
 
 
-def count_dns_lookups(
-    mechanisms: list, domain: str, depth: int = 0, visited_domains: set = None
-) -> int:
-    """
-    Recursively count DNS lookups per RFC 7208.
+def _node(domain: str, via: str, record: str = None) -> dict:
+    return {
+        "domain": domain,
+        "via": via,  # root | include | redirect
+        "record": record,
+        "cost": 0,  # lookups for this node and everything below it
+        "self_cost": 0,  # lookups spent by this node's own terms (and the term pointing at it)
+        "ips": [],  # ip4:/ip6: terms (free)
+        "terms": [],  # a / mx / ptr / exists terms that cost a lookup
+        "children": [],
+        "error": None,
+        "note": None,  # why a term was not followed (e.g. sender-dependent macro)
+        "void": 0,  # lookups in this subtree that returned no records (RFC 7208 §4.6.4)
+    }
 
-    This is the KEY improvement — it follows includes recursively.
+
+MAX_VOID_LOOKUPS = 2
+
+_MACRO = re.compile(r"%\{([a-zA-Z])(\d*)(r?)([.\-+,/_=]*)\}")
+
+
+def expand_macros(spec: str, domain: str, sender_domain: str = None):
+    """
+    Expand RFC 7208 §7 macros that depend only on domains: %{d} (the domain
+    being evaluated) and %{o} (the sender's domain), with their digit and r
+    transformers. Returns None when the spec needs the connecting IP or the
+    sender's address (%{i}, %{s}, %{l}, ...), which DNS alone can't supply.
+    """
+    if "%" not in spec:
+        return spec
+
+    def sub(m):
+        letter, digits, reverse, delimiters = m.groups()
+        letter = letter.lower()
+        if letter not in "do":
+            raise LookupError(letter)
+        value = domain if letter == "d" else (sender_domain or domain)
+        parts = re.split("[" + re.escape(delimiters or ".") + "]", value)
+        if reverse:
+            parts.reverse()
+        if digits:
+            parts = parts[-int(digits):]
+        return ".".join(parts)
+
+    try:
+        expanded = _MACRO.sub(sub, spec)
+    except LookupError:
+        return None
+    return expanded.replace("%%", "%").replace("%_", " ").replace("%-", "%20")
+
+
+def _is_void(name: str, rtype: str) -> bool:
+    try:
+        return not safe_dns_query(name, rtype)
+    except Exception:
+        return False  # timeouts aren't void, just unknown
+
+
+def build_lookup_tree(
+    mechanisms: list,
+    domain: str,
+    depth: int = 0,
+    visited_domains: set = None,
+    via: str = "root",
+    record: str = None,
+    sender_domain: str = None,
+) -> dict:
+    """
+    Follow include: and redirect= recursively, recording what each branch
+    costs against the RFC 7208 §4.6.4 limit of 10 DNS lookups.
     """
     if visited_domains is None:
         visited_domains = set()
+    if sender_domain is None:
+        sender_domain = domain
 
+    node = _node(domain, via, record)
     if depth > 5:  # Prevent infinite recursion
-        return 0
-
-    count = 0
+        node["error"] = "Nested too deeply"
+        return node
 
     for mech in mechanisms:
         mech_type = mech["type"]
 
-        if mech_type == "include":
-            count += 1  # The include itself
-            include_domain = mech.get("value", "")
+        if mech_type in ("ip4", "ip6"):
+            node["ips"].append(f"{mech_type}:{mech['value']}")
 
-            if include_domain and include_domain not in visited_domains:
-                visited_domains.add(include_domain)
-                # Recursively check the included domain's SPF
+        elif mech_type in ("include", "redirect"):
+            raw_target = mech.get("value", "")
+            target = expand_macros(raw_target, domain, sender_domain) if raw_target else raw_target
+            child = _node(target or raw_target, mech_type)
+            if not raw_target:
+                child["error"] = "Missing domain"
+            elif target is None:
+                child["note"] = "Depends on the sending IP or address (SPF macro), so it can't be evaluated from DNS alone"
+            elif target in visited_domains:
+                child["error"] = "Already included elsewhere (counted once more)"
+            else:
+                visited_domains.add(target)
                 try:
-                    include_records = safe_dns_query(include_domain, "TXT")
-                    for record in include_records:
-                        if record.startswith("v=spf1"):
-                            sub_mechanisms = parse_spf_record(record)
-                            sub_parsed = [parse_mechanism(m) for m in sub_mechanisms]
-                            count += count_dns_lookups(
-                                sub_parsed, include_domain, depth + 1, visited_domains
-                            )
+                    txt = safe_dns_query(target, "TXT")
+                    records = [r for r in txt if parse_spf_record(r)]
+                    if records:
+                        sub = [parse_mechanism(m) for m in parse_spf_record(records[0])]
+                        child = build_lookup_tree(sub, target, depth + 1, visited_domains, mech_type, records[0], sender_domain)
+                    else:
+                        child["error"] = "No SPF record at this domain (PermError)"
+                        if not txt:
+                            child["void"] = 1
                 except Exception as e:
-                    logger.debug(f"Could not resolve include {include_domain}: {e}")
+                    logger.debug(f"Could not resolve {mech_type} {target}: {e}")
+                    child["error"] = "Lookup failed"
+            # The include/redirect term itself is one lookup
+            child["self_cost"] += 1
+            child["cost"] += 1
+            node["children"].append(child)
+            node["cost"] += child["cost"]
+            node["void"] += child["void"]
 
-        elif mech_type == "a":
-            count += 1
+        elif mech_type in LOOKUP_MECHANISMS:
+            # a, mx, ptr, exists: one term each. An mx term's follow-up A
+            # lookups have their own separate limit (RFC 7208 §4.6.4).
+            node["terms"].append(mech["raw"])
+            node["self_cost"] += 1
+            node["cost"] += 1
+            # a / mx pointing at names with no records are void lookups
+            if mech_type in ("a", "mx") and "%" not in mech["value"]:
+                target = mech["value"].split("/")[0] or domain
+                if target and _is_void(target, "A" if mech_type == "a" else "MX"):
+                    node["void"] += 1
 
-        elif mech_type == "mx":
-            count += 1
-            # MX also causes additional A record lookups
-            try:
-                mx_records = safe_dns_query(domain, "MX")
-                count += len(mx_records)
-            except Exception:
-                pass
+    return node
 
-        elif mech_type == "ptr":
-            count += 1  # PTR causes lookups (deprecated)
 
-        elif mech_type == "exists":
-            count += 1
+def count_dns_lookups(
+    mechanisms: list, domain: str, depth: int = 0, visited_domains: set = None
+) -> int:
+    """Recursively count DNS lookups per RFC 7208 (total of the lookup tree)."""
+    return build_lookup_tree(mechanisms, domain, depth, visited_domains)["cost"]
 
-        elif mech_type == "redirect":
-            count += 1
-            redirect_domain = mech.get("value", "")
-            if redirect_domain and redirect_domain not in visited_domains:
-                visited_domains.add(redirect_domain)
-                try:
-                    redirect_records = safe_dns_query(redirect_domain, "TXT")
-                    for record in redirect_records:
-                        if record.startswith("v=spf1"):
-                            sub_mechanisms = parse_spf_record(record)
-                            sub_parsed = [parse_mechanism(m) for m in sub_mechanisms]
-                            count += count_dns_lookups(
-                                sub_parsed, redirect_domain, depth + 1, visited_domains
-                            )
-                except Exception as e:
-                    logger.debug(f"Could not resolve redirect {redirect_domain}: {e}")
 
-    return count
+def _tree_errors(node: dict, out: list) -> list:
+    for child in node["children"]:
+        if child["error"] and "PermError" in child["error"]:
+            out.append(child)
+        _tree_errors(child, out)
+    return out
+
+
+def effective_all_qualifier(parsed: list, depth: int = 0):
+    """Qualifier of the 'all' that actually applies, following redirect= (up to 3 hops)."""
+    for m in parsed:
+        if m["type"] == "all":
+            return m["qualifier"]
+    redirect = next((m for m in parsed if m["type"] == "redirect"), None)
+    if redirect and redirect["value"] and depth < 3:
+        try:
+            for record in safe_dns_query(redirect["value"], "TXT"):
+                sub = parse_spf_record(record)
+                if sub:
+                    return effective_all_qualifier(
+                        [parse_mechanism(x) for x in sub], depth + 1
+                    )
+        except Exception as e:
+            logger.debug(f"Could not follow redirect {redirect['value']}: {e}")
+    return None
 
 
 def detect_spf_issues(record: str, mechanisms: list) -> list:
@@ -140,8 +251,9 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
         )
         return issues
 
-    # Check 1: Ends with +all
-    last_mech = mechanisms[-1]
+    # Check 1: Ends with +all (modifiers like exp= may follow the all)
+    terms = [m for m in mechanisms if m["type"] not in MODIFIERS]
+    last_mech = terms[-1] if terms else mechanisms[-1]
     if last_mech["type"] == "all" and last_mech["qualifier"] == "+":
         issues.append(
             {
@@ -161,8 +273,9 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
             }
         )
 
-    # Check 3: No 'all' mechanism
-    if last_mech["type"] != "all":
+    # Check 3: No 'all' mechanism (a redirect= modifier is a valid substitute)
+    has_redirect = any(m["type"] == "redirect" for m in mechanisms)
+    if last_mech["type"] != "all" and not any(m["type"] == "all" for m in mechanisms) and not has_redirect:
         issues.append(
             {
                 "type": "no_all_mechanism",
@@ -211,7 +324,7 @@ def analyze_spf(domain: str) -> dict:
     }
 
     records = safe_dns_query(domain, "TXT")
-    spf_records = [r for r in records if r.startswith("v=spf1")]
+    spf_records = [r for r in records if r.lower().split(" ", 1)[0] == "v=spf1"]
 
     if not spf_records:
         result["issues"].append(
@@ -239,8 +352,18 @@ def analyze_spf(domain: str) -> dict:
     mechanisms = parse_spf_record(spf_records[0])
     parsed = [parse_mechanism(m) for m in mechanisms]
 
-    # Count lookups recursively
-    lookup_count = count_dns_lookups(parsed, domain)
+    # Count lookups recursively, keeping the tree for the report
+    lookup_tree = build_lookup_tree(parsed, domain, record=spf_records[0])
+    lookup_count = lookup_tree["cost"]
+
+    for broken in _tree_errors(lookup_tree, []):
+        result["issues"].append(
+            {
+                "type": "include_without_spf",
+                "severity": "high",
+                "description": f"{broken['via']} target {broken['domain']} has no SPF record, so evaluation ends in PermError.",
+            }
+        )
 
     if lookup_count > MAX_DNS_LOOKUPS:
         result["issues"].append(
@@ -255,27 +378,60 @@ def analyze_spf(domain: str) -> dict:
     issues = detect_spf_issues(spf_records[0], parsed)
     result["issues"].extend(issues)
 
+    effective_all = effective_all_qualifier(parsed)
+    if effective_all == "~" and not any(i["type"] == "softfail_all" for i in issues):
+        result["issues"].append(
+            {
+                "type": "softfail_all",
+                "severity": "medium",
+                "description": "SPF (via redirect) uses ~all (soft fail). Consider -all for stronger protection.",
+            }
+        )
+
+    void_lookups = lookup_tree["void"]
+    if void_lookups > MAX_VOID_LOOKUPS:
+        result["issues"].append(
+            {
+                "type": "too_many_void_lookups",
+                "severity": "high",
+                "description": f"{void_lookups} SPF lookups return no records (limit {MAX_VOID_LOOKUPS}), so evaluation ends in PermError.",
+            }
+        )
+    permerror = (
+        lookup_count > MAX_DNS_LOOKUPS or void_lookups > MAX_VOID_LOOKUPS or len(spf_records) > 1
+        or any(i["type"] == "include_without_spf" for i in result["issues"])
+    )
+
     result["analysis"] = {
+        "void_lookups": void_lookups,
+        "permerror": permerror,
         "record_count": len(spf_records),
         "mechanisms": parsed,
         "lookup_count": lookup_count,
         "lookup_limit": MAX_DNS_LOOKUPS,
         "record_length": len(spf_records[0]),
         "exceeds_lookup_limit": lookup_count > MAX_DNS_LOOKUPS,
+        "effective_all": effective_all,
+        "lookup_tree": lookup_tree,
     }
 
-    # Score
-    score = 0
-    if result["exists"]:
+    # Score (max 40)
+    score = 10  # published
+    if not permerror:
         score += 10
-    if lookup_count <= MAX_DNS_LOOKUPS:
+    if effective_all == "-":
         score += 10
-    if parsed and parsed[-1]["type"] == "all" and parsed[-1]["qualifier"] == "-":
-        score += 10
+    elif effective_all == "~":
+        score += 5  # soft fail still lets spoofed mail through to junk
     if not any(m["type"] == "ptr" for m in parsed):
         score += 5
-    if len(spf_records[0]) <= 255:
+    # Joined record small enough for a single UDP response (RFC 7208 §3.4);
+    # longer is legal but some receivers fail to fetch it
+    if len(spf_records[0]) <= 450:
         score += 5
+    if effective_all == "+" or permerror:
+        # "+all" authorizes everyone; a PermError fails SPF for all mail
+        score = min(score, 10)
 
     result["score"] = min(score, 40)
 

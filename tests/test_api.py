@@ -1,0 +1,80 @@
+"""
+test_api.py — HTTP-level behaviour: deadline, log injection, metrics, headers (offline).
+"""
+
+import asyncio
+import time
+
+import app as app_module
+import pytest
+
+
+@pytest.fixture
+def client():
+    app_module.app.config["TESTING"] = True
+    return app_module.app.test_client()
+
+
+def test_slow_analyzer_hits_deadline(monkeypatch):
+    monkeypatch.setattr(app_module, "SCAN_DEADLINE", 0.3)
+    for name in ("analyze_spf", "analyze_dmarc", "analyze_mx", "analyze_dnssec", "analyze_tlsrpt", "analyze_bimi",
+                 "analyze_mtasts", "analyze_dane", "analyze_blacklists", "analyze_ptr"):
+        monkeypatch.setattr(app_module, name, lambda d: {"exists": True, "raw_record": "", "analysis": {}, "issues": [], "score": 1, "max_score": 1})
+    monkeypatch.setattr(app_module, "analyze_dkim", lambda d, extra_selectors=None: time.sleep(2))
+    start = time.time()
+    results = asyncio.run(app_module._run_all_analyzers("example.com"))
+    assert time.time() - start < 1.5
+    assert results["dkim"]["analysis"]["timed_out"] is True
+    assert results["spf"]["exists"] is True
+
+
+def test_audit_log_cannot_be_forged(client, monkeypatch):
+    logged = []
+    monkeypatch.setattr(app_module, "log_audit_event", lambda **k: logged.append(k["details"]))
+    client.post("/api/scan", json={"domain": "x\nIP=1.2.3.4 | Event=admin_login"})
+    assert "\n" not in logged[0] and "\\n" in logged[0]
+
+
+def test_security_headers(client):
+    r = client.get("/api/health")
+    csp = r.headers["Content-Security-Policy"]
+    assert "object-src 'none'" in csp and "frame-ancestors 'none'" in csp and "script-src 'self'" in csp
+    assert r.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_metrics_require_token_when_set(client, monkeypatch):
+    monkeypatch.setenv("METRICS_TOKEN", "s3cret")
+    assert client.get("/api/metrics").status_code == 401
+    ok = client.get("/api/metrics", headers={"Authorization": "Bearer s3cret"})
+    assert ok.status_code == 200 and ok.content_type.startswith("text/plain")
+
+
+def test_unknown_api_route_is_json_404(client):
+    r = client.get("/api/does-not-exist")
+    assert r.status_code == 404 and r.get_json()["error"]
+
+
+def test_scan_rejects_bad_domain(client):
+    r = client.post("/api/scan", json={"domain": "not a domain"})
+    assert r.status_code == 400 and "Invalid domain" in r.get_json()["error"]
+
+
+def test_api_keys_plain_and_hashed(monkeypatch):
+    import hashlib
+
+    from email_checker import auth
+
+    monkeypatch.setattr(auth, "API_KEYS", f"ci:plain-secret, ops:sha256:{hashlib.sha256(b'hashed-secret').hexdigest()}")
+    assert auth.verify_api_key("ci", "plain-secret")
+    assert auth.verify_api_key("ops", "hashed-secret")
+    assert not auth.verify_api_key("ops", "wrong")
+    assert not auth.verify_api_key("ci", "hashed-secret")
+    assert not auth.verify_api_key("", "")
+
+
+def test_keyed_api_disabled_without_keys(client, monkeypatch):
+    from email_checker import auth
+
+    monkeypatch.setattr(auth, "API_KEYS", "")
+    assert client.get("/api/check/example.com", headers={"X-API-Key": "a", "X-API-Secret": "b"}).status_code == 401

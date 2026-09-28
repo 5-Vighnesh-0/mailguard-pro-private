@@ -3,9 +3,9 @@ dmarc_analyzer.py — Comprehensive DMARC analysis with URI validation.
 """
 
 import logging
-import re
 
 from email_checker.dns_collecter import safe_dns_query
+from email_checker.domains import registrable_domain
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,15 @@ def detect_dmarc_issues(tags: dict) -> list:
                 "description": "DMARC policy is 'quarantine' — consider 'reject'.",
             }
         )
-    elif policy not in ("reject", ""):
+    elif policy == "":
+        issues.append(
+            {
+                "type": "missing_policy",
+                "severity": "high",
+                "description": "DMARC record has no p= tag, which is required. Receivers may ignore it.",
+            }
+        )
+    elif policy != "reject":
         issues.append(
             {
                 "type": "invalid_policy",
@@ -188,6 +196,63 @@ def detect_dmarc_issues(tags: dict) -> list:
     return issues
 
 
+def _dmarc_records_at(name: str) -> list:
+    records = safe_dns_query(f"_dmarc.{name}", "TXT")
+    return [r for r in records if r.replace(" ", "").upper().startswith("V=DMARC1")]
+
+
+def find_dmarc_records(domain: str) -> tuple:
+    """
+    Records for the domain, falling back to its organizational domain.
+
+    Receivers apply the organizational domain's policy to subdomains without
+    their own record (RFC 7489 §6.6.3). The organizational domain comes from
+    the Public Suffix List, so mail.example.co.uk falls back to
+    example.co.uk and never to the co.uk suffix.
+    """
+    records = _dmarc_records_at(domain)
+    if records:
+        return records, domain
+    org = registrable_domain(domain)
+    if org != domain:
+        records = _dmarc_records_at(org)
+        if records:
+            return records, org
+    return [], domain
+
+
+def check_external_reporting(policy_domain: str, uris: list) -> tuple:
+    """
+    RFC 7489 §7.1: a rua address outside the policy domain's organization only
+    receives reports if that domain publishes
+    <policy_domain>._report._dmarc.<report domain> TXT "v=DMARC1".
+    Without it receivers silently drop the reports.
+    Returns (issues, [{uri, domain, authorized: True | False | None}]).
+    """
+    org = registrable_domain(policy_domain)
+    found, issues = [], []
+    for uri in uris:
+        uri = uri.strip()
+        if not uri.lower().startswith("mailto:") or "@" not in uri:
+            continue
+        host = uri.split("@", 1)[1].split("!", 1)[0].strip().rstrip(".").lower()
+        if not host or registrable_domain(host) == org:
+            continue
+        try:
+            records = safe_dns_query(f"{policy_domain}._report._dmarc.{host}", "TXT")
+            authorized = any(r.strip().lower().startswith("v=dmarc1") for r in records)
+        except Exception:
+            authorized = None  # lookup failed: unknown, not unauthorized
+        found.append({"uri": uri, "domain": host, "authorized": authorized})
+        if authorized is False:
+            issues.append({
+                "type": "unauthorized_external_rua",
+                "severity": "medium",
+                "description": f"Reports to {host} are dropped: it doesn't publish {policy_domain}._report._dmarc.{host} TXT \"v=DMARC1\" to accept them (RFC 7489 §7.1). Ask the report provider to add it.",
+            })
+    return issues, found
+
+
 def analyze_dmarc(domain: str) -> dict:
     """Main DMARC analysis function."""
     result = {
@@ -199,9 +264,8 @@ def analyze_dmarc(domain: str) -> dict:
         "max_score": 30,
     }
 
-    lookup_name = f"_dmarc.{domain}"
-    records = safe_dns_query(lookup_name, "TXT")
-    dmarc_records = [r for r in records if r.startswith("v=DMARC1")]
+    dmarc_records, policy_domain = find_dmarc_records(domain)
+    inherited = policy_domain != domain
 
     if not dmarc_records:
         result["issues"].append(
@@ -229,8 +293,22 @@ def analyze_dmarc(domain: str) -> dict:
     issues = detect_dmarc_issues(tags)
     result["issues"].extend(issues)
 
+    effective_policy = tags.get("p", "none").lower()
+    if inherited:
+        # Subdomains get sp= when set, otherwise the parent's p=
+        effective_policy = tags.get("sp", tags.get("p", "none")).lower()
+        result["issues"].append(
+            {
+                "type": "inherited_policy",
+                "severity": "low",
+                "description": f"No DMARC record at {domain}; the policy from {policy_domain} applies (p={effective_policy}).",
+            }
+        )
+
     result["analysis"] = {
-        "policy": tags.get("p", "none").lower(),
+        "policy": effective_policy,
+        "policy_domain": policy_domain,
+        "inherited": inherited,
         "subdomain_policy": tags.get("sp", "").lower() if "sp" in tags else None,
         "percentage": (
             int(tags.get("pct", 100)) if tags.get("pct", "").isdigit() else 100
@@ -243,18 +321,22 @@ def analyze_dmarc(domain: str) -> dict:
         "tags": tags,
     }
 
-    # Score
-    score = 0
-    if result["exists"]:
-        score += 10
+    external_issues, external = check_external_reporting(policy_domain, result["analysis"]["rua"])
+    result["analysis"]["external_reporting"] = external
+    result["issues"].extend(external_issues)
 
+    # Score (max 30). The policy carries the weight: a p=none record is
+    # monitoring only and stops no spoofed mail, so it earns just the
+    # "published" points.
+    score = 5
     policy = result["analysis"]["policy"]
+    enforcing = policy in ("reject", "quarantine")
     if policy == "reject":
-        score += 10
+        score += 15
     elif policy == "quarantine":
-        score += 5
+        score += 8
 
-    if result["analysis"]["percentage"] == 100:
+    if enforcing and result["analysis"]["percentage"] == 100:
         score += 5
 
     if result["analysis"]["has_reporting"]:

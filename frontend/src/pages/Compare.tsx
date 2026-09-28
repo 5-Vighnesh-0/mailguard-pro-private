@@ -1,0 +1,532 @@
+import { AnimatePresence, motion } from "motion/react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Download,
+  Info,
+  Plus,
+  ShieldAlert,
+  ShieldCheck,
+  Share2,
+  SquareTerminal,
+  Wrench,
+  X,
+  XCircle,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Badge, Bar, Card, CopyButton, Reveal, Skeleton, useToast } from "../components/ui";
+import { ApiError, looksLikeDomain, normalizeDomain } from "../lib/api";
+import { copyText, dmarcTone, downloadFile, gradeTone, initials, toCsv, toneText, type Tone } from "../lib/format";
+import type { ScanReport } from "../lib/types";
+import { usePageTitle } from "../lib/usePageTitle";
+import { fetchScan, peekScan } from "../lib/useScan";
+
+const MAX = 4;
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+const PRESETS = [
+  { label: "Payments", domains: ["stripe.com", "paypal.com", "adobe.com"] },
+  { label: "Dev platforms", domains: ["github.com", "discord.com", "slack.com"] },
+  { label: "Big tech", domains: ["google.com", "microsoft.com", "apple.com", "amazon.com"] },
+];
+
+type Entry = { data?: ScanReport; error?: ApiError };
+type Cell = { text: string; tone: Tone; note?: string; ok: boolean | null };
+
+function rows(r: ScanReport): Record<string, Cell> {
+  const res = r.results;
+  const spf = res.spf.analysis;
+  const lookups = spf.lookup_count ?? 0;
+  const limit = spf.lookup_limit ?? 10;
+  const pol = res.dmarc.analysis.policy;
+  const listed = res.blacklist.analysis.blacklisted?.length ?? 0;
+  return {
+    spf: !res.spf.exists
+      ? { text: "Missing", tone: "fail", ok: false, note: "No SPF record published." }
+      : {
+          text: `${lookups} / ${limit}${lookups >= limit ? " max" : ""}`,
+          tone: lookups >= limit ? "fail" : lookups >= 8 ? "warn" : "pass",
+          ok: lookups < limit,
+          note: res.spf.raw_record.length > 70 ? `${res.spf.raw_record.slice(0, 70)}…` : res.spf.raw_record,
+        },
+    dmarc: !res.dmarc.exists
+      ? { text: "Missing", tone: "fail", ok: false, note: "Anyone can spoof this domain." }
+      : { text: `p=${pol}${res.dmarc.analysis.percentage !== 100 ? ` pct=${res.dmarc.analysis.percentage}` : ""}`, tone: dmarcTone(pol), ok: pol === "reject", note: pol === "reject" ? "Spoofed mail is rejected." : pol === "quarantine" ? "Spoofed mail goes to junk." : "Monitoring only. Nothing is blocked." },
+    dkim: !res.dkim.exists
+      ? { text: "Not found", tone: "neutral", ok: false, note: "No key on common selectors." }
+      : { text: `${res.dkim.analysis.best_key_length ?? "?"}-bit ${(res.dkim.analysis.key_type ?? "").toUpperCase()}`, tone: (res.dkim.analysis.best_key_length ?? 0) >= 2048 ? "info" : "warn", ok: (res.dkim.analysis.best_key_length ?? 0) >= 2048, note: `selector: ${res.dkim.analysis.strongest_selector ?? "?"}` },
+    dnssec:
+      res.dnssec.analysis.validation === "bogus"
+        ? { text: "BOGUS", tone: "fail", ok: false, note: "Fails validation: unreachable for validating resolvers." }
+        : res.dnssec.analysis.validation === "secure"
+          ? { text: "Validated", tone: "info", ok: true, note: "Chain of trust validates to the root." }
+          : res.dnssec.exists
+            ? { text: "Signed", tone: "warn", ok: true, note: "DS present, validation not confirmed." }
+            : { text: "Unsigned", tone: "fail", ok: false, note: "Vulnerable to DNS spoofing." },
+    dane: res.dane?.exists
+      ? { text: res.dane.score === 5 ? "All MX" : "Partial", tone: res.dane.score === 5 ? "info" : "warn", ok: res.dane.score === 5, note: `${res.dane.analysis.hosts.filter((h) => h.validated).length}/${res.dane.analysis.hosts.length} hosts with validated TLSA` }
+      : { text: "None", tone: "neutral", ok: null, note: "Optional if MTA-STS is enforced." },
+    tlsrpt: res.tlsrpt.exists ? { text: "Enabled", tone: "info", ok: true } : { text: "Not set", tone: "neutral", ok: false, note: "No TLS failure reports." },
+    mtasts: !res.mtasts?.exists
+      ? { text: "Not set", tone: "neutral", ok: false, note: "Inbound TLS can be downgraded." }
+      : res.mtasts.analysis.mode === "enforce" && !res.mtasts.analysis.mx_uncovered?.length
+        ? { text: "enforce", tone: "info", ok: true, note: `${res.mtasts.analysis.mx_patterns?.length ?? 0} mx pattern(s)` }
+        : { text: res.mtasts.analysis.mode ?? "broken", tone: "warn", ok: false, note: res.mtasts.analysis.mx_uncovered?.length ? "MX not covered by policy" : undefined },
+    bimi: res.bimi.exists ? { text: "Published", tone: "info", ok: true } : { text: "No logo", tone: "neutral", ok: false },
+    mx: !res.mx.exists
+      ? { text: "No MX", tone: "fail", ok: false }
+      : { text: `${res.mx.analysis.server_count ?? 0} host${res.mx.analysis.server_count === 1 ? "" : "s"}`, tone: res.mx.analysis.redundant ? "info" : "warn", ok: !!res.mx.analysis.redundant, note: res.mx.analysis.mx_servers?.[0]?.server },
+    blacklist: listed ? { text: `Listed (${listed})`, tone: "fail", ok: false } : { text: "Clean", tone: "info", ok: true, note: `${res.blacklist.analysis.ips_checked ?? 0} IPs checked` },
+  };
+}
+
+const MATRIX = [
+  { key: "spf", name: "SPF lookups", rfc: "RFC 7208 · DNS recursion" },
+  { key: "dmarc", name: "DMARC policy", rfc: "RFC 7489 · Enforcement" },
+  { key: "dkim", name: "DKIM key", rfc: "RFC 6376 · Signatures" },
+  { key: "dnssec", name: "DNSSEC", rfc: "RFC 4033 · Zone integrity" },
+  { key: "tlsrpt", name: "TLS-RPT", rfc: "RFC 8460 · Transport reports" },
+  { key: "mtasts", name: "MTA-STS", rfc: "RFC 8461 · Enforced TLS" },
+  { key: "dane", name: "DANE", rfc: "RFC 7672 · TLSA pinning" },
+  { key: "bimi", name: "BIMI", rfc: "Brand indicators" },
+  { key: "mx", name: "MX redundancy", rfc: "RFC 5321 · Inbound" },
+  { key: "blacklist", name: "Blocklists", rfc: "DNSBL reputation" },
+] as const;
+
+function procurement(score: number): { label: string; tone: Tone; icon: typeof CheckCircle2; text: string } {
+  if (score >= 80) return { label: "Meets baseline", tone: "info", icon: CheckCircle2, text: "Strong authentication posture. No blocking issues." };
+  if (score >= 60) return { label: "Conditional", tone: "pink", icon: Info, text: "Acceptable with follow-up on the listed fixes." };
+  return { label: "Action required", tone: "fail", icon: XCircle, text: "Core protections are missing or unenforced." };
+}
+
+function AddDomain({ onAdd, disabled }: { onAdd: (d: string) => void; disabled: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const d = normalizeDomain(v);
+    if (!looksLikeDomain(d)) {
+      setErr("Enter a valid domain");
+      return;
+    }
+    onAdd(d);
+    setV("");
+    setErr(null);
+    setEditing(false);
+  };
+  if (disabled) return null;
+  return (
+    <div className="flex min-h-[84px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] p-3 transition-colors hover:border-violet/40">
+      {editing ? (
+        <form onSubmit={submit} className="w-full">
+          <div className="flex gap-2">
+            <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={() => !v && setEditing(false)} placeholder="domain.com" className="input h-10 px-3 font-mono text-[13px]" aria-label="Domain to add" />
+            <button className="btn btn-primary h-10 w-10 shrink-0" aria-label="Add">
+              <Check className="h-4 w-4" />
+            </button>
+          </div>
+          {err && <p className="mt-1 text-[11.5px] text-fail-ink">{err}</p>}
+        </form>
+      ) : (
+        <button onClick={() => setEditing(true)} className="flex items-center gap-3 text-[13px] text-ink-muted hover:text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06]">
+            <Plus className="h-4 w-4" />
+          </span>
+          Add domain (max {MAX})
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function Compare() {
+  usePageTitle("Compare domains");
+  const [params, setParams] = useSearchParams();
+  const push = useToast();
+  const domains = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (params.get("d") ?? "")
+            .split(",")
+            .map((s) => normalizeDomain(s))
+            .filter(looksLikeDomain),
+        ),
+      ).slice(0, MAX),
+    [params],
+  );
+  const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(domains.map((d) => [d, { data: peekScan(d) }])));
+  const [filter, setFilter] = useState<"all" | "diff" | "fail">("all");
+
+  useEffect(() => {
+    domains.forEach((d) => {
+      if (entries[d]?.data || entries[d]?.error) return;
+      fetchScan(d)
+        .then((data) => setEntries((e) => ({ ...e, [d]: { data } })))
+        .catch((error: unknown) => setEntries((e) => ({ ...e, [d]: { error: error instanceof ApiError ? error : new ApiError(String(error), 0) } })));
+    });
+  }, [domains]);
+
+  const setDomains = (next: string[]) => setParams(next.length ? { d: next.join(",") } : {}, { replace: true });
+
+  const loaded = domains.map((d) => entries[d]?.data).filter((x): x is ScanReport => !!x);
+  const allLoaded = loaded.length === domains.length && domains.length > 0;
+  const best = loaded.length ? loaded.reduce((a, b) => (b.overall.overall_score > a.overall.overall_score ? b : a)) : null;
+  const worst = loaded.length > 1 ? loaded.reduce((a, b) => (b.overall.overall_score < a.overall.overall_score ? b : a)) : null;
+  const cellMap = useMemo(() => Object.fromEntries(loaded.map((r) => [r.domain, rows(r)])), [loaded]);
+
+  const matrix = MATRIX.filter((m) => {
+    if (!allLoaded || filter === "all") return true;
+    const cells = loaded.map((r) => cellMap[r.domain][m.key]);
+    if (filter === "diff") return new Set(cells.map((c) => c.text)).size > 1;
+    return cells.some((c) => c.ok === false);
+  });
+
+  const diffCount = allLoaded ? MATRIX.filter((m) => new Set(loaded.map((r) => cellMap[r.domain][m.key].text)).size > 1).length : 0;
+  const failCount = allLoaded ? MATRIX.filter((m) => loaded.some((r) => cellMap[r.domain][m.key].ok === false)).length : 0;
+
+  const exportMatrix = () =>
+    downloadFile(
+      "mailguard-compare.csv",
+      toCsv([["protocol", ...loaded.map((r) => r.domain)], ["score", ...loaded.map((r) => r.overall.overall_score)], ["grade", ...loaded.map((r) => r.overall.grade)], ...MATRIX.map((m) => [m.name, ...loaded.map((r) => cellMap[r.domain][m.key].text)])]),
+      "text/csv",
+    );
+
+  const patchTarget = worst ?? (loaded.length === 1 ? loaded[0] : null);
+  const patchLines = patchTarget?.recommendations.slice(0, 4) ?? [];
+
+  return (
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-10 sm:px-6 lg:px-12">
+      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-3xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
+            <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Vendor risk · Side-by-side audit
+          </span>
+          <motion.h1
+            initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 0.7, ease: EASE }}
+            className="mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
+          >
+            <span className="text-hero">Compare domain </span>
+            <span className="text-gradient">security side by side</span>
+          </motion.h1>
+          <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">Compare vendors, benchmark yourself against peers, or check every protocol in one matrix before you approve an integration.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-glass h-10 px-4 text-[13px]" disabled={!allLoaded} onClick={exportMatrix}>
+            <Download className="h-4 w-4" /> Export matrix
+          </button>
+          <button
+            className="btn h-10 bg-violet-soft px-4 text-[13px] font-semibold text-[#1b0091] hover:brightness-105"
+            disabled={!domains.length}
+            onClick={async () => (await copyText(window.location.href)) && push("Comparison link copied")}
+          >
+            <Share2 className="h-4 w-4" /> Share link
+          </button>
+        </div>
+      </section>
+
+      {/* Slots */}
+      <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <AnimatePresence initial={false}>
+          {domains.map((d) => {
+            const e = entries[d];
+            const r = e?.data;
+            return (
+              <motion.div key={d} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3, ease: EASE }}>
+                <div className="glass flex min-h-[84px] items-center gap-3 rounded-2xl p-3">
+                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg font-mono text-[11px] font-bold ${r ? `bg-white/[0.06] ${toneText[gradeTone(r.overall.grade)]}` : "bg-white/[0.04] text-ink-dim"}`}>{initials(d)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-mono text-[14px] text-white">{d}</p>
+                    <p className="label-tech text-ink-dim">{r ? (r === best && loaded.length > 1 ? "Top scorer" : "Scanned") : e?.error ? <span className="text-fail-ink">Failed</span> : "Scanning…"}</p>
+                  </div>
+                  {r ? (
+                    <span className={`rounded-full border px-2 py-0.5 text-center font-mono text-[11px] leading-tight ${toneText[gradeTone(r.overall.grade)]} border-white/15`}>
+                      {r.overall.overall_score}
+                      <br />/{r.overall.grade}
+                    </span>
+                  ) : !e?.error ? (
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/10 border-t-violet-soft" />
+                  ) : null}
+                  <button aria-label={`Remove ${d}`} onClick={() => setDomains(domains.filter((x) => x !== d))} className="rounded-md p-1 text-ink-dim hover:bg-white/5 hover:text-white">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+        <AddDomain disabled={domains.length >= MAX} onAdd={(d) => !domains.includes(d) && setDomains([...domains, d])} />
+      </section>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <span className="mr-1 label-tech text-ink-dim">Presets:</span>
+        {PRESETS.map((p) => {
+          const on = p.domains.join(",") === domains.join(",");
+          return (
+            <button
+              key={p.label}
+              onClick={() => setDomains(p.domains)}
+              className={`rounded-lg border px-3 py-1.5 font-mono text-[12px] transition-colors ${on ? "border-violet/50 bg-violet/15 text-violet-soft" : "border-white/[0.06] bg-white/[0.03] text-ink-muted hover:text-white"}`}
+            >
+              {p.label} <span className="text-ink-dim">({p.domains.map((x) => x.split(".")[0]).join(" vs ")})</span>
+            </button>
+          );
+        })}
+        {domains.length > 0 && (
+          <button onClick={() => setDomains([])} className="ml-auto label-tech text-ink-dim hover:text-white">
+            Clear all
+          </button>
+        )}
+      </div>
+
+      {domains.length === 0 && (
+        <Reveal className="mt-12">
+          <Card className="mx-auto max-w-xl p-10 text-center">
+            <ShieldCheck className="mx-auto h-10 w-10 text-violet-soft" />
+            <h2 className="mt-4 font-display text-xl font-semibold text-white">Add two or more domains to compare</h2>
+            <p className="mt-2 text-[14px] text-ink-muted">Use the + slot above or pick a preset. Each domain gets a full 9-layer scan.</p>
+          </Card>
+        </Reveal>
+      )}
+
+      {/* Entity cards */}
+      {domains.length > 0 && (
+        <section className={`mt-10 grid gap-5 ${domains.length === 1 ? "md:grid-cols-1 lg:max-w-md" : domains.length === 2 ? "md:grid-cols-2" : domains.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2 xl:grid-cols-4"}`}>
+          {domains.map((d, i) => {
+            const e = entries[d];
+            const r = e?.data;
+            if (e?.error)
+              return (
+                <Card key={d} className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+                  <AlertTriangle className="h-6 w-6 text-fail-ink" />
+                  <p className="font-mono text-white">{d}</p>
+                  <p className="text-[13px] text-ink-muted">{e.error.message}</p>
+                </Card>
+              );
+            if (!r) return <Skeleton key={d} className="h-[420px] rounded-3xl" />;
+            const tone = gradeTone(r.overall.grade);
+            const c = rows(r);
+            const isBest = r === best && loaded.length > 1;
+            const top = r.recommendations[0];
+            const serious = r.severity_counts.critical + r.severity_counts.high;
+            return (
+              <motion.div key={d} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: EASE, delay: i * 0.06 }}>
+                <Card hover className={`relative flex h-full flex-col overflow-hidden p-6 ${isBest ? "border-sky/30" : ""}`}>
+                  {isBest && <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky to-transparent" />}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`flex items-center gap-1.5 label-tech ${isBest ? "text-sky-soft" : "text-ink-dim"}`}>
+                        {isBest && <ShieldCheck className="h-3.5 w-3.5" />}
+                        {isBest ? "Recommended baseline" : "Audited domain"}
+                      </p>
+                      <h3 className="mt-1.5 truncate font-display text-xl font-semibold text-white">{r.domain}</h3>
+                    </div>
+                    <div className="text-right">
+                      <Badge tone={tone} className="!h-7 !text-[12px]">
+                        Grade {r.overall.grade}
+                      </Badge>
+                      <p className="mt-1.5 font-mono text-[11px] text-ink-dim">{r.overall.overall_score} / 100</p>
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <Bar pct={r.overall.overall_score} tone={tone} className="h-1.5" />
+                  </div>
+                  <dl className="mt-5 flex flex-col divide-y divide-white/[0.05]">
+                    {(["spf", "dmarc", "dnssec", "mtasts"] as const).map((k) => (
+                      <div key={k} className="flex items-center justify-between gap-3 py-2.5">
+                        <dt className="text-[13px] text-ink-muted">{MATRIX.find((m) => m.key === k)!.name}</dt>
+                        <dd>
+                          <Badge tone={c[k].tone} keepCase>{c[k].text}</Badge>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {top ? (
+                    <div className={`mt-4 rounded-xl border p-3.5 ${serious ? "border-fail/25 bg-fail/[0.07]" : "border-white/[0.06] bg-white/[0.03]"}`}>
+                      <p className={`flex items-center gap-2 text-[13.5px] font-semibold ${serious ? "text-fail-ink" : "text-sky-soft"}`}>
+                        {serious ? <ShieldAlert className="h-4 w-4" /> : <Info className="h-4 w-4" />} {serious ? "Top risk" : "Top recommendation"}
+                      </p>
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-ink-muted">{top.description}</p>
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-xl border border-pass/25 bg-pass/[0.07] p-3.5 text-[13px] text-pass">No issues found.</div>
+                  )}
+                  <div className="mt-auto flex items-center justify-between border-t border-white/[0.05] pt-4">
+                    <span className={`flex items-center gap-1.5 label-tech ${serious ? "text-pink-soft" : "text-sky-soft"}`}>
+                      <Wrench className="h-3.5 w-3.5" /> {r.recommendations.length} fix{r.recommendations.length === 1 ? "" : "es"}
+                    </span>
+                    <Link to={`/results/${r.domain}`} className="flex items-center gap-1 text-[13px] text-ink hover:text-violet-soft">
+                      Full report <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </Card>
+              </motion.div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Diff matrix */}
+      {loaded.length > 0 && (
+        <Reveal className="mt-10">
+          <Card className="p-4 sm:p-8">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="flex items-center gap-2.5 font-display text-2xl font-semibold text-white sm:text-[28px]">
+                  <SquareTerminal className="h-6 w-6 text-violet-soft" /> Protocol diff matrix
+                </h2>
+                <p className="mt-1 text-[13.5px] text-ink-muted">Every protocol for every domain, side by side.</p>
+              </div>
+              <div className="flex rounded-xl border border-white/[0.06] bg-black/30 p-1">
+                {(
+                  [
+                    ["all", `Show all (${MATRIX.length})`],
+                    ["diff", `Differences (${diffCount})`],
+                    ["fail", `Failures (${failCount})`],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button key={k} onClick={() => setFilter(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${filter === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
+                    {filter === k && <motion.span layoutId="matrix-filter" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                    <span className="relative">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="scrollbar-thin mt-6 overflow-x-auto">
+              <table className="w-full text-left" style={{ minWidth: 220 + loaded.length * 220 }}>
+                <thead>
+                  <tr className="label-tech text-ink-dim">
+                    <th className="rounded-l-xl bg-white/[0.03] px-4 py-3.5 font-medium">Protocol</th>
+                    {loaded.map((r) => (
+                      <th key={r.domain} className="bg-white/[0.03] px-4 py-3.5 font-medium">
+                        {r.domain}
+                      </th>
+                    ))}
+                    <th className="rounded-r-xl bg-white/[0.03] px-4 py-3.5 text-right font-medium">Delta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <AnimatePresence initial={false}>
+                    {matrix.map((m) => {
+                      const cells = loaded.map((r) => cellMap[r.domain][m.key]);
+                      const same = new Set(cells.map((c) => c.text)).size === 1;
+                      const anyFail = cells.some((c) => c.ok === false);
+                      return (
+                        <motion.tr key={m.key} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b border-white/[0.04] align-top">
+                          <td className="px-4 py-5">
+                            <p className="font-display text-[15px] font-semibold text-white">{m.name}</p>
+                            <p className="mt-0.5 label-tech text-ink-dim">{m.rfc}</p>
+                          </td>
+                          {cells.map((c, i) => (
+                            <td key={i} className="px-4 py-5">
+                              <span className="inline-flex items-center gap-2">
+                                <Badge tone={c.tone} keepCase>{c.text}</Badge>
+                                {c.ok === true ? <CheckCircle2 className="h-4 w-4 text-sky" /> : c.ok === false ? <XCircle className={`h-4 w-4 ${c.tone === "fail" ? "text-fail-ink" : "text-ink-dim"}`} /> : null}
+                              </span>
+                              {c.note && <p className="mt-2 max-w-[260px] break-all font-mono text-[11px] leading-relaxed text-ink-dim">{c.note}</p>}
+                            </td>
+                          ))}
+                          <td className="px-4 py-5 text-right">
+                            <Badge tone={same ? (anyFail ? "fail" : "neutral") : "pink"}>{same ? (anyFail ? "All fail" : "Aligned") : "Differs"}</Badge>
+                          </td>
+                        </motion.tr>
+                      );
+                    })}
+                  </AnimatePresence>
+                </tbody>
+              </table>
+              {matrix.length === 0 && <p className="py-10 text-center text-[14px] text-ink-dim">Nothing to show for this filter.</p>}
+            </div>
+          </Card>
+        </Reveal>
+      )}
+
+      {/* Verdict + patch */}
+      {loaded.length > 0 && (
+        <section className="mt-6 grid gap-6 lg:grid-cols-2">
+          <Reveal from="left">
+            <Card className="flex h-full flex-col p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-white">
+                  <ShieldCheck className="h-5 w-5 text-violet-soft" /> Vendor verdict
+                </h2>
+                <Badge tone="violet">Based on score</Badge>
+              </div>
+              <p className="mt-3 text-[13.5px] text-ink-muted">A quick go/no-go based on each domain's overall score and protocol coverage.</p>
+              <div className="mt-5 flex flex-col gap-2.5">
+                {[...loaded]
+                  .sort((a, b) => b.overall.overall_score - a.overall.overall_score)
+                  .map((r) => {
+                    const p = procurement(r.overall.overall_score);
+                    const Icon = p.icon;
+                    return (
+                      <div key={r.domain} className="flex items-center gap-3 rounded-xl border border-white/[0.05] bg-black/25 p-3.5">
+                        <Icon className={`h-5 w-5 shrink-0 ${toneText[p.tone]}`} />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[13.5px] text-white">{r.domain}</p>
+                          <p className="text-[12px] text-ink-muted">{p.text}</p>
+                        </div>
+                        <Badge tone={p.tone} className="!normal-case !tracking-normal !font-sans !text-[12px] font-semibold">
+                          {p.label}
+                        </Badge>
+                      </div>
+                    );
+                  })}
+              </div>
+            </Card>
+          </Reveal>
+          <Reveal delay={0.06} from="right">
+            <Card className="flex h-full flex-col p-6 sm:p-8">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-white">
+                  <SquareTerminal className="h-5 w-5 text-pink-soft" /> Remediation patch
+                </h2>
+                {patchTarget && <CopyButton text={patchLines.map((l, i) => `// ${i + 1}. ${l.description}\n+ ${l.fix}`).join("\n\n")} label="Copy patch" />}
+              </div>
+              {patchTarget && (
+                <p className="mt-3 text-[13.5px] text-ink-muted">
+                  Top fixes to bring <code className="font-mono text-white">{patchTarget.domain}</code>
+                  {best && best !== patchTarget ? (
+                    <>
+                      {" "}
+                      closer to <code className="font-mono text-white">{best.domain}</code>
+                    </>
+                  ) : null}
+                  :
+                </p>
+              )}
+              <pre className="scrollbar-thin mt-4 flex-1 overflow-x-auto whitespace-pre-wrap rounded-xl border border-white/[0.06] bg-black/50 p-4 font-mono text-[12.5px] leading-6">
+                {patchLines.length === 0 ? (
+                  <span className="text-pass">// Nothing to fix. All checks pass.</span>
+                ) : (
+                  patchLines.map((l, i) => (
+                    <div key={i} className="mb-3 last:mb-0">
+                      <div className="text-ink-dim">
+                        // {i + 1}. {l.description}
+                      </div>
+                      <div className="text-sky-soft">+ {l.fix}</div>
+                    </div>
+                  ))
+                )}
+              </pre>
+              <div className="mt-4 flex items-center justify-between label-tech text-ink-dim">
+                <span>Sorted by severity</span>
+                {patchTarget && (
+                  <Link to={`/results/${patchTarget.domain}`} className="flex items-center gap-1 text-violet-soft hover:text-white">
+                    All {patchTarget.recommendations.length} fixes <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+              </div>
+            </Card>
+          </Reveal>
+        </section>
+      )}
+    </div>
+  );
+}

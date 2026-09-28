@@ -52,13 +52,8 @@ def estimate_effort(issue_type: str) -> str:
         "testing_mode",
     }
 
-    hard_fixes = {
-        "too_many_lookups",
-        "deprecated_ptr",
-        "weak_key",
-        "multiple_dmarc_records",
-        "permissive_all",
-    }
+    # Everything else (too_many_lookups, deprecated_ptr, weak_key,
+    # multiple_dmarc_records, permissive_all, ...) is rated "hard".
 
     if issue_type in easy_fixes:
         return "easy"
@@ -148,7 +143,7 @@ def generate_rollout_plan(dmarc_result: dict) -> list:
         )
         plan.append(
             {
-                "plase": 3,
+                "phase": 3,
                 "action": "Move to p=reject",
                 "goal": "Fully enforce DMARC. All non-authenticated emails are rejected",
             }

@@ -1,0 +1,90 @@
+"""
+test_protocols.py — DANE, DNSSEC validation states, null MX, SPF void lookups (offline).
+"""
+
+from email_checker import dane_analyzer, dnssec_analyzer, mx_analyzer, spf_analyzer
+
+
+def dns(table):
+    return lambda name, rtype="TXT", **k: table.get((name, rtype), [])
+
+
+class TestDane:
+    MX = {("example.com", "MX"): ["10 mx1.example.com.", "20 mx2.example.com."]}
+
+    def run(self, monkeypatch, statuses):
+        monkeypatch.setattr(dane_analyzer, "safe_dns_query", dns(self.MX))
+
+        def validate(name, rtype):
+            host = name.split("._tcp.")[1]
+            status, has = statuses[host]
+            return {"status": status, "answers": ["3 1 1 abcd"] if has else []}
+
+        return dane_analyzer.analyze_dane("example.com", validate=validate)
+
+    def test_all_hosts_validated(self, monkeypatch):
+        assert self.run(monkeypatch, {"mx1.example.com": ("secure", True), "mx2.example.com": ("secure", True)})["score"] == 5
+
+    def test_partial(self, monkeypatch):
+        r = self.run(monkeypatch, {"mx1.example.com": ("secure", True), "mx2.example.com": ("secure", False)})
+        assert r["score"] == 3 and r["issues"][0]["type"] == "dane_partial"
+
+    def test_unsigned_tlsa_is_ignored_by_senders(self, monkeypatch):
+        r = self.run(monkeypatch, {"mx1.example.com": ("insecure", True), "mx2.example.com": ("insecure", True)})
+        assert r["score"] == 1 and r["issues"][0]["type"] == "dane_unsigned"
+
+    def test_no_tlsa(self, monkeypatch):
+        r = self.run(monkeypatch, {"mx1.example.com": ("secure", False), "mx2.example.com": ("secure", False)})
+        assert not r["exists"] and r["score"] == 0
+
+
+class TestDnssecValidation:
+    def run(self, monkeypatch, status, ds=True):
+        monkeypatch.setattr(dnssec_analyzer, "validating_query", lambda n, t: {"status": status, "validator": "1.1.1.1", "answers": []})
+
+        class RR:
+            rrset = True
+
+            def __iter__(self):
+                return iter([type("D", (), {"to_text": lambda s: "12345 13 2 ABCD"})()] if ds else [])
+
+        monkeypatch.setattr(dnssec_analyzer.dns.resolver, "resolve", lambda *a, **k: RR() if ds else type("E", (), {"rrset": None})())
+        return dnssec_analyzer.analyze_dnssec("example.com")
+
+    def test_secure(self, monkeypatch):
+        assert self.run(monkeypatch, "secure")["score"] == 10
+
+    def test_bogus_is_critical(self, monkeypatch):
+        r = self.run(monkeypatch, "bogus")
+        assert r["score"] == 0 and r["issues"][0]["severity"] == "critical"
+
+    def test_ds_but_unconfirmed(self, monkeypatch):
+        assert self.run(monkeypatch, "error")["score"] == 8
+
+
+class TestNullMx:
+    def test_null_mx_is_valid_configuration(self, monkeypatch):
+        class Rd:
+            preference = 0
+            exchange = "."
+
+        monkeypatch.setattr(mx_analyzer.dns.resolver, "resolve", lambda *a, **k: [Rd()])
+        r = mx_analyzer.analyze_mx("parked.example")
+        assert r["score"] == 10 and r["analysis"]["null_mx"] and r["issues"][0]["type"] == "null_mx"
+
+
+class TestSpfVoidLookups:
+    def test_three_void_lookups_is_permerror(self, monkeypatch):
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({
+            ("example.com", "TXT"): ["v=spf1 include:gone1.example include:gone2.example include:gone3.example -all"],
+        }))
+        r = spf_analyzer.analyze_spf("example.com")
+        assert r["analysis"]["void_lookups"] == 3 and r["analysis"]["permerror"]
+        assert any(i["type"] == "too_many_void_lookups" for i in r["issues"])
+        assert r["score"] <= 10
+
+    def test_long_record_is_fine_below_udp_limit(self, monkeypatch):
+        rec = "v=spf1 " + " ".join(f"ip4:192.0.2.{i}" for i in range(20)) + " -all"
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): [rec]}))
+        r = spf_analyzer.analyze_spf("example.com")
+        assert 255 < len(rec) <= 450 and r["score"] == 40

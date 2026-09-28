@@ -5,9 +5,7 @@ Uses Naive Bayes classifier trained on known spam/ham datasets.
 """
 
 import logging
-import os
-import pickle
-from typing import Dict, List, Tuple
+from typing import Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +13,7 @@ logger = logging.getLogger(__name__)
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.naive_bayes import MultinomialNB
-    from sklearn.pipeline import Pipeline
+    from sklearn.pipeline import Pipeline  # noqa: F401 (part of the availability check)
 
     SKLEARN_AVAILABLE = True
 except ImportError:

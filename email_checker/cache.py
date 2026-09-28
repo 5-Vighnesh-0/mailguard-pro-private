@@ -33,10 +33,10 @@ class TTLCache:
             if key not in self._cache:
                 return None
 
-            timestamp, value = self._cache[key]
+            expires_at, value = self._cache[key]
 
             # Check if expired
-            if time.time() - timestamp > self.ttl:
+            if time.time() >= expires_at:
                 del self._cache[key]
                 return None
 
@@ -44,14 +44,14 @@ class TTLCache:
             self._cache.move_to_end(key)
             return value
 
-    def set(self, key: str, value: Any) -> None:
-        """Store a value."""
+    def set(self, key: str, value: Any, ttl: Optional[float] = None) -> None:
+        """Store a value, optionally with its own TTL (e.g. a DNS record's)."""
         with self._lock:
             # Evict oldest if at capacity
-            if len(self._cache) >= self.capacity:
+            if key not in self._cache and len(self._cache) >= self.capacity:
                 self._cache.popitem(last=False)
 
-            self._cache[key] = (time.time(), value)
+            self._cache[key] = (time.time() + (self.ttl if ttl is None else ttl), value)
             self._cache.move_to_end(key)
 
     def clear(self) -> None:
@@ -73,5 +73,12 @@ class TTLCache:
             }
 
 
-# Global DNS cache instance
-dns_cache = TTLCache(capacity=200, ttl=300)
+def _make_dns_cache():
+    # Imported lazily: store.py builds on TTLCache from this module
+    from email_checker.store import SharedCache
+
+    return SharedCache("dns", ttl=300, capacity=2000)
+
+
+# Global DNS cache instance (Redis-backed when REDIS_URL is set)
+dns_cache = _make_dns_cache()

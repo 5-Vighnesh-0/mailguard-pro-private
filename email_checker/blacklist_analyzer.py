@@ -8,41 +8,45 @@ import logging
 
 import dns.resolver
 from email_checker.dns_collecter import safe_dns_query
+from email_checker.resolvers import dnsbl_resolver
 
 logger = logging.getLogger(__name__)
 
-# Common public DNS blacklists
+# Public DNS blocklists (SORBS shut down in 2024, so it's no longer queried)
 BLACKLISTS = [
     "zen.spamhaus.org",
     "bl.spamcop.net",
-    "dnsbl.sorbs.net",
     "b.barracudacentral.org",
+    "psbl.surriel.com",
 ]
 
 
-def check_blacklist(ip: str, blacklist: str) -> bool:
+def check_blacklist(ip: str, blacklist: str) -> str:
     """
-    Check if an IP is on a specific blacklist.
+    Query one DNSBL. Returns "listed", "clean" or "error".
 
-    Returns True if listed (bad), False if not listed (good).
+    Only 127.0.0.2-127.0.0.255 answers mean listed. 127.255.255.x answers are
+    refusals (e.g. Spamhaus blocks queries relayed through public resolvers
+    such as 8.8.8.8), so they must not be read as a listing.
     """
     try:
-        # Reverse IP for DNSBL query
-        parts = ip.split(".")
-        reversed_ip = ".".join(reversed(parts))
-        query = f"{reversed_ip}.{blacklist}"
-
-        answers = dns.resolver.resolve(query, "A", lifetime=3)
-
-        # If we get an answer, the IP is listed
-        return len(answers) > 0
-
+        reversed_ip = ".".join(reversed(ip.split(".")))
+        answers = dnsbl_resolver().resolve(f"{reversed_ip}.{blacklist}", "A", lifetime=3)
+        codes = [a.to_text() for a in answers]
+        if any(c.startswith("127.255.255.") for c in codes):
+            return "error"
+        # Spamhaus PBL (127.0.0.10/11) marks address space that shouldn't send
+        # directly to MX, e.g. inbound-only or ISP ranges. It is policy, not a
+        # spam listing, and says nothing about an inbound MX server.
+        if blacklist == "zen.spamhaus.org":
+            codes = [c for c in codes if c not in ("127.0.0.10", "127.0.0.11")]
+        if any(c.startswith("127.0.0.") and c != "127.0.0.1" for c in codes):
+            return "listed"
+        return "clean"
     except dns.resolver.NXDOMAIN:
-        # Not listed (good)
-        return False
+        return "clean"
     except Exception:
-        # Couldn't check (treat as not listed)
-        return False
+        return "error"
 
 
 def analyze_blacklists(domain: str) -> dict:
@@ -84,6 +88,7 @@ def analyze_blacklists(domain: str) -> dict:
 
     # Resolve each server to IP
     blacklisted_servers = []
+    unavailable = set()
     checked_count = 0
 
     for server in servers[:3]:  # Check first 3 servers
@@ -96,7 +101,10 @@ def analyze_blacklists(domain: str) -> dict:
 
                 # Check against each blacklist
                 for blacklist in BLACKLISTS:
-                    if check_blacklist(ip, blacklist):
+                    status = check_blacklist(ip, blacklist)
+                    if status == "error":
+                        unavailable.add(blacklist)
+                    elif status == "listed":
                         blacklisted_servers.append(
                             {
                                 "server": server,
@@ -116,7 +124,18 @@ def analyze_blacklists(domain: str) -> dict:
         "ips_checked": checked_count,
         "blacklisted": blacklisted_servers,
         "clean": len(blacklisted_servers) == 0,
+        "lists_checked": [b for b in BLACKLISTS if b not in unavailable],
+        "lists_unavailable": sorted(unavailable),
     }
+
+    if unavailable and checked_count:
+        result["issues"].append(
+            {
+                "type": "blocklist_unavailable",
+                "severity": "low",
+                "description": f"Couldn't query {', '.join(sorted(unavailable))} (refused or timed out), so those results are unknown.",
+            }
+        )
 
     if blacklisted_servers:
         for entry in blacklisted_servers:

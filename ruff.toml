@@ -1,0 +1,8 @@
+# Correctness-focused lint: pyflakes (undefined names, unused imports and
+# variables) plus syntax errors. Formatting is left to the author.
+target-version = "py311"
+# eval*.py are the report's research scripts, kept byte-for-byte as run
+extend-exclude = ["venv", "frontend", "data", "docs", "eval.py", "eval_dns.py", "eval_lat.py"]
+
+[lint]
+select = ["E9", "F"]

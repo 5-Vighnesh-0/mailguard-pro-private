@@ -10,6 +10,9 @@ from email_checker.mx_analyzer import analyze_mx
 from email_checker.spf_analyzer import analyze_spf
 from email_checker.validators import validate_domain, validate_domain_safe
 
+# These tests query live DNS; run them with `pytest -m network`
+pytestmark = pytest.mark.network
+
 # ============================================
 # DOMAIN VALIDATION TESTS
 # ============================================

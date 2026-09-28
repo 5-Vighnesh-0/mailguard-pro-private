@@ -1,0 +1,27 @@
+# Secrets — never bake into an image
+.env
+email-checker
+email-checker.pub
+*.pem
+
+# Local environments and caches
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+.git/
+.github/
+.claude/
+
+# Frontend build inputs are copied explicitly by the Dockerfile
+frontend/node_modules/
+frontend/dist/
+
+# Research material not needed at runtime
+data/
+docs/
+eval*.py
+eval*.json
+*.tgz
+instance/

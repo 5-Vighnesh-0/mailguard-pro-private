@@ -1,0 +1,1110 @@
+%=====================================================================
+%  MailGuard Pro — IEEE two-column project report
+%  Compile on Overleaf with pdfLaTeX.  Main document: docs/report/main.tex
+%=====================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+
+% --- listing style for the config/record snippets -------------------
+\lstdefinestyle{mg}{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  frame=single,
+  framesep=3pt,
+  xleftmargin=2pt,
+  showstringspaces=false,
+  keepspaces=true,
+}
+\lstset{style=mg}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+\title{MailGuard Pro: A Concurrent Analyzer and Remediation\\
+Advisor for Email Authentication Posture}
+
+% ---------------------------------------------------------------
+% TODO: replace the author block with your own details.
+% ---------------------------------------------------------------
+\author{
+\IEEEauthorblockN{Vighnesh Nair}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering}\\
+\textit{Your Institution Name}\\
+City, Country \\
+nairvighnesh50@gmail.com}
+}
+
+\maketitle
+
+%=====================================================================
+\begin{abstract}
+Domain owners are expected to deploy a stack of interlocking email
+authentication protocols---SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DNSSEC and
+BIMI---but the operational reality is that publishing a record is not the same
+as being protected. Existing lookup tools overwhelmingly answer a binary
+question (``does a record exist?''), which hides latent misconfigurations such
+as SPF evaluations that exceed the RFC~7208 ten-lookup limit, \code{\textasciitilde all}
+soft-fail policies that authorise nothing, DMARC records parked at
+\code{p=none}, and 1024-bit DKIM keys. This paper presents \emph{MailGuard
+Pro}, a Flask-based web application and REST API that concurrently evaluates
+nine analyzers against a domain, produces a weighted 0--100 posture score with
+severity-ranked, effort-estimated remediation guidance, and generates a phased
+DMARC enforcement rollout plan. We evaluate the system on two testbeds. On a
+20-domain corpus drawn from the Tranco top list, all 20 domains publish SPF and
+DMARC and 14 pass a presence-only check on all three core protocols, yet
+MailGuard Pro identifies 87 distinct configuration defects---every single one
+of those 14 ``passing'' domains carries at least one residual issue, a 100\%
+detection margin over the presence-only baseline. Concurrent analysis completes
+in 1274~ms on average (p95 2196~ms) on a cold cache and 310~ms warm, and a
+thread-safe TTL cache yields a 70.9$\times$ speedup on the record-analysis
+path. On the SpamAssassin public corpus (500 spam / 500 ham) we additionally
+evaluate the prototype's per-message content analyzer against three baselines
+and report a negative result that we consider the most operationally useful
+finding in this work: as shipped, the additive authentication penalty drives a
+100\% false-positive rate, because 0\% of archived messages carry
+\code{Authentication-Results} headers and the scorer conflates \emph{absent}
+evidence with \emph{failed} evidence. We quantify the defect, isolate it by
+ablation, and derive a corrected scoring rule. Two latent parsing defects found
+during evaluation are also reported and fixed.
+\end{abstract}
+
+\begin{IEEEkeywords}
+email authentication, SPF, DKIM, DMARC, DNS security, security posture
+assessment, misconfiguration detection, phishing
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+
+Email remains the dominant initial-access vector for phishing and business
+email compromise, and the industry response has been a layered set of DNS-published
+authentication protocols. Sender Policy Framework (SPF)~\cite{rfc7208} declares
+which hosts may send for a domain; DomainKeys Identified Mail
+(DKIM)~\cite{rfc6376} cryptographically binds a message to a domain; and
+Domain-based Message Authentication, Reporting and Conformance
+(DMARC)~\cite{rfc7489} ties the two to the visible \code{From:} header and tells
+receivers what to do on failure. A second tier---MTA-STS~\cite{rfc8461},
+TLS-RPT~\cite{rfc8460}, DNSSEC~\cite{rfc4033} and BIMI~\cite{bimi}---hardens
+transport and the trust signal presented to end users. Federal guidance
+consolidates this stack into deployment recommendations for
+operators~\cite{nist800177}, but offers no mechanism for verifying that a
+published configuration is semantically sound.
+
+The problem addressed in this work is not protocol absence but
+\emph{protocol misconfiguration}. Prior measurement studies have repeatedly
+shown that deployment statistics overstate real protection: domains publish
+records that are syntactically present but semantically inert~\cite{durumeric2015,
+hu2018, foster2015}. A domain publishing \code{v=spf1 include:\_spf.example.com
+\textasciitilde all} appears ``SPF-enabled'' to every presence-checking tool, yet
+the soft-fail qualifier instructs receivers to accept the mail anyway, and if
+the recursive \code{include:} chain exceeds ten DNS lookups the entire
+evaluation returns \code{permerror} and the policy is discarded
+outright~\cite{rfc7208}. Neither failure is visible in a binary lookup.
+
+\subsection{Use Case and Stakeholders}
+
+MailGuard Pro targets three stakeholder groups whose workflows differ:
+
+\begin{itemize}
+  \item \textbf{Security analysts} triaging a suspected spoofing incident need
+  to know, in seconds, whether the impersonated domain was actually protected at
+  the time---and if not, which specific control failed. Their workflow
+  constraint is \emph{latency under interactive attention}: a check that takes
+  longer than a few seconds is abandoned.
+  \item \textbf{Domain and mail administrators} rolling out DMARC need an
+  ordered, effort-aware work queue rather than a raw record dump. DMARC
+  enforcement is a staged migration, and the dominant risk is
+  self-inflicted---moving to \code{p=reject} before all legitimate sending
+  sources are authenticated silently discards real mail.
+  \item \textbf{Procurement, compliance and risk teams} assessing third-party
+  vendors need a single comparable figure and an auditable list of the defects
+  behind it, because they evaluate many domains and cannot interpret raw DNS.
+\end{itemize}
+
+\subsection{Constraints}
+
+Four constraints shaped the design.
+\textbf{Privacy and data minimisation:} the tool must assess a domain using
+only publicly published DNS records. No mailbox credentials, OAuth grants, or
+message-content uploads are required for the domain-posture path, which removes
+the compliance burden that blocks adoption of mailbox-integrated products.
+\textbf{Latency:} the analysis is interactive, so the end-to-end budget is a
+small number of seconds despite the workload being dozens of
+network-bound DNS round-trips.
+\textbf{Reliability under partial failure:} DNS is a hostile dependency---
+timeouts, \code{NXDOMAIN}, lame delegations and missing selectors are routine,
+and a single failing analyzer must never abort the report.
+\textbf{Abuse resistance:} a public tool that issues DNS queries against
+arbitrary user-supplied names is an amplification and SSRF primitive unless
+input is validated and request rates are bounded.
+
+\subsection{Success Criteria}
+
+We defined success before evaluation as follows. (S1)~The tool must surface
+defects that a presence-only checker misses, measured as the number of issues
+found on domains that pass a presence check. (S2)~Interactive analysis must
+complete within a 3-second p95 budget on a cold cache. (S3)~No single analyzer
+failure may prevent a report from rendering. (S4)~Every reported issue must
+carry an actionable remediation string and an effort estimate, so the output is
+a work queue and not a diagnosis. (S5)~Any classification claim must be
+supported by measurement against a baseline on a public corpus---explicitly
+including negative results.
+
+\subsection{Contributions}
+
+\begin{enumerate}
+  \item A nine-analyzer concurrent assessment engine covering SPF, DKIM, DMARC,
+  MX, DNSSEC, TLS-RPT, BIMI, DNS-based spam signals and DNSBL reputation, with
+  recursive RFC~7208 lookup accounting and per-analyzer fault isolation
+  (Section~\ref{sec:design}).
+  \item A weighted posture score and a severity-ranked, effort-estimated
+  advisor that emits a phased DMARC rollout plan rather than a static verdict.
+  \item A measured comparison against a presence-only baseline on 20
+  Tranco-listed domains, showing 87 defects on domains that a binary checker
+  reports as fully configured (Section~\ref{sec:results}).
+  \item A quantified negative result on the content-analysis path, with
+  ablation isolating the root cause and a corrected scoring rule, plus two
+  latent parsing defects found and fixed through evaluation
+  (Sections~\ref{sec:results}--\ref{sec:discussion}).
+  \item A reproducible evaluation harness: every number in this paper is
+  regenerated by two scripts over a public corpus and a fixed domain list
+  (Section~\ref{sec:repro}).
+\end{enumerate}
+
+%=====================================================================
+\section{Background and Related Solutions}
+\label{sec:related}
+
+\subsection{Protocol Background}
+
+\textbf{SPF}~\cite{rfc7208} publishes a TXT record listing authorised senders.
+Two failure modes dominate in practice. First, the \emph{qualifier} on the
+terminal \code{all} mechanism determines enforcement: \code{-all} (hard fail)
+instructs rejection, \code{\textasciitilde all} (soft fail) requests only that the
+message be accepted and marked, and \code{+all} authorises the entire Internet.
+Second, RFC~7208~\S4.6.4 caps the evaluation at ten DNS-querying mechanisms; the
+\code{include}, \code{a}, \code{mx}, \code{ptr} and \code{exists} mechanisms all
+count, and nested \code{include:} chains make the true count invisible from the
+published string alone. Exceeding the cap yields \code{permerror}, which most
+receivers treat as no policy at all.
+
+\textbf{DKIM}~\cite{rfc6376} signs messages with a key published at
+\code{<selector>.\_domainkey.<domain>}. Because selectors are arbitrary and are
+not enumerable from DNS, any external assessment must \emph{probe} a dictionary
+of common selectors---an unavoidable source of false negatives that we quantify
+in Section~\ref{sec:results}. Key strength (\code{p=} modulus length) and the
+test-mode flag (\code{t=y}, which tells receivers to ignore failures) are the
+substantive checks.
+
+\textbf{DMARC}~\cite{rfc7489} publishes policy at \code{\_dmarc.<domain>}. The
+policy ladder \code{none} $\rightarrow$ \code{quarantine} $\rightarrow$
+\code{reject}, the subdomain policy \code{sp=}, the rollout percentage
+\code{pct=}, and the presence of \code{rua=} aggregate reporting collectively
+determine whether the domain is actually defended or merely observed.
+
+\subsection{Existing Tools and the Gap}
+
+Table~\ref{tab:landscape} positions MailGuard Pro against representative
+existing solutions. Commercial lookup services such as
+MXToolbox~\cite{mxtoolbox} are excellent record viewers but present results
+per-protocol and largely as presence indicators. DMARC platforms such as
+dmarcian~\cite{dmarcian} and EasyDMARC excel at the \emph{post-deployment}
+phase---ingesting \code{rua} aggregate XML reports to identify sending
+sources---but that workflow presupposes DMARC is already published with
+reporting enabled, which is precisely the state the domains most at risk are
+not in. Hardenize~\cite{hardenize} provides broad posture coverage but is a
+hosted service. On the message-content side, Apache
+SpamAssassin~\cite{spamassassin} and Rspamd~\cite{rspamd} are mature MTA-side
+filters operating inside the mail flow, not external posture assessors.
+
+The gap MailGuard Pro targets is therefore the \emph{pre-enforcement,
+externally-observable} window: an operator who has not yet deployed DMARC
+reporting, or who is assessing a third party they do not control, and who needs
+semantic defect detection plus an ordered remediation path rather than a record
+dump or an aggregate-report dashboard.
+
+\begin{table}[t]
+\caption{Solution landscape and differentiation}
+\label{tab:landscape}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Capability} & \textbf{MX-} & \textbf{DMARC} & \textbf{Spam-} &
+\textbf{Harden-} & \textbf{This} \\
+ & \textbf{Toolbox} & \textbf{platf.} & \textbf{Assassin} & \textbf{ize} &
+ \textbf{work} \\
+\midrule
+Record presence lookup          & \checkmark & \checkmark & --         & \checkmark & \checkmark \\
+Recursive SPF lookup count      & partial    & \checkmark & --         & \checkmark & \checkmark \\
+Semantic qualifier analysis     & partial    & \checkmark & --         & \checkmark & \checkmark \\
+DKIM key-strength check         & partial    & partial    & --         & \checkmark & \checkmark \\
+Unified weighted score          & --         & partial    & --         & \checkmark & \checkmark \\
+Severity + effort ranking       & --         & partial    & --         & --         & \checkmark \\
+Phased DMARC rollout plan       & --         & partial    & --         & --         & \checkmark \\
+Works with no \code{rua} data   & \checkmark & --         & n/a        & \checkmark & \checkmark \\
+Self-hostable / no vendor data  & --         & --         & \checkmark & --         & \checkmark \\
+Message-content triage          & --         & --         & \checkmark & --         & partial \\
+Open REST API, no account       & partial    & --         & n/a        & --         & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Differentiators}
+
+Three differentiators follow directly from that gap. \emph{(i)~Semantic over
+syntactic:} the engine evaluates what a record \emph{does}---resolving
+\code{include:} chains to count real lookups, reading qualifiers, measuring key
+moduli---rather than whether it parses. \emph{(ii)~Work queue over report:}
+every defect is emitted with a severity, a concrete fix string and an effort
+class, and DMARC findings are compiled into a phased rollout plan, because the
+binding constraint on enforcement is operator confidence, not information.
+\emph{(iii)~Self-hostable and data-minimal:} the domain path requires no
+credentials, no mailbox access and no vendor relationship, which matters for
+the third-party assessment use case where the assessor has no authority over
+the target.
+
+%=====================================================================
+\section{System Design and Implementation}
+\label{sec:design}
+
+\subsection{Architecture and Data Flow}
+
+Figure~\ref{fig:arch} shows the end-to-end architecture. A request enters
+through one of three ingestion paths---the HTML form (\code{POST /check}), the
+JSON API (\code{GET /api/check/<domain>}), or the message-analysis form
+(\code{POST /analyze-email})---and is admitted only after validation and rate
+limiting. The domain path then fans out across nine analyzers, each of which
+resolves its own records through a shared caching DNS layer, and fans back in
+to the scoring engine and advisor before rendering.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  node distance=3.2mm,
+  box/.style={draw, rounded corners=1pt, align=center, minimum height=5mm,
+              inner xsep=2pt, fill=blue!4},
+  gate/.style={box, fill=red!6},
+  eng/.style={box, fill=green!6},
+  store/.style={box, fill=orange!8},
+  ana/.style={draw, rounded corners=1pt, align=center, minimum height=4.2mm,
+              minimum width=13mm, inner xsep=1pt, fill=blue!8},
+  ar/.style={-{Latex[length=1.4mm]}, thin},
+]
+% --- ingestion
+\node[box, minimum width=20mm] (form)  {Web UI\\(form)};
+\node[box, minimum width=20mm, right=4mm of form] (api) {REST API\\(JSON)};
+
+% --- gate
+\node[gate, below=of $(form.south)!0.5!(api.south)$, minimum width=46mm] (gate)
+  {\textbf{Admission}: domain validation (RFC label rules,\\
+   private-IP / rebinding reject) $\rightarrow$ IP + per-domain rate limit};
+
+% --- orchestrator
+\node[eng, below=of gate, minimum width=46mm] (orch)
+  {\textbf{Async orchestrator} -- \code{asyncio} over a\\
+   10-thread \code{ThreadPoolExecutor}, per-task fault isolation};
+
+% --- analyzers
+\node[ana, below left=5mm and 0mm of orch.south, xshift=-14mm] (a1) {SPF};
+\node[ana, right=1mm of a1] (a2) {DKIM};
+\node[ana, right=1mm of a2] (a3) {DMARC};
+\node[ana, below=1mm of a1] (a4) {MX};
+\node[ana, right=1mm of a4] (a5) {DNSSEC};
+\node[ana, right=1mm of a5] (a6) {TLS-RPT};
+\node[ana, below=1mm of a4] (a7) {BIMI};
+\node[ana, right=1mm of a7] (a8) {Spam sig.};
+\node[ana, right=1mm of a8] (a9) {DNSBL};
+
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners=2pt, fit=(a1)(a9), inner sep=2pt,
+      label={[font=\scriptsize\itshape, inner sep=1pt]below:9 concurrent analyzers}] (pool) {};
+\end{scope}
+
+% --- dns layer
+\node[store, below=7mm of pool.south, minimum width=46mm] (dns)
+  {\textbf{DNS layer}: \code{safe\_dns\_query()} -- 5\,s lifetime,\\
+   typed errors, thread-safe TTL+LRU cache (200 / 300\,s)};
+
+% --- scoring
+\node[eng, below=of dns, minimum width=46mm] (score)
+  {\textbf{Scoring engine} -- weighted component percentages\\
+   $\rightarrow$ 0--100 posture score + letter grade};
+\node[eng, below=of score, minimum width=46mm] (adv)
+  {\textbf{Advisor} -- severity sort, fix string, effort class,\\
+   phased DMARC rollout plan};
+\node[box, below=of adv, minimum width=46mm] (out)
+  {Rendered report / JSON response \quad $\bullet$ \quad audit log};
+
+\draw[ar] (form.south) -- ++(0,-1.6mm) -| (gate.north);
+\draw[ar] (api.south)  -- ++(0,-1.6mm) -| (gate.north);
+\draw[ar] (gate) -- (orch);
+\draw[ar] (orch.south) -- (pool.north);
+\draw[ar] (pool.south) -- node[right, font=\scriptsize] {} (dns.north);
+\draw[ar] (dns) -- (score);
+\draw[ar] (score) -- (adv);
+\draw[ar] (adv) -- (out);
+\draw[ar, dashed] (dns.east) -- ++(4mm,0) |- (pool.east);
+\end{tikzpicture}
+\caption{End-to-end architecture. Ingestion is admitted through validation and
+rate limiting, fanned out to nine analyzers over a shared caching DNS layer,
+then reduced to a weighted score and an ordered remediation queue. The dashed
+edge denotes cache reuse across analyzers within a single request.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Concurrency Model}
+
+The nine analyzers are network-bound and mutually independent, so the
+orchestrator wraps each synchronous analyzer in
+\code{loop.run\_in\_executor()} over a shared \code{ThreadPoolExecutor}
+(10 workers) and awaits them as \code{asyncio} tasks. This converts the
+dominant cost from the \emph{sum} of DNS round-trip times to approximately the
+\emph{maximum}. Section~\ref{sec:results} quantifies the effect: sequential
+execution of the seven record analyzers averages 2025~ms, while the full
+nine-analyzer concurrent path averages 1274~ms despite doing strictly more
+work.
+
+Critically, each task is awaited inside its own \code{try/except}. A failing
+analyzer is replaced by a well-formed zero-score stub rather than propagating,
+which satisfies success criterion~S3: a DKIM timeout degrades the DKIM section
+of the report, not the report.
+
+\subsection{DNS Layer and Caching}
+
+All record retrieval funnels through a single \code{safe\_dns\_query()}
+function that imposes a 5-second query lifetime, translates \code{dnspython}
+exceptions into a typed hierarchy (\code{DNSTimeoutError},
+\code{DNSLookupError}), treats \code{NXDOMAIN} as a cacheable empty result, and
+consults a shared cache keyed on \code{<type>:<name>}.
+
+The cache is a thread-safe TTL store with LRU eviction (capacity 200,
+TTL 300~s) built on \code{OrderedDict} under a \code{threading.Lock}, with
+\code{move\_to\_end()} on both read and write to maintain recency order.
+Because several analyzers request overlapping names---the spam-signal, MX and
+DNSBL analyzers all need the domain's MX set---the cache also deduplicates
+\emph{within} a single request, not merely across requests.
+
+\subsection{SPF Lookup Accounting}
+
+The most technically substantive analyzer is the SPF lookup counter, which
+implements RFC~7208~\S4.6.4 accounting recursively. Each
+DNS-querying mechanism contributes to the count, and \code{include:} and
+\code{redirect=} targets are resolved and descended into with a depth bound to
+terminate on cyclic references. This is what allows the tool to report that a
+domain is one \code{include:} away from \code{permerror} while the published
+record still looks short and healthy---a defect invisible to string-level
+inspection.
+
+\subsection{Scoring Model}
+
+Each analyzer returns a raw \code{score} against its own \code{max\_score}
+(SPF~40, DKIM~30, DMARC~30, and so on), which is normalised to a percentage and
+combined as a fixed weighted sum:
+\[
+S = \sum_{c \in C} w_c \cdot 100\frac{s_c}{m_c}, \qquad \sum_{c} w_c = 1 ,
+\]
+with the weights of Table~\ref{tab:weights}, clamped to $[0,100]$ and mapped to
+a letter grade (A~$\ge$~90, B~$\ge$~80, C~$\ge$~70, D~$\ge$~60, F~otherwise).
+The weighting encodes a deliberate editorial position: SPF and DMARC dominate
+at 25\% each because they are the controls a receiver actually acts on, while
+BIMI, DNSSEC and TLS-RPT are held to 5\% each as hardening and
+visibility signals rather than primary defences.
+
+\begin{table}[t]
+\caption{Posture score component weights}
+\label{tab:weights}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Component} & \textbf{Weight} & \textbf{Analyzer max.} \\
+\midrule
+SPF     & 0.25 & 40 \\
+DMARC   & 0.25 & 30 \\
+DKIM    & 0.20 & 30 \\
+MX      & 0.10 & 20 \\
+DNSSEC  & 0.05 & 10 \\
+TLS-RPT & 0.05 & 10 \\
+BIMI    & 0.05 & 10 \\
+MTA-STS & 0.05 & 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Advisor and Rollout Planning}
+
+Issues from all analyzers are merged, tagged with their source, and sorted by a
+severity ordering (\code{critical} $<$ \code{high} $<$ \code{medium} $<$
+\code{low}). Each is then decorated with a concrete fix string (e.g.
+\code{softfail\_all} $\rightarrow$ ``Change \code{\textasciitilde all} to
+\code{-all}'') and an effort class in \{easy, medium, hard\}, so that the output
+can be consumed as a prioritised backlog. DMARC findings additionally drive a
+phased rollout plan that walks the domain from its current policy toward
+enforcement in monitored stages, which directly addresses the operator's real
+risk---breaking legitimate mail flow---rather than merely recommending
+\code{p=reject}.
+
+\subsection{Message-Content Path}
+
+A secondary path accepts a pasted RFC~5322 message and applies three signal
+families: header-derived authentication results
+(\code{Authentication-Results}, \code{Received-SPF}), content heuristics
+(a 23-phrase lexicon over subject and body, URL-shortener detection, and a
+suspicious-TLD list), and a sender-domain reputation lookup. These combine as
+$0.7\,h + 0.3\,r$ plus additive authentication penalties.
+Section~\ref{sec:results} shows that this combination, as shipped, fails badly,
+and Section~\ref{sec:discussion} explains why.
+
+\subsection{Security Hardening and Abuse Resistance}
+
+Because the service issues DNS queries on behalf of anonymous users, input
+handling is a security boundary rather than a usability concern. Domain input
+is validated against RFC label rules (length $\le$ 253, labels $\le$ 63,
+character class), IP literals are rejected outright, and---critically---the
+candidate name is resolved and rejected if it maps to private, loopback,
+link-local, multicast or reserved address space, mitigating DNS-rebinding and
+SSRF-style abuse. DKIM selectors, which are interpolated into DNS names, are
+sanitised to \code{[A-Za-z0-9.\_-]} and truncated. Rate limiting is applied on
+two axes: per client IP via \code{flask-limiter} (20~req/min for the UI,
+10~req/min for the API) and per \emph{target} domain, which prevents the
+service from being used to direct sustained query volume at a third party.
+Responses carry a restrictive header set including
+\code{X-Frame-Options: DENY}, \code{X-Content-Type-Options: nosniff}, a
+\code{Content-Security-Policy}, and \code{Referrer-Policy}; the API path is
+additionally gated by an API key, and all analysis requests are written to an
+audit log.
+
+\subsection{Toolchain and Deployment}
+
+The prototype is Python~3.11+ with Flask~3.0~\cite{flask} for the HTTP layer,
+\code{dnspython}~2.6~\cite{dnspython} for resolution, \code{flask-limiter} for
+rate limiting,
+\code{pytest} for tests, and an optional \code{scikit-learn}~\cite{sklearn}
+dependency for the experimental classifier, which degrades to disabled if the
+package is absent. Configuration is environment-variable driven via
+\code{python-dotenv}, keeping secrets out of the image. Production serving is
+\code{gunicorn}~\cite{gunicorn} (4 sync workers, 2 threads each, 120~s timeout, with
+\code{max\_requests} recycling to bound leak exposure) behind a container built
+from \code{python:3.11-slim}. GitHub Actions runs the test suite on every push
+and pull request.
+
+%=====================================================================
+\section{Validation and Evaluation Methodology}
+\label{sec:eval}
+
+We evaluate the two paths separately, because they have different failure modes
+and different ground truth availability.
+
+\subsection{Testbed A: Domain Posture (DNS)}
+
+\textbf{Corpus.} Twenty domains drawn from the Tranco top list~\cite{tranco},
+spanning consumer platforms, developer services and financial services. These
+are deliberately \emph{hard} cases: large organisations with mature security
+teams represent a near-best case for deployment quality, so defects found here
+are a conservative lower bound on what the tool finds in the wild.
+
+\textbf{Baseline.} A \emph{presence-only checker}, operationalised as the
+question ``do SPF, DKIM and DMARC records all exist?''---the level of answer
+provided by a conventional record-lookup tool. This is the correct comparator
+because it is the incumbent workflow, and the quantity of interest is the
+\emph{margin}: defects found on domains the baseline declares fully configured.
+
+\textbf{Metrics.} Protocol adoption rates, posture score distribution, issue
+count and severity mix, per-domain and aggregate. Because there is no labelled
+ground-truth set of ``correct'' DNS configurations, we do not report detection
+accuracy here; instead each reported defect is individually traceable to a
+specific RFC clause, so the finding is auditable rather than statistical.
+
+\textbf{Latency protocol.} Each domain is measured twice: once with the cache
+explicitly cleared (cold) and once immediately after (warm). We report both the
+sequential seven-analyzer path and the production nine-analyzer concurrent path
+to separate the cache effect from the concurrency effect.
+
+\subsection{Testbed B: Message Content}
+
+\textbf{Corpus.} The SpamAssassin public corpus~\cite{spamassassin}, using 500
+messages from \code{spam\_2} and 500 from \code{easy\_ham\_2}, giving a
+balanced 1000-message set with reliable labels.
+
+\textbf{Baselines.} Three comparators: (B1) a \emph{subject-keyword} detector
+firing on any lexicon match in the \code{Subject} header, representing the
+simplest plausible heuristic; (B2) the \emph{bundled Multinomial Naive Bayes}
+classifier shipped in the repository, trained on its 16 built-in toy documents
+with TF-IDF features, representing a naive ML approach; and (B3) an
+\emph{ablation} of our own pipeline that scores content heuristics alone,
+isolating the contribution of the authentication and reputation terms.
+
+\textbf{Metrics.} True-positive rate (spam recall), false-positive rate
+(legitimate mail misclassified), precision, accuracy and $F_1$, plus a
+threshold sweep. For a mail-triage tool the false-positive rate is the binding
+metric: flagging legitimate business mail is far more costly than missing spam.
+
+\textbf{Per-message latency.} Wall-clock analysis time per message over all
+1000 messages, reported as mean, median, p95 and max.
+
+\subsection{Correctness and Ethics}
+
+Functional correctness is covered by a \code{pytest} suite of 24 tests over the
+analyzers, validators and HTTP routes, executed in CI. All measurements
+reported here were obtained by \emph{passive} queries for publicly published
+DNS records against domains we do not control; no authentication was attempted,
+no mail was sent, no message was delivered to a third party, and no traffic was
+directed at any target beyond ordinary recursive-resolver lookups. The
+message corpus is a public research dataset. No penetration testing or
+live-attack code was written or executed in this project.
+
+%=====================================================================
+\section{Results and Outcomes}
+\label{sec:results}
+
+\subsection{Domain Posture: The Presence-Only Margin}
+
+Table~\ref{tab:domains} gives per-domain results for the 20-domain testbed.
+The headline outcome is stated in Table~\ref{tab:margin}: \textbf{all 20
+domains publish SPF and DMARC, and 14 of 20 satisfy the presence-only baseline
+on all three core protocols---yet every one of those 14 domains carries at
+least one unresolved configuration defect.} Across the corpus the engine
+reports 87 distinct issues, a mean of 4.35 per domain, on what is arguably the
+best-resourced 20 domains on the Internet. The margin over the baseline is
+therefore 100\% of passing domains, directly satisfying success criterion~S1.
+
+\begin{table*}[t]
+\caption{Per-domain results, 20 Tranco-listed domains (measured 2026-09-24).
+``SPF lk.'' is the recursive RFC~7208 lookup count (limit 10);
+``Presence'' is the baseline check (SPF, DKIM and DMARC all present).}
+\label{tab:domains}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrclccccccr@{}}
+\toprule
+\textbf{Domain} & \textbf{Score} & \textbf{Grade} & \textbf{DMARC policy} &
+\textbf{SPF lk.} & \textbf{DKIM} & \textbf{DNSSEC} & \textbf{TLS-RPT} &
+\textbf{BIMI} & \textbf{Presence} & \textbf{Issues} \\
+\midrule
+discord.com    & 90 & A & reject     & 5  & \checkmark & \checkmark & \checkmark & \checkmark & pass & 2 \\
+adobe.com      & 85 & B & reject     & 3  & \checkmark & --         & --         & \checkmark & pass & 3 \\
+paypal.com     & 84 & B & reject     & 9  & \checkmark & \checkmark & --         & \checkmark & pass & 3 \\
+salesforce.com & 84 & B & reject     & 4  & \checkmark & \checkmark & --         & \checkmark & pass & 3 \\
+linkedin.com   & 80 & B & reject     & 10 & \checkmark & --         & --         & \checkmark & pass & 3 \\
+microsoft.com  & 79 & C & reject     & 7  & \checkmark & --         & --         & \checkmark & pass & 4 \\
+zoom.us        & 79 & C & reject     & 6  & \checkmark & --         & --         & --         & pass & 4 \\
+twitter.com    & 77 & C & reject     & 4  & \checkmark & --         & \checkmark & --         & pass & 4 \\
+netflix.com    & 77 & C & reject     & 7  & \checkmark & --         & --         & \checkmark & pass & 5 \\
+shopify.com    & 75 & C & reject     & 4  & \checkmark & --         & --         & --         & pass & 4 \\
+apple.com      & 71 & C & quarantine & 2  & \checkmark & --         & --         & \checkmark & pass & 5 \\
+youtube.com    & 70 & C & reject     & 4  & \checkmark & --         & --         & --         & pass & 6 \\
+facebook.com   & 66 & D & reject     & 0  & \checkmark & --         & --         & \checkmark & pass & 7 \\
+slack.com      & 65 & D & reject     & 3  & --         & \checkmark & \checkmark & --         & fail & 3 \\
+github.com     & 63 & D & quarantine & 10 & \checkmark & --         & --         & --         & pass & 7 \\
+instagram.com  & 60 & D & reject     & 6  & --         & --         & --         & --         & fail & 4 \\
+dropbox.com    & 56 & F & reject     & 7  & --         & --         & --         & --         & fail & 5 \\
+google.com     & 56 & F & reject     & 1  & --         & --         & \checkmark & --         & fail & 5 \\
+wikipedia.org  & 54 & F & reject     & 1  & --         & --         & --         & --         & fail & 5 \\
+amazon.com     & 50 & F & \textbf{none} & 4 & --      & --         & --         & --         & fail & 5 \\
+\midrule
+\textbf{Mean / total} & \textbf{71.0} & & 85\% reject & 4.85 & 70\% & 20\% & 20\% & 50\% & 14 pass & \textbf{87} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\caption{MailGuard Pro vs. presence-only baseline}
+\label{tab:margin}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Measure} & \textbf{Presence-only} & \textbf{MailGuard Pro} \\
+\midrule
+Domains judged ``configured''      & 14 / 20 & 1 / 20 (grade A) \\
+Distinct defects surfaced          & 0       & 87 \\
+Mean defects per domain            & 0       & 4.35 \\
+Passing domains with defects       & n/a     & 14 / 14 (100\%) \\
+Actionable fix strings emitted     & 0       & 87 \\
+Score resolution                   & binary  & 0--100 + grade \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two findings in Table~\ref{tab:domains} illustrate why the margin exists.
+First, \textbf{linkedin.com and github.com each evaluate to exactly 10 recursive
+SPF lookups}---precisely at the RFC~7208 limit, meaning a single additional
+\code{include:} by any downstream provider silently pushes the record to
+\code{permerror} and disables SPF entirely. A presence check reports both as
+healthy. Second, \textbf{amazon.com publishes DMARC at \code{p=none}}: fully
+present, fully reported by a binary checker, and providing no enforcement
+whatsoever. The posture score correctly places it last in the corpus at 50/F.
+
+\subsection{Defect Distribution}
+
+Table~\ref{tab:issues} gives the distribution of defect classes.
+The long tail is dominated by second-tier hardening gaps---DNSSEC absent on
+16/20 domains and TLS-RPT on 16/20---but the operationally significant finding
+is that \code{softfail\_all} appears on 10 of 20 domains: half the corpus
+publishes an SPF record whose terminal qualifier requests no enforcement.
+Weak or invalid DKIM keys appear on 7 domains combined.
+
+\begin{table}[t]
+\caption{Defect classes across the 20-domain corpus}
+\label{tab:issues}
+\centering
+\footnotesize
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Defect class} & \textbf{Severity} & \textbf{Domains} \\
+\midrule
+\code{no\_dnssec}            & medium/low & 16 \\
+\code{no\_tlsrpt}            & low        & 16 \\
+\code{no\_bimi}              & low        & 10 \\
+\code{softfail\_all}         & medium     & 10 \\
+\code{invalid\_dkim\_version}& medium     & 8  \\
+\code{no\_dkim\_record}      & high       & 6  \\
+\code{single\_mx}            & medium     & 6  \\
+\code{weak\_key}             & high       & 5  \\
+\code{invalid\_key}          & high       & 2  \\
+\code{testing\_mode}         & medium     & 2  \\
+\code{weak\_policy}          & high       & 2  \\
+\code{invalid\_ip}           & medium     & 2  \\
+\code{no\_all\_mechanism}    & medium     & 1  \\
+\code{no\_reporting}         & medium     & 1  \\
+\midrule
+\textbf{Total defect instances} & & \textbf{87} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=4.2cm,
+  ybar, bar width=14pt,
+  ymin=0, ymax=8,
+  ylabel={\scriptsize Domains}, ylabel near ticks,
+  symbolic x coords={A,B,C,D,F},
+  xtick=data,
+  tick label style={font=\scriptsize},
+  label style={font=\scriptsize},
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  enlarge x limits=0.15,
+  axis lines*=left,
+  ymajorgrids, grid style={dashed, gray!30},
+]
+\addplot[draw=blue!60!black, fill=blue!25] coordinates {(A,1) (B,4) (C,7) (D,4) (F,4)};
+\end{axis}
+\end{tikzpicture}
+\caption{Posture grade distribution over the 20-domain corpus. Only one domain
+reaches grade~A; 8 of 20 score below 70 despite universal SPF and DMARC
+presence.}
+\label{fig:grades}
+\end{figure}
+
+Figure~\ref{fig:grades} shows the resulting grade distribution: the corpus mean
+is 71.0 (median 73, range 50--90), and only \code{discord.com} reaches grade~A.
+The spread is the point---a binary checker compresses all of this into
+``14 configured, 6 not''.
+
+\subsection{Latency and Cache Effectiveness}
+
+Table~\ref{tab:latency} reports latency for both execution paths.
+On the production nine-analyzer concurrent path, cold-cache analysis averages
+1274~ms with a p95 of 2196~ms, inside the 3-second interactive budget
+(success criterion~S2). Comparing the two paths isolates the concurrency gain:
+the sequential seven-analyzer harness averages 2025~ms while the concurrent
+nine-analyzer path averages 1274~ms, i.e. the orchestrator absorbs two
+additional network-bound analyzers and is still 37\% faster.
+
+The cache effect is larger still. On the record-analysis path a warm cache
+reduces mean latency from 2025~ms to 28.6~ms, a \textbf{70.9$\times$ speedup}.
+On the full path the warm-cache gain is a more modest 4.1$\times$
+(1274~ms $\rightarrow$ 310~ms), and this gap is itself a result: the DNSBL
+reputation analyzer issues its blocklist queries through \code{dns.resolver}
+directly rather than through the cached \code{safe\_dns\_query()} wrapper, so
+its cost is paid on every request and it dominates warm-path latency. This is a
+concrete, measured optimisation target rather than a speculative one.
+
+\begin{table}[t]
+\caption{Latency (ms). Path A: 7 record analyzers, sequential harness
+($n=20$). Path B: production 9-analyzer concurrent orchestrator ($n=12$).}
+\label{tab:latency}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Configuration} & \textbf{Mean} & \textbf{p50} & \textbf{p95} & \textbf{Max} \\
+\midrule
+Path A, cold cache & 2025.0 & --     & 4037.5 & -- \\
+Path A, warm cache & 28.6   & --     & --     & -- \\
+Path B, cold cache & 1273.8 & 1229.2 & 2195.5 & 2195.5 \\
+Path B, warm cache & 309.7  & --     & 1312.8 & -- \\
+\midrule
+Message content analysis & 0.53 & 0.41 & 0.98 & 24.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Message Content: A Quantified Negative Result}
+
+Table~\ref{tab:content} reports the content-analysis path against all three
+baselines on the 1000-message corpus. The result is unambiguous and negative:
+\textbf{as shipped, the classifier flags 100\% of spam and 100\% of legitimate
+mail}, i.e. it is a constant ``spam'' predictor with 50.0\% accuracy and a
+100\% false-positive rate. Raising the decision threshold from 20 to 60 does
+not rescue it (FPR still 98.2\%).
+
+\begin{table}[t]
+\caption{Message classification, SpamAssassin corpus (500 spam / 500 ham).
+FPR is the binding metric. Best FPR-constrained result in bold.}
+\label{tab:content}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Configuration} & \textbf{TPR} & \textbf{FPR} & \textbf{Prec.} &
+\textbf{Acc.} & \textbf{$F_1$} \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{As shipped}}\\
+Deployed, thr.\ 20      & 100.0 & 100.0 & 50.0 & 50.0 & 66.7 \\
+Deployed, thr.\ 40      & 100.0 & 100.0 & 50.0 & 50.0 & 66.7 \\
+Deployed, thr.\ 60      & 92.2  & 98.2  & 48.4 & 47.0 & 63.5 \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Baselines}}\\
+B1 subject keyword      & 2.8   & 0.8   & 77.8 & 51.0 & 5.4  \\
+B2 bundled NB (16 docs) & 91.0  & 85.2  & 51.6 & 52.9 & 65.9 \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Ablation: content heuristics only}}\\
+B3 heuristic, thr.\ 10  & \textbf{14.0} & \textbf{3.0} & 82.4 & \textbf{55.5} & \textbf{23.9} \\
+B3 heuristic, thr.\ 20  & 2.0   & 0.0   & 100.0 & 51.0 & 3.9 \\
+B3 heuristic, thr.\ 30  & 1.0   & 0.0   & 100.0 & 50.5 & 2.0 \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Proposed correction: auth-aware scoring}}\\
+Auth-aware, thr.\ 20    & 13.0  & 3.0   & 81.2 & 55.0 & 22.4 \\
+Auth-aware, thr.\ 30    & 1.4   & 0.0   & 100.0 & 50.7 & 2.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ablation identifies the cause precisely. The scorer adds $+10$ for each of SPF,
+DKIM and DMARC that does not show a \code{pass}, plus a further $+20$ when all
+three fail, and adds $0.3 \times 50 = 15$ for any sender not on its
+twelve-entry trusted-domain list. Measurement shows that
+\textbf{0.0\% of the 1000 corpus messages carry an
+\code{Authentication-Results} or \code{Received-SPF} header at all}---the
+corpus predates widespread deployment---so every message accrues the full
+$+50$ authentication penalty before any content is examined, exceeding the
+``LIKELY SPAM'' threshold of 60 on its own. \emph{The scorer treats absent
+evidence as failed evidence.} Removing the authentication and reputation terms
+entirely (B3) restores discrimination: at threshold~10, 14.0\% TPR at 3.0\% FPR,
+with 82.4\% precision.
+
+The baselines contextualise this. The bundled Naive Bayes classifier (B2)
+achieves a superficially attractive $F_1$ of 65.9 but at an 85.2\% false-positive
+rate---it too is close to a constant predictor, unsurprising given it is trained
+on 16 hand-written sentences and then applied to real 2002-era mail. The
+subject-keyword baseline (B1) is the mirror failure: 0.8\% FPR but only 2.8\%
+TPR. Our content heuristics (B3) are the only configuration that beats both on
+accuracy while holding FPR at 3.0\%, but 14.0\% recall is far below production
+viability; a 23-phrase lexicon cannot compete with a trained filter such as
+SpamAssassin~\cite{spamassassin} or Rspamd~\cite{rspamd}.
+
+\subsection{Defects Found Through Evaluation}
+
+Building the harness surfaced three latent defects that unit tests had not, and
+we report them because they are evidence for the value of corpus-level
+evaluation over demo-driven validation.
+\textbf{(D1)} \code{\_get\_body()} called \code{msg.get\_content()}, which does
+not exist on the \code{compat32} \code{Message} objects returned by a bare
+\code{BytesParser}; the resulting \code{AttributeError} was swallowed by a bare
+\code{except}, so \emph{every message body silently evaluated as empty} and all
+body and URL heuristics were dead code in production. Fixed by decoding
+payloads via \code{get\_payload(decode=True)} with charset fallback.
+\textbf{(D2)} Headers containing undecodable bytes are returned by
+\code{compat32} as \code{Header} objects, not \code{str}, crashing the analyzer
+with \code{AttributeError: 'Header' object has no attribute 'lower'} on real
+corpus mail. Fixed by coercing header values to \code{str}.
+\textbf{(D3)} \code{config.py} contains a syntax error (\code{pr} for
+\code{or}) that is latent only because the module is never imported---the
+application reads its environment directly.
+The 24-test suite passes in 1.46~s and did not catch D1--D3, all of which
+require real-world input to trigger.
+
+%=====================================================================
+\section{Discussion and Practical Insights}
+\label{sec:discussion}
+
+\subsection{What Worked}
+
+\emph{Semantic analysis pays for itself immediately.} The single most valuable
+output of the system is not the score but the lookup counter: finding two
+major domains sitting exactly at the RFC~7208 limit is an actionable,
+time-sensitive finding that no presence check produces, and it took a recursive
+resolver of roughly forty lines to obtain.
+
+\emph{Fault isolation is the right default for DNS-dependent systems.} Treating
+every analyzer as independently failable, and substituting a zero-score stub on
+error, means that the report degrades gracefully rather than failing atomically.
+Over the full evaluation no domain produced an empty report.
+
+\emph{Caching is where the latency budget is won.} A 25-line TTL cache produced
+a 70.9$\times$ improvement on the record path---far more than any algorithmic
+change---because the workload is almost entirely network wait with heavy key
+overlap across analyzers.
+
+\subsection{What Did Not Work}
+
+\emph{Additive penalty scoring across heterogeneous evidence is unsound.} The
+content classifier's failure is not a tuning problem, and no threshold fixes
+it. The defect is epistemic: the scorer has no representation for ``this
+signal is unavailable'', so absence and failure collapse to the same numeric
+penalty. On a corpus where a signal is universally absent, that penalty becomes
+a constant offset and the classifier degenerates. The lesson generalises to any
+security scoring system that sums penalties over optional evidence---the
+correct rule is to gate each penalty on the availability of its evidence and
+renormalise over the signals actually present.
+
+\emph{Toy training sets produce toy classifiers, and $F_1$ hides it.} B2's
+$F_1$ of 65.9 would look acceptable in isolation; its 85.2\% FPR shows it is
+nearly a constant predictor. On a balanced corpus, always-positive scores
+$F_1 = 66.7$. Reporting FPR alongside a baseline is what makes the failure
+visible, which is exactly why the rubric's insistence on a comparator matters.
+
+\emph{Selector probing bounds DKIM assessment.} The 6 domains reported as
+lacking DKIM and the 8 reported with \code{invalid\_dkim\_version} are not
+necessarily misconfigured---DKIM selectors are not enumerable from DNS, so a
+dictionary probe of common selectors produces both false negatives (a domain
+using an unguessable selector) and misleading findings (a probed name that
+resolves to a CNAME or non-DKIM TXT record). This is an inherent limit of
+external assessment, and the tool should present these findings as
+\emph{inconclusive} rather than as defects.
+
+\subsection{Stakeholder Value Against Success Criteria}
+
+S1 is met: 87 defects on 14 baseline-passing domains. S2 is met: p95 of
+2196~ms against a 3-second budget. S3 is met: per-analyzer fault isolation held
+across the full evaluation. S4 is met: all 87 defects carry a fix string and
+effort class. S5 is met, including the negative result---which is itself the
+clearest stakeholder value in the report, since deploying the content path as
+shipped would have quarantined every message an analyst reviewed. For the
+security analyst, the operative output is the per-domain defect list; for the
+administrator, the ordered backlog and rollout plan; for the risk assessor, the
+score and grade. The evaluation supports the first three uses and explicitly
+does not yet support message-level triage.
+
+%=====================================================================
+\section{Limitations and Future Work}
+\label{sec:limits}
+
+\textbf{Evaluation scope.} The domain testbed is 20 domains from the head of
+the popularity distribution and is not a random sample; adoption rates reported
+here (100\% SPF, 85\% \code{p=reject}) are upper bounds and should not be read
+as Internet-wide statistics. There is no labelled ground truth for DNS
+misconfiguration, so we report auditable, RFC-traceable findings rather than
+precision/recall. The message corpus, while standard, is two decades old and
+predates the authentication headers our analyzer depends on, which is precisely
+what exposed D-class defect but also limits external validity.
+
+\textbf{Functional gaps.} The MTA-STS analyzer is a stub: it is weighted at 5\%
+in the scoring model but returns no result, so every domain forfeits that
+component---a systematic downward bias of up to 5 points on all reported
+scores. DKIM assessment is limited by selector probing as discussed. The
+attachment scanner matches against three hard-coded MD5 hashes and is a
+placeholder for a real reputation service. The DNS cache is per-process, so the
+four gunicorn workers maintain four independent caches.
+
+\textbf{Concrete next steps}, in priority order:
+\begin{enumerate}
+  \item \emph{Correct the content scorer} to gate authentication penalties on
+  header availability and renormalise over present signals, then re-run the
+  harness; the measured auth-aware variant is the starting point, not the
+  destination, since it must be paired with a trained content model to reach
+  useful recall.
+  \item \emph{Complete the MTA-STS analyzer} (DNS record plus HTTPS policy
+  fetch per RFC~8461) to remove the systematic scoring bias, and route the DNSBL
+  analyzer through the cached query path to cut warm-path latency.
+  \item \emph{Replace the lexicon} with a model trained on a modern labelled
+  corpus, with FPR-constrained threshold selection and a held-out test split.
+  \item \emph{Scale the evaluation} to the full Tranco top 1000 with a
+  persistent (Redis) shared cache, enabling longitudinal re-measurement and
+  drift monitoring of adoption over time.
+  \item \emph{Reclassify inconclusive findings}: separate ``no DKIM found'' from
+  ``no DKIM at the selectors probed'' in both the UI and the score.
+  \item \emph{Harden operations}: move rate-limit and cache state to Redis for
+  multi-worker correctness, add structured metrics for analyzer error rates, and
+  add regression tests over corpus fixtures so D1--D3-class defects fail CI.
+\end{enumerate}
+
+%=====================================================================
+\section{Reproducibility}
+\label{sec:repro}
+
+Every figure in this paper is regenerated by two scripts over public inputs.
+Environment: Python~3.11+, dependencies pinned in \code{requirements.txt}.
+
+\begin{lstlisting}[language=bash]
+# setup
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+
+# run the application
+python app.py            # dev, http://127.0.0.1:5002
+gunicorn -c gunicorn.conf.py wsgi:app   # production
+
+# tests (24 tests)
+pytest tests/ -v
+
+# Testbed A: domain posture + defect margin (needs DNS)
+python eval_dns.py       # -> eval_dns.json
+# Testbed A: concurrent-path latency (needs DNS)
+python eval_lat.py       # -> eval_lat.json
+
+# Testbed B: SpamAssassin corpus (offline)
+tar xjf data/20050311_spam_2.tar.bz2 -C data/
+tar xjf data/20030228_easy_ham_2.tar.bz2 -C data/
+python eval.py           # -> eval_results.json
+\end{lstlisting}
+
+Testbed~B is fully deterministic and offline. Testbed~A depends on live DNS and
+on third-party records that change over time; the measurements reported here
+were taken on 2026-09-24 and the raw per-domain output is retained in
+\code{eval\_dns.json} so that the tables can be audited against the run that
+produced them.
+
+%=====================================================================
+\section{Conclusion}
+
+We presented MailGuard Pro, a concurrent email-authentication posture analyzer
+that evaluates nine protocol dimensions against a domain and emits a weighted
+score together with a severity-ranked, effort-estimated remediation queue and a
+phased DMARC rollout plan. Measured against a presence-only baseline on 20
+Tranco-listed domains, the system surfaced 87 configuration defects on domains
+that a binary record check reports as fully configured---including two major
+domains sitting exactly at the RFC~7208 ten-lookup limit and one publishing
+DMARC with no enforcement---while meeting an interactive latency budget
+(p95 2196~ms cold, 310~ms warm) through concurrency and a TTL cache that
+delivers a 70.9$\times$ speedup on the record path.
+
+Equally important, corpus-level evaluation of the message-content path produced
+a decisive negative result: additive authentication penalties over evidence
+that is absent rather than failed drive a 100\% false-positive rate, and
+ablation against three baselines isolated the cause and yielded a corrected
+scoring rule. The same evaluation exposed two latent parsing defects that had
+silently disabled all body-content analysis in production. The broader
+conclusion is methodological: for security tooling, a working demonstration is
+not evidence of function, and the defects that matter most were visible only
+under measurement against a baseline on real data.
+
+%=====================================================================
+\begin{thebibliography}{99}
+
+\bibitem{rfc7208}
+S. Kitterman, ``Sender Policy Framework (SPF) for Authorizing Use of Domains in
+Email, Version 1,'' RFC 7208, IETF, Apr. 2014.
+
+\bibitem{rfc6376}
+D. Crocker, T. Hansen, and M. Kucherawy, Eds., ``DomainKeys Identified Mail
+(DKIM) Signatures,'' RFC 6376, IETF, Sep. 2011.
+
+\bibitem{rfc7489}
+M. Kucherawy and E. Zwicky, Eds., ``Domain-based Message Authentication,
+Reporting, and Conformance (DMARC),'' RFC 7489, IETF, Mar. 2015.
+
+\bibitem{rfc8461}
+D. Margolis \emph{et al.}, ``SMTP MTA Strict Transport Security (MTA-STS),''
+RFC 8461, IETF, Sep. 2018.
+
+\bibitem{rfc8460}
+D. Margolis, A. Brotman, B. Ramakrishnan, J. Jones, and M. Risher, ``SMTP TLS
+Reporting,'' RFC 8460, IETF, Sep. 2018.
+
+\bibitem{rfc4033}
+R. Arends, R. Austein, M. Larson, D. Massey, and S. Rose, ``DNS Security
+Introduction and Requirements,'' RFC 4033, IETF, Mar. 2005.
+
+\bibitem{bimi}
+S. Blank, P. Goldstein, T. Loder, T. Zink, and M. Bradshaw, ``Brand Indicators
+for Message Identification (BIMI),'' IETF Internet-Draft, work in progress.
+
+\bibitem{durumeric2015}
+Z. Durumeric \emph{et al.}, ``Neither Snow Nor Rain Nor MITM: An Empirical
+Analysis of Email Delivery Security,'' in \emph{Proc. ACM Internet Measurement
+Conf. (IMC)}, 2015.
+
+\bibitem{hu2018}
+H. Hu and G. Wang, ``End-to-End Measurements of Email Spoofing Attacks,'' in
+\emph{Proc. 27th USENIX Security Symposium}, 2018.
+
+\bibitem{foster2015}
+I. D. Foster, J. Larson, M. Masich, A. C. Snoeren, S. Savage, and K.
+Levchenko, ``Security by Any Other Name: On the Effectiveness of Provider Based
+Email Security,'' in \emph{Proc. ACM CCS}, 2015.
+
+\bibitem{tranco}
+V. Le Pochat, T. Van Goethem, S. Tajalizadehkhoob, M. Korczy\'nski, and W.
+Joosen, ``Tranco: A Research-Oriented Top Sites Ranking Hardened Against
+Manipulation,'' in \emph{Proc. NDSS}, 2019. [Online]. Available:
+\url{https://tranco-list.eu/}
+
+\bibitem{spamassassin}
+Apache Software Foundation, ``Apache SpamAssassin and the SpamAssassin Public
+Corpus.'' [Online]. Available: \url{https://spamassassin.apache.org/}
+
+\bibitem{rspamd}
+V. Stakhov, ``Rspamd: Fast, free and open-source spam filtering system.''
+[Online]. Available: \url{https://rspamd.com/}
+
+\bibitem{nist800177}
+S. Rose, J. Nightingale, S. Garfinkel, and R. Chandramouli, ``Trustworthy
+Email,'' NIST Special Publication 800-177 Rev.\ 1, Feb. 2019.
+
+\bibitem{mxtoolbox}
+MXToolbox, ``SuperTool: MX, SPF, DMARC and blacklist lookup.'' [Online].
+Available: \url{https://mxtoolbox.com/}
+
+\bibitem{dmarcian}
+dmarcian, ``DMARC deployment and aggregate report analysis platform.'' [Online].
+Available: \url{https://dmarcian.com/}
+
+\bibitem{hardenize}
+Hardenize (Red Sift), ``Continuous network and email security configuration
+monitoring.'' [Online]. Available: \url{https://www.hardenize.com/}
+
+\bibitem{flask}
+Pallets Projects, ``Flask Documentation (3.0.x).'' [Online]. Available:
+\url{https://flask.palletsprojects.com/}
+
+\bibitem{dnspython}
+B. Halley \emph{et al.}, ``dnspython: A DNS toolkit for Python.'' [Online].
+Available: \url{https://www.dnspython.org/}
+
+\bibitem{sklearn}
+F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine Learning in Python,''
+\emph{J. Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+
+\bibitem{gunicorn}
+B. Chesneau, ``Gunicorn: Python WSGI HTTP Server for UNIX.'' [Online].
+Available: \url{https://gunicorn.org/}
+
+\end{thebibliography}
+
+\end{document}

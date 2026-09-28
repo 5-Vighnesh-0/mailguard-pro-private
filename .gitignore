@@ -7,3 +7,15 @@ logs/
 *.tar.gz
 google-cloud-sdk/
 cloudflared-linux-amd64
+instance/
+
+# Private keys must never be committed
+email-checker
+email-checker.pub
+*.pem
+id_*
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Installed packages (frontend/ and mobile/ have their own ignores)
+node_modules/

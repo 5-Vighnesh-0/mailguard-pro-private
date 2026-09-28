@@ -3,6 +3,8 @@ dns_collector.py — DNS record collection with caching.
 """
 
 import logging
+import os
+import threading
 
 import dns.exception
 import dns.resolver
@@ -10,6 +12,13 @@ from email_checker.cache import dns_cache
 from email_checker.errors import DNSLookupError, DNSTimeoutError
 
 logger = logging.getLogger(__name__)
+
+# Cache bounds: record TTLs are honoured within [MIN_TTL, MAX_TTL]
+MIN_TTL = 5
+MAX_TTL = int(os.getenv("DNS_CACHE_TTL", "300"))
+NEGATIVE_TTL = 60
+
+_inflight = threading.BoundedSemaphore(int(os.getenv("DNS_MAX_INFLIGHT", "32")))
 
 
 def safe_dns_query(domain: str, record_type: str, use_cache: bool = True) -> list:
@@ -38,12 +47,15 @@ def safe_dns_query(domain: str, record_type: str, use_cache: bool = True) -> lis
             return cached
 
     try:
-        answers = dns.resolver.resolve(
-            domain, record_type, lifetime=5.0, raise_on_no_answer=False
-        )
+        # Cap in-flight queries process-wide: bursts of hundreds of parallel
+        # lookups get us rate-limited by public resolvers like 8.8.8.8
+        with _inflight:
+            answers = dns.resolver.resolve(
+                domain, record_type, raise_on_no_answer=False
+            )
     except dns.resolver.NXDOMAIN:
         result = []
-        _cache_result(cache_key, result, use_cache)
+        _cache_result(cache_key, result, use_cache, NEGATIVE_TTL)
         return result
     except dns.exception.Timeout:
         raise DNSTimeoutError(f"DNS timeout resolving {domain}") from None
@@ -54,16 +66,26 @@ def safe_dns_query(domain: str, record_type: str, use_cache: bool = True) -> lis
 
     records = []
     for rdata in answers:
-        records.append(rdata.to_text().strip('"'))
+        # TXT records longer than 255 bytes are split into several strings;
+        # RFC 7208 §3.3 says they must be concatenated without spaces.
+        if hasattr(rdata, "strings"):
+            records.append(
+                b"".join(rdata.strings).decode("utf-8", errors="replace")
+            )
+        else:
+            records.append(rdata.to_text().strip('"'))
 
-    _cache_result(cache_key, records, use_cache)
+    # Honour the record's own TTL so a changed record is seen as soon as the
+    # resolver would see it; NODATA answers are cached briefly
+    ttl = answers.rrset.ttl if answers.rrset is not None else NEGATIVE_TTL
+    _cache_result(cache_key, records, use_cache, max(MIN_TTL, min(ttl, MAX_TTL)))
     return records
 
 
-def _cache_result(key: str, value: list, use_cache: bool) -> None:
+def _cache_result(key: str, value: list, use_cache: bool, ttl: float | None = None) -> None:
     """Store result in cache if enabled."""
     if use_cache:
-        dns_cache.set(key, value)
+        dns_cache.set(key, value, ttl)
 
 
 def query_spf(domain: str) -> list:
