@@ -434,11 +434,11 @@ export default function Home() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.18 }}
         >
-          Having an SPF record isn't the same as being protected. MailGuard Pro checks 9 layers of your email setup and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
+          Having an SPF record isn't the same as being protected. MailGuard Pro runs 11 checks on your email setup and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
         </motion.p>
 
         <motion.div
-          className="glass mx-auto mt-10 max-w-3xl rounded-2xl p-3 text-left sm:p-4 lg:mx-0"
+          className="mx-auto mt-10 max-w-3xl text-left lg:mx-0"
           initial={{ opacity: 0, y: 20, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
@@ -518,7 +518,7 @@ export default function Home() {
           <SplitReveal text="Find the gap before a spoofer does." />
         </h2>
         <Reveal delay={0.15} className="relative mx-auto mt-10 max-w-2xl">
-          <div className="glass rounded-2xl p-3 text-left sm:p-4">
+          <div className="text-left">
             <DomainSearch />
           </div>
         </Reveal>

@@ -53,7 +53,7 @@ const LAYERS: { key: ComponentKey; name: string; desc: string }[] = [
   { key: "mtasts", name: "MTA-STS / DANE", desc: "Enforced TLS for inbound mail" },
 ];
 
-const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "DNSSEC", "TLS-RPT", "BIMI", "Reverse DNS (PTR)", "Blocklists"];
+const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "DNSSEC", "TLS-RPT", "BIMI", "MTA-STS", "DANE", "Reverse DNS (PTR)", "Blocklists"];
 
 /* ------------------------------------------------------------------ */
 /* Loading                                                            */
@@ -289,6 +289,8 @@ function ScorePanel({ report }: { report: ScanReport }) {
         </div>
       )}
 
+      <PointsToGain report={report} />
+
       <div className="mt-auto grid grid-cols-3 divide-x divide-white/[0.08] rounded-xl border border-white/[0.06] bg-black/25 pt-0 [&>div]:px-3 [&>div]:py-3 sm:[&>div]:px-4">
         <div>
           <p className="label-tech text-ink-dim">SPF lookups</p>
@@ -339,10 +341,184 @@ function useInspectJump() {
   };
 }
 
-function Breakdown({ report }: { report: ScanReport }) {
+type Row = {
+  key: string;
+  name: string;
+  desc: string;
+  pct: number;
+  /** Right-hand label, e.g. "20 / 20 pts" */
+  value: string;
+  /** Short status shown in place of desc when the check isn't passing */
+  state?: { text: string; cls: string };
+  dot: string;
+  tone: Tone;
+  /** Counts toward "N of M passing" */
+  ok: boolean;
+};
+
+const dotFor = (pct: number, tone: Tone) =>
+  pct <= 0 ? "bg-ink-dim" : tone === "pass" ? "bg-pass" : tone === "info" ? "bg-sky" : "bg-warn";
+
+function buildRows(report: ScanReport): { scored: Row[]; health: Row[] } {
   const comps = report.overall.components;
+  const res = report.results;
+  const breakdown = report.overall.breakdown;
+  const excluded = report.overall.excluded ?? [];
+  const pctOf = (r?: { score: number; max_score: number }) => (r && r.max_score ? (r.score / r.max_score) * 100 : 0);
+
+  const scored: Row[] = [];
+  for (const l of LAYERS) {
+    const unverified = l.key === "dkim" && report.overall.dkim_unverified;
+    const unavailable = !unverified && excluded.includes(l.key);
+    const pts = unverified ? "Unverified" : unavailable ? "Unavailable" : breakdown ? `${breakdown[l.key].earned} / ${breakdown[l.key].weight} pts` : `${Math.round(comps[l.key].percentage)}%`;
+    const state = unverified
+      ? { text: "Selector not found", cls: "text-sky-soft" }
+      : unavailable
+        ? { text: "Check didn't complete", cls: "text-warn-ink" }
+        : { text: "Not configured", cls: "text-fail-ink/90" };
+
+    if (l.key !== "mtasts") {
+      const pct = comps[l.key].percentage;
+      const tone = scoreTone(pct);
+      scored.push({ key: l.key, name: l.name, desc: l.desc, pct, value: pts, state: pct > 0 ? undefined : state, dot: dotFor(pct, tone), tone, ok: pct > 0 });
+      continue;
+    }
+
+    // MTA-STS and DANE share one 5-point slot; the stronger one earns it
+    const mts = pctOf(res.mtasts);
+    const dane = pctOf(res.dane);
+    const winner = dane > mts ? "dane" : "mtasts";
+    for (const [key, name, desc, pct, rfc] of [
+      ["mtasts", "MTA-STS", "Enforced TLS via HTTPS policy", mts, "RFC 8461"],
+      ["dane", "DANE", "Enforced TLS via DNSSEC TLSA", dane, "RFC 7672"],
+    ] as const) {
+      const tone = scoreTone(pct);
+      const shared = key !== winner && comps.mtasts.percentage > 0;
+      scored.push({
+        key,
+        name,
+        desc: `${desc} · ${rfc}`,
+        pct,
+        value: unavailable ? "Unavailable" : key === winner ? pts : shared ? "slot via " + (winner === "dane" ? "DANE" : "MTA-STS") : `0 / ${breakdown?.mtasts.weight ?? 5} pts`,
+        state: pct > 0 ? undefined : unavailable ? state : { text: "Not configured", cls: shared ? "text-ink-dim" : "text-fail-ink/90" },
+        dot: dotFor(pct, tone),
+        tone,
+        ok: pct > 0,
+      });
+    }
+  }
+
+  const health: Row[] = [];
+  const bl = res.blacklist;
+  if (bl) {
+    const listed = bl.analysis.blacklisted?.length ?? 0;
+    const err = !!bl.analysis.error;
+    // A listing fills the bar in red: it's a finding, not an empty slot
+    const pct = err ? 0 : 100;
+    health.push({
+      key: "blacklist",
+      name: "Blocklists",
+      desc: `${bl.analysis.ips_checked ?? 0} MX IPs vs ${bl.analysis.lists_checked?.length ?? 4} DNSBLs`,
+      pct,
+      value: err ? "Unavailable" : listed ? `Listed (${listed}) · caps grade` : "Clean",
+      state: err ? { text: "Check didn't complete", cls: "text-warn-ink" } : listed ? { text: "Mail server on a blocklist", cls: "text-fail-ink" } : undefined,
+      dot: err ? "bg-ink-dim" : listed ? "bg-fail" : "bg-pass",
+      tone: listed ? "fail" : "pass",
+      ok: !err && !listed,
+    });
+  }
+  const ptr = res.ptr;
+  if (ptr) {
+    const err = !!ptr.analysis.error;
+    const pct = err || !ptr.exists ? 0 : pctOf(ptr);
+    const tone = scoreTone(pct);
+    health.push({
+      key: "ptr",
+      name: "PTR",
+      desc: "Reverse DNS for mail servers",
+      pct,
+      value: err ? "Unavailable" : !ptr.exists ? "No MX IPs" : `${ptr.score} / ${ptr.max_score} confirmed`,
+      state: err ? { text: "Check didn't complete", cls: "text-warn-ink" } : !ptr.exists ? { text: "Not applicable", cls: "text-ink-dim" } : pct < 100 ? { text: "Reverse DNS doesn't match", cls: "text-warn-ink" } : undefined,
+      dot: dotFor(pct, tone),
+      tone,
+      ok: pct > 0,
+    });
+  }
+  return { scored, health };
+}
+
+function LayerRow({ row, i, onClick }: { row: Row; i: number; onClick: (e: React.MouseEvent) => void }) {
+  return (
+    <a
+      href={`#inspect-${row.key}`}
+      onClick={onClick}
+      className="group rounded-xl border border-white/[0.05] bg-black/20 px-3.5 py-3 transition-colors hover:border-white/[0.12] hover:bg-white/[0.03]"
+    >
+      <div className="mb-2 flex items-center justify-between gap-3 text-[12.5px]">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${row.dot}`} />
+          <span className="shrink-0 font-mono font-semibold text-white">{row.name}</span>
+          <span className="truncate text-ink-dim">· {row.state ? <span className={row.state.cls}>{row.state.text}</span> : row.desc}</span>
+        </span>
+        <span className={`shrink-0 font-mono ${row.pct > 0 ? toneText[row.tone] : "text-ink-dim"}`}>{row.value}</span>
+      </div>
+      <Bar pct={row.pct} tone={row.tone} delay={0.05 * i} />
+    </a>
+  );
+}
+
+/** The scored layers still missing points, biggest gain first. */
+function PointsToGain({ report }: { report: ScanReport }) {
   const jump = useInspectJump();
-  const passing = LAYERS.filter((l) => comps[l.key].percentage > 0).length;
+  const { breakdown, excluded = [] } = report.overall;
+  if (!breakdown) return null;
+  const gaps = LAYERS.filter((l) => !excluded.includes(l.key))
+    .map((l) => ({ ...l, gain: Math.round((breakdown[l.key].weight - breakdown[l.key].earned) * 10) / 10 }))
+    .filter((l) => l.gain >= 0.5)
+    .sort((a, b) => b.gain - a.gain);
+  const total = Math.round(gaps.reduce((n, g) => n + g.gain, 0));
+
+  return (
+    <div className="mb-6 mt-7">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="label-tech text-ink-dim">Points left on the table</p>
+        {gaps.length > 0 && <span className="font-mono text-[12px] text-violet-soft">+{total} possible</span>}
+      </div>
+      {gaps.length === 0 ? (
+        <p className="mt-3 rounded-xl border border-pass/20 bg-pass/[0.06] px-4 py-3 text-[13px] text-ink-muted">
+          Every scored layer is maxed out. Nothing left to gain.
+        </p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-2">
+          {gaps.slice(0, 5).map((g) => (
+            <li key={g.key}>
+              <a
+                href={`#inspect-${g.key}`}
+                onClick={jump(g.key)}
+                className="group flex items-center justify-between gap-3 rounded-lg border border-white/[0.05] bg-black/20 px-3.5 py-2.5 text-[13px] transition-colors hover:border-violet/30 hover:bg-white/[0.03]"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="font-mono font-semibold text-white">{g.name}</span>
+                  <span className="truncate text-ink-dim">{breakdown[g.key].earned > 0 ? "partly configured" : "not configured"}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 font-mono text-violet-soft">
+                  +{g.gain} pts
+                  <ArrowRight className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Breakdown({ report }: { report: ScanReport }) {
+  const jump = useInspectJump();
+  const { scored, health } = useMemo(() => buildRows(report), [report]);
+  const all = [...scored, ...health];
+  const passing = all.filter((r) => r.ok).length;
   return (
     <Card className="h-full p-6 sm:p-9">
       <div className="flex items-start justify-between gap-3">
@@ -351,39 +527,27 @@ function Breakdown({ report }: { report: ScanReport }) {
           <h2 className="mt-1.5 font-display text-xl font-semibold text-white">Scored layers</h2>
         </div>
         <span className="label-tech text-violet-soft">
-          {passing} of {LAYERS.length} configured
+          {passing} of {all.length} passing
         </span>
       </div>
       <div className="mt-6 flex flex-col gap-3">
-        {LAYERS.map((l, i) => {
-          const c = comps[l.key];
-          const tone = scoreTone(c.percentage);
-          // Keys exist under a selector we couldn't guess: excluded from the score
-          const unverified = l.key === "dkim" && report.overall.dkim_unverified;
-          // The check itself failed (timeout, DNS error): unknown, also excluded
-          const unavailable = !unverified && !!report.overall.excluded?.includes(l.key);
-          return (
-            <a
-              key={l.key}
-              href={`#inspect-${l.key}`}
-              onClick={jump(l.key)}
-              className="group rounded-xl border border-white/[0.05] bg-black/20 px-3.5 py-3 transition-colors hover:border-white/[0.12] hover:bg-white/[0.03]"
-            >
-              <div className="mb-2 flex items-center justify-between text-[12.5px]">
-                <span className="flex items-center gap-2">
-                  <span className={`h-2 w-2 rounded-full ${c.percentage <= 0 ? "bg-ink-dim" : tone === "pass" ? "bg-pass" : tone === "info" ? "bg-sky" : "bg-warn"}`} />
-                  <span className="font-mono font-semibold text-white">{l.name}</span>
-                  <span className="text-ink-dim">· {c.percentage > 0 ? l.desc : unverified ? <span className="text-sky-soft">Selector not found</span> : unavailable ? <span className="text-warn-ink">Check didn't complete</span> : <span className="text-fail-ink/90">Not configured</span>}</span>
-                </span>
-                <span className={`font-mono ${c.percentage > 0 ? toneText[tone] : "text-ink-dim"}`}>
-                  {unverified ? "Unverified" : unavailable ? "Unavailable" : report.overall.breakdown ? `${report.overall.breakdown[l.key].earned} / ${report.overall.breakdown[l.key].weight} pts` : `${Math.round(c.percentage)}%`}
-                </span>
-              </div>
-              <Bar pct={c.percentage} tone={tone} delay={0.05 * i} />
-            </a>
-          );
-        })}
+        {scored.map((row, i) => (
+          <LayerRow key={row.key} row={row} i={i} onClick={jump(row.key)} />
+        ))}
       </div>
+      {health.length > 0 && (
+        <>
+          <div className="mt-7 flex items-baseline justify-between gap-3">
+            <h3 className="font-display text-[15px] font-semibold text-white">Health checks</h3>
+            <span className="label-tech text-ink-dim">Not weighted · a listing caps the grade</span>
+          </div>
+          <div className="mt-3 flex flex-col gap-3">
+            {health.map((row, i) => (
+              <LayerRow key={row.key} row={row} i={scored.length + i} onClick={jump(row.key)} />
+            ))}
+          </div>
+        </>
+      )}
     </Card>
   );
 }
@@ -410,7 +574,7 @@ function SeverityStrip({ report }: { report: ScanReport }) {
       </div>
       <p className="flex items-center gap-2 text-[13px] text-ink-muted">
         <Info className="h-4 w-4 text-ink-dim" />
-        {total === 0 ? "No issues found across 9 checked layers" : `${total} issue${total === 1 ? "" : "s"} found across 9 checked layers`}
+        {total === 0 ? "No issues found across 11 checks" : `${total} issue${total === 1 ? "" : "s"} found across 11 checks`}
       </p>
     </Card>
   );

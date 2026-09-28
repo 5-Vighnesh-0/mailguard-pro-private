@@ -1,10 +1,29 @@
-import { ArrowRight, Globe, Loader2, X } from "lucide-react";
+import { ArrowRight, Globe, History, Loader2, X } from "lucide-react";
 import { motion } from "motion/react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { looksLikeDomain, normalizeDomain } from "../lib/api";
 
 export const SAMPLE_DOMAINS = ["github.com", "stripe.com", "paypal.com", "amazon.com"];
+
+const RECENT_KEY = "mg-recent-domains";
+
+function loadRecent(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((d) => typeof d === "string" && looksLikeDomain(d)).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(list: string[]) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* storage blocked */
+  }
+}
 
 export default function DomainSearch({
   autoFocus = false,
@@ -20,7 +39,26 @@ export default function DomainSearch({
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [recent, setRecent] = useState(loadRecent);
+  const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  // Show what will actually be scanned when the input gets rewritten
+  // (pasted URL, email address, www. prefix, uppercase).
+  const normalized = normalizeDomain(value);
+  const preview = normalized && normalized !== value.trim() && looksLikeDomain(normalized) ? normalized : null;
+
+  const clear = () => {
+    setValue("");
+    setError(null);
+    inputRef.current?.focus();
+  };
+
+  const removeRecent = (d: string) => {
+    const next = recent.filter((r) => r !== d);
+    setRecent(next);
+    saveRecent(next);
+  };
 
   const go = (raw: string) => {
     const d = normalizeDomain(raw);
@@ -34,6 +72,7 @@ export default function DomainSearch({
     }
     setError(null);
     setBusy(true);
+    saveRecent([d, ...recent.filter((r) => r !== d)].slice(0, 5));
     onSubmitted?.();
     navigate(`/results/${encodeURIComponent(d)}`);
   };
@@ -43,53 +82,92 @@ export default function DomainSearch({
     go(value);
   };
 
-  const h = size === "lg" ? "h-[52px]" : "h-11";
+  const h = size === "lg" ? "h-[60px]" : "h-12";
 
   return (
     <div className="w-full">
-      <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row" noValidate>
-        <label className="relative flex-1">
-          <span className="sr-only">Domain name</span>
-          <Globe className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-dim" />
-          <input
-            autoFocus={autoFocus}
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              if (error) setError(null);
-            }}
-            placeholder="yourcompany.com"
-            spellCheck={false}
-            autoCapitalize="none"
-            autoComplete="off"
-            inputMode="url"
-            aria-invalid={!!error}
-            aria-describedby={error ? "domain-error" : undefined}
-            className={`input ${h} pl-11 pr-10 font-mono text-[15px]`}
-          />
+      <form onSubmit={onSubmit} noValidate className={`search-shell ${error ? "is-error" : ""}`}>
+        <div className={`search-inner ${h}`}>
+          <Globe aria-hidden className="ml-3 h-[18px] w-[18px] shrink-0 text-violet-soft/70" />
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Domain name</span>
+            <input
+              ref={inputRef}
+              autoFocus={autoFocus}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                if (error) setError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && value) {
+                  e.preventDefault();
+                  clear();
+                }
+              }}
+              placeholder="yourcompany.com"
+              spellCheck={false}
+              autoCapitalize="none"
+              autoComplete="off"
+              inputMode="url"
+              aria-invalid={!!error}
+              aria-describedby={error ? "domain-error" : preview ? "domain-preview" : undefined}
+              className="h-full w-full bg-transparent font-mono text-[15px] text-ink outline-none placeholder:text-ink-dim sm:text-[16px]"
+            />
+          </label>
           {value && (
             <button
               type="button"
               aria-label="Clear"
-              onClick={() => setValue("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-dim hover:bg-white/5 hover:text-white"
+              onClick={clear}
+              className="shrink-0 rounded-full p-1.5 text-ink-dim hover:bg-white/5 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
           )}
-        </label>
-        <button type="submit" disabled={busy} className={`btn btn-primary ${h} px-6 text-[15px]`}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Analyze domain
-          <ArrowRight className="h-4 w-4" />
-        </button>
+          <button type="submit" disabled={busy} className="btn btn-primary h-full shrink-0 rounded-xl px-4 text-[15px] sm:px-6">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Analyze<span className="hidden sm:inline"> domain</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
       </form>
+      {!error && preview && (
+        <p id="domain-preview" className="mt-2 text-sm text-ink-dim">
+          Will scan <span className="font-mono text-violet-soft">{preview}</span>
+        </p>
+      )}
       {error && (
         <motion.p id="domain-error" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-sm text-fail-ink" role="alert">
           {error}
         </motion.p>
       )}
-      {showSamples && (
+      {showSamples && recent.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] tracking-wider text-ink-dim">
+            <History className="h-3 w-3" /> Recent:
+          </span>
+          {recent.map((d) => (
+            <span
+              key={d}
+              className="group inline-flex items-center rounded-md border border-white/[0.06] bg-white/[0.04] font-mono text-xs text-ink-muted transition-colors hover:border-violet/40"
+            >
+              <button type="button" onClick={() => go(d)} className="py-0.5 pl-2 pr-1 hover:text-white">
+                {d}
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove ${d} from recent`}
+                onClick={() => removeRecent(d)}
+                className="py-0.5 pr-1.5 text-ink-dim hover:text-white"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {showSamples && recent.length === 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="font-mono text-[11px] tracking-wider text-ink-dim">Try:</span>
           {SAMPLE_DOMAINS.map((d) => (

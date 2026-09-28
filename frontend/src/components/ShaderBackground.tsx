@@ -139,7 +139,16 @@ export default function ShaderBackground({ accent = 0 }: { accent?: number }) {
     let raf = 0;
     const start = performance.now();
 
+    // The aurora drifts slowly, so 30fps is visually identical to 60 and it
+    // halves the work for every glass card's backdrop-filter, which has to
+    // re-blur whenever the canvas behind it changes.
+    const FRAME_MS = 1000 / 30;
+    let lastDraw = -Infinity;
+
     const frame = (now: number) => {
+      if (!reduced) raf = requestAnimationFrame(frame);
+      if (now - lastDraw < FRAME_MS - 2) return;
+      lastDraw = now;
       mouse.x += (target.x - mouse.x) * 0.04;
       mouse.y += (target.y - mouse.y) * 0.04;
       acc += (accentRef.current - acc) * 0.03;
@@ -152,13 +161,12 @@ export default function ShaderBackground({ accent = 0 }: { accent?: number }) {
       gl.uniform1f(uAccent, acc);
       gl.uniform1f(uScroll, scroll);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (!reduced) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
 
     const onVisibility = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden && !reduced) raf = requestAnimationFrame(frame);
+      if (!document.hidden) raf = requestAnimationFrame(frame);
     };
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -194,7 +202,8 @@ export default function ShaderBackground({ accent = 0 }: { accent?: number }) {
       />
       {/* Film grain keeps the gradients from banding */}
       <div
-        className="absolute inset-0 opacity-[0.05] mix-blend-overlay"
+        // Normal blend: mix-blend-overlay over the animated canvas cost a full-screen blend every frame
+        className="absolute inset-0 opacity-[0.035]"
         style={{
           backgroundImage:
             "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",

@@ -27,15 +27,41 @@ function lazyPage<T extends ComponentType>(load: () => Promise<{ default: T }>) 
   );
 }
 
-const Results = lazyPage(() => import("./pages/Results"));
-const MessageCheck = lazyPage(() => import("./pages/MessageCheck"));
-const Verdict = lazyPage(() => import("./pages/Verdict"));
-const Benchmark = lazyPage(() => import("./pages/Benchmark"));
-const Compare = lazyPage(() => import("./pages/Compare"));
-const Learn = lazyPage(() => import("./pages/Learn"));
-const Docs = lazyPage(() => import("./pages/Docs"));
-const Monitor = lazyPage(() => import("./pages/Monitor"));
-const NotFound = lazyPage(() => import("./pages/NotFound"));
+const loaders = {
+  results: () => import("./pages/Results"),
+  message: () => import("./pages/MessageCheck"),
+  verdict: () => import("./pages/Verdict"),
+  benchmark: () => import("./pages/Benchmark"),
+  compare: () => import("./pages/Compare"),
+  learn: () => import("./pages/Learn"),
+  docs: () => import("./pages/Docs"),
+  monitor: () => import("./pages/Monitor"),
+  notFound: () => import("./pages/NotFound"),
+};
+
+const Results = lazyPage(loaders.results);
+const MessageCheck = lazyPage(loaders.message);
+const Verdict = lazyPage(loaders.verdict);
+const Benchmark = lazyPage(loaders.benchmark);
+const Compare = lazyPage(loaders.compare);
+const Learn = lazyPage(loaders.learn);
+const Docs = lazyPage(loaders.docs);
+const Monitor = lazyPage(loaders.monitor);
+const NotFound = lazyPage(loaders.notFound);
+
+// Fetch every page chunk once the browser is idle, so navigating never waits
+// on the network (no spinner flash mid-transition).
+function usePrefetchPages() {
+  useEffect(() => {
+    const run = () => Object.values(loaders).forEach((load) => load().catch(() => {}));
+    if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(run, { timeout: 3000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(run, 1500);
+    return () => clearTimeout(id);
+  }, []);
+}
 
 // 0 = violet-led aurora, 1 = pink-led. Eased in the shader on navigation.
 function accentFor(path: string) {
@@ -67,6 +93,7 @@ function PageFallback() {
 
 export default function App() {
   const location = useLocation();
+  usePrefetchPages();
   useEffect(() => {
     try {
       sessionStorage.removeItem("mg-chunk-reload");
@@ -87,12 +114,12 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={key}
-              initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-              // filter must end as "none": any filter on an ancestor stops the
-              // glass cards' backdrop-filter from blurring the shader behind them
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
-              exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              // Opacity + transform only: both run on the compositor. A filter
+              // blur here re-rasterised the whole page (and every glass card's
+              // backdrop-filter) each frame, which is what dropped frames.
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } }}
+              exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
             >
               <ErrorBoundary resetKey={location.pathname}>
               <Suspense fallback={<PageFallback />}>
