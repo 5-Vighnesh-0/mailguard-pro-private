@@ -13,6 +13,7 @@ instance/
 email-checker
 email-checker.pub
 *.pem
+*.key
 id_*
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
