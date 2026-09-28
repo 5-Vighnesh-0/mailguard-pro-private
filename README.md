@@ -136,33 +136,105 @@ eval*.py, eval*.json    evaluation scripts and their recorded results
 
 ## Getting started
 
-Requirements: Python 3.11+, Node 20+ (Node 22 is used in CI and Docker).
+You need three things installed first:
+
+| Tool | Version | Check with |
+|---|---|---|
+| Python | 3.11 or newer | `python3 --version` (Windows: `python --version`) |
+| Node.js | 20.19+ or 22.12+ (the website build needs it) | `node -v` |
+| Git | any | `git --version` |
+
+Get Node from [nodejs.org](https://nodejs.org) (the LTS version) if yours is older.
+Run every command below **one line at a time**, from the folder named in each step.
+
+### 1. Download the project
 
 ```bash
-git clone git@github.com:5-Vighnesh-0/mailguard-pro.git
+git clone https://github.com/5-Vighnesh-0/mailguard-pro.git
 cd mailguard-pro
-
-python3 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-cp .env.example .env              # then edit .env
-
-# Build the web app (Flask serves frontend/dist)
-cd frontend && npm ci && npm run build && cd ..
-
-python app.py                     # http://127.0.0.1:5002
 ```
 
-For frontend development with hot reload, run the API and Vite side by side:
+### 2. Set up Python (run in `mailguard-pro/`)
+
+macOS / Linux:
 
 ```bash
-python app.py                     # API on :5002
-cd frontend && npm run dev        # http://localhost:5173, proxies /api to :5002
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
-If port 5002 is busy, `app.py` picks the next free port and prints it. Point
-Vite at it with `API_PORT=5003 npm run dev`.
+Windows (PowerShell):
+
+```powershell
+python -m venv venv
+venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+If PowerShell refuses to run `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again.
+The `.env` file works as-is for local use; see [Configuration](#configuration) to change settings.
+
+### 3. Build the website (run in `mailguard-pro/frontend/`)
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+This creates `frontend/dist/`, which the server needs. It must finish **without
+errors**; if `npm ci` says "Unsupported engine", update Node (see the table above).
+The build folder is not stored in git, so every new copy of the project needs this step.
+
+### 4. Start the server (run in `mailguard-pro/`, with the venv active)
+
+macOS / Linux:
+
+```bash
+python3 app.py
+```
+
+Windows:
+
+```powershell
+python app.py
+```
+
+Open **http://127.0.0.1:5002** in your browser. If port 5002 is busy, the
+terminal prints the port it used instead. Stop the server with Ctrl+C.
+
+Next time you only need to activate the venv (step 2's `activate` line) and run step 4.
+After changing anything in `frontend/src`, repeat step 3.
+
+### Troubleshooting
+
+| You see | Cause and fix |
+|---|---|
+| `Frontend not built` in the browser | Step 3 didn't finish. Run it again and fix any errors it prints (usually an old Node). Reload the page; no restart needed. |
+| `Scan failed` / "DNS lookups didn't answer" | Your network blocks public DNS servers. In `.env` set `DNS_RESOLVERS=system`, then restart the server. |
+| `The token '&&' is not a valid statement separator` | Older PowerShell doesn't support `&&`. Run the commands one line at a time as shown above. |
+| `ModuleNotFoundError` when starting | The venv isn't active. Run the `activate` line from step 2 first. |
+
+### Frontend development (hot reload)
+
+Run the API and the Vite dev server in two terminals:
+
+```bash
+python app.py                     # terminal 1, in mailguard-pro/: API on :5002
+```
+
+```bash
+cd frontend
+npm run dev                       # terminal 2: http://localhost:5173, proxies /api to :5002
+```
+
+If `app.py` started on another port (for example 5003), start Vite with
+`API_PORT=5003 npm run dev` (PowerShell: `$env:API_PORT=5003; npm run dev`).
 
 ## Configuration
 
@@ -173,7 +245,7 @@ for every option with comments). The important ones:
 |---|---|---|
 | `SECRET_KEY` | — | Flask secret; set a long random value |
 | `HOST`, `PORT`, `DEBUG` | `127.0.0.1`, `5002`, `False` | Development server |
-| `DNS_RESOLVERS` | `google,cloudflare` | Resolvers for scans (`system`, `google`, `cloudflare`, `quad9`, `opendns` or IPs; comma-separated for failover) |
+| `DNS_RESOLVERS` | `system` | Resolvers for scans (`system`, `google`, `cloudflare`, `quad9`, `opendns` or IPs; comma-separated for failover) |
 | `DNSBL_RESOLVERS` | `system` | Resolvers for blocklist lookups. Keep on `system`: Spamhaus refuses queries relayed through public resolvers |
 | `SCAN_DEADLINE` | `20` | Seconds before a slow check is reported unavailable |
 | `API_KEYS` | — | `key:secret` pairs for `/api/check` (prefer `key:sha256:<hex>`) |

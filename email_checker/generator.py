@@ -204,7 +204,7 @@ def _mtasts_records(domain: str, results: dict) -> list:
         notes.append("Starts in testing mode. Enable TLS-RPT and switch to enforce once reports are clean.")
     return [
         {"id": "mtasts", "title": "MTA-STS record", "host": f"_mta-sts.{domain}", "type": "TXT", "current": mts.get("raw_record") or None, "status": "update" if mts.get("exists") else "new", "value": txt, "strings": [txt], "notes": notes},
-        {"id": "mtasts-policy", "title": "MTA-STS policy file", "host": f"https://mta-sts.{domain}/.well-known/mta-sts.txt", "type": "FILE", "current": a.get("policy"), "status": "update" if a.get("policy") else "new", "value": policy, "strings": [policy], "notes": [f"Lists all {len(mx_hosts)} current MX host(s)."]},
+        {"id": "mtasts-policy", "title": "MTA-STS policy file", "host": f"https://mta-sts.{domain}/.well-known/mta-sts.txt", "type": "FILE", "current": a.get("policy"), "status": "update" if a.get("policy") else "new", "value": policy, "strings": [policy], "notes": [f"Lists all {len(mx_hosts)} current MX host{'' if len(mx_hosts) == 1 else 's'}."]},
     ]
 
 

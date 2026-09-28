@@ -837,10 +837,18 @@ def frontend(path):
         return _json_error("Not found", 404)
 
     if not (FRONTEND_DIST / "index.html").exists():
+        # dist/ is gitignored, so a fresh clone has no build until one succeeds
         return (
-            "Frontend not built. Run: cd frontend && npm ci && npm run build",
+            "Frontend not built: no index.html in\n"
+            f"  {FRONTEND_DIST}\n\n"
+            "Build it (Node 20.19+ or 22.12+; check with: node -v), one command at a time:\n"
+            "  cd frontend\n"
+            "  npm ci\n"
+            "  npm run build\n\n"
+            "If npm run build printed errors, fix those first: the folder above is only\n"
+            "created when the build succeeds. Then reload this page (no restart needed).",
             503,
-            {"Content-Type": "text/plain"},
+            {"Content-Type": "text/plain; charset=utf-8"},
         )
 
     if path and (FRONTEND_DIST / path).is_file():
