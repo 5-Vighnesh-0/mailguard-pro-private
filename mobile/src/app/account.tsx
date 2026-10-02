@@ -2,13 +2,14 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AccountProfile } from "../components/AccountProfile";
 import { BeamCard } from "../components/BeamCard";
 import { CodeInput } from "../components/CodeInput";
 import { GitHubMark, GoogleMark } from "../components/BrandIcons";
 import { Icon } from "../components/Icon";
 import { PrimaryButton, Tap } from "../components/ui";
-import { deleteAccount, loadProviders, requestReset, resendVerification, resetPassword, verifyEmail, signIn, SignInCancelled, signInWith, signInWithApple, signOut, signUp, useAccount, type Provider } from "../lib/account";
+import { loadProviders, requestReset, resendVerification, resetPassword, verifyEmail, signIn, SignInCancelled, signInWith, signInWithApple, signUp, useAccount, type Provider } from "../lib/account";
 import { ApiError } from "../lib/api";
 import { color, font, gradient, isWeb, radius, type } from "../lib/theme";
 
@@ -23,7 +24,7 @@ export default function AccountScreen() {
       <Tap onPress={() => router.back()} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
         <Icon ios="xmark" material="close" size={15} color="#fff" />
       </Tap>
-      {user ? <SignedIn email={user.email} verified={!!user.verified} /> : <SignInForm />}
+      {user ? <AccountProfile user={user} verifySlot={user.verified ? null : <VerifyCard email={user.email} />} /> : <SignInForm />}
     </View>
   );
 }
@@ -435,71 +436,6 @@ function ProviderButtons() {
   );
 }
 
-function SignedIn({ email, verified }: { email: string; verified: boolean }) {
-  const [busy, setBusy] = useState(false);
-
-  const confirmDelete = () => {
-    const run = async () => {
-      setBusy(true);
-      try {
-        await deleteAccount();
-        router.back();
-      } catch (e) {
-        setBusy(false);
-        const msg = e instanceof ApiError ? e.message : "Couldn’t delete your account. Please try again.";
-        if (isWeb) window.alert(msg);
-        else Alert.alert("Delete failed", msg);
-      }
-    };
-    const text = "This deletes your account and synced history. Scans on this device stay.";
-    if (isWeb) {
-      if (window.confirm(text)) run();
-    } else {
-      Alert.alert("Delete account?", text, [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: run },
-      ]);
-    }
-  };
-
-  return (
-    <ScrollView contentContainerStyle={s.content}>
-      <View style={s.avatar}>
-        <Text style={s.avatarText}>{email[0]?.toUpperCase()}</Text>
-      </View>
-      <Text style={[s.title, { fontSize: 22 }]} numberOfLines={1}>
-        {email}
-      </Text>
-      <View style={s.syncRow}>
-        <Icon ios="checkmark.icloud" material="cloud_done" size={16} color={color.pass} />
-        <Text style={s.syncText}>History syncs across your devices</Text>
-      </View>
-
-      {!verified && <VerifyCard email={email} />}
-
-      <View style={s.group}>
-        <Tap onPress={() => signOut().then(() => router.back())} style={s.groupRow} accessibilityRole="button">
-          <Icon ios="rectangle.portrait.and.arrow.right" material="logout" size={18} color={color.accentSoft} />
-          <Text style={s.groupText}>Sign out</Text>
-        </Tap>
-        <Tap onPress={confirmDelete} disabled={busy} style={[s.groupRow, s.groupDivider]} accessibilityRole="button">
-          <Icon ios="trash" material="delete" size={18} color={color.fail} />
-          <Text style={[s.groupText, { color: color.fail }]}>Delete account</Text>
-          {busy && <ActivityIndicator color={color.fail} style={{ marginLeft: "auto" }} />}
-        </Tap>
-      </View>
-      <View style={s.stepLinks}>
-        <Pressable onPress={() => router.push("/privacy")} hitSlop={8} accessibilityRole="link">
-          <Text style={[s.link, { color: color.inkDim }]}>Privacy Policy</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push("/terms")} hitSlop={8} accessibilityRole="link">
-          <Text style={[s.link, { color: color.inkDim }]}>Terms of Use</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
-  );
-}
-
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void, overflow: "hidden" },
   glow: { position: "absolute", width: 480, height: 480, top: -140, left: "50%", marginLeft: -240 },
@@ -533,12 +469,4 @@ const s = StyleSheet.create({
   label: { ...font.bodySemi, fontSize: 13, color: color.inkMuted, marginTop: 12, marginBottom: 6 },
   input: { ...font.body, height: 50, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#0a0b0e", borderWidth: 1, borderColor: color.lineStrong, color: "#fff", fontSize: 16 },
   error: { ...font.body, fontSize: 13.5, color: color.fail, marginTop: 12 },
-  avatar: { alignSelf: "center", width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(47,107,255,0.16)", borderWidth: 1, borderColor: "rgba(122,162,255,0.45)", marginTop: 12 },
-  avatarText: { ...font.display, fontSize: 30, color: color.accentSoft },
-  syncRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginTop: 10 },
-  syncText: { ...font.body, fontSize: 14, color: color.inkMuted },
-  group: { marginTop: 30, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, overflow: "hidden" },
-  groupRow: { flexDirection: "row", alignItems: "center", gap: 12, height: 54, paddingHorizontal: 16 },
-  groupDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  groupText: { ...font.bodySemi, fontSize: 16, color: "#fff" },
 });

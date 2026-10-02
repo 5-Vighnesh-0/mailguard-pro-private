@@ -53,3 +53,21 @@ def test_account_lifecycle(client):
     assert client.delete("/api/auth/me", headers=auth(token2)).status_code == 200
     assert client.get("/api/auth/me", headers=auth(token2)).status_code == 401
     assert client.post("/api/auth/login", json={"email": "owner@example.com", "password": "correct horse"}).status_code == 401
+
+
+def test_profile_name_methods_and_password_change(client):
+    t = client.post("/api/auth/signup", json={"email": "p@example.com", "password": "first password"}).get_json()["token"]
+    other = client.post("/api/auth/login", json={"email": "p@example.com", "password": "first password"}).get_json()["token"]
+    me = client.get("/api/auth/me", headers=auth(t)).get_json()["user"]
+    assert me["name"] is None and me["methods"] == ["password"] and me["scans"] == 0 and me["created_at"] > 0 and "id" not in me
+
+    r = client.patch("/api/auth/me", json={"name": "  Vighnesh   Nair "}, headers=auth(t))
+    assert r.status_code == 200 and r.get_json()["user"]["name"] == "Vighnesh Nair"
+    assert client.patch("/api/auth/me", json={"name": "x" * 41}, headers=auth(t)).status_code == 400
+    assert client.patch("/api/auth/me", json={"name": ""}, headers=auth(t)).get_json()["user"]["name"] is None
+
+    assert client.post("/api/auth/password", json={"current": "wrong one", "new": "second password"}, headers=auth(t)).status_code == 400
+    assert client.post("/api/auth/password", json={"current": "first password", "new": "second password"}, headers=auth(t)).status_code == 200
+    assert client.get("/api/auth/me", headers=auth(t)).status_code == 200  # this device stays signed in
+    assert client.get("/api/auth/me", headers=auth(other)).status_code == 401  # other devices signed out
+    assert client.post("/api/auth/login", json={"email": "p@example.com", "password": "second password"}).status_code == 200

@@ -61,9 +61,20 @@ def _check_password(password: str) -> str:
 
 
 def _user(conn, user_id: int) -> dict:
-    row = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    """What the app shows about an account: never the id or any secret."""
+    row = conn.execute("SELECT email, password_hash, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
     verified = conn.execute("SELECT 1 FROM verified_users WHERE user_id = ?", (user_id,)).fetchone() is not None
-    return {"email": row["email"], "verified": verified}
+    profile = conn.execute("SELECT display_name FROM profiles WHERE user_id = ?", (user_id,)).fetchone()
+    providers = [r["provider"] for r in conn.execute("SELECT provider FROM identities WHERE user_id = ? ORDER BY provider", (user_id,)).fetchall()]
+    scans = conn.execute("SELECT COUNT(*) AS n FROM saved_scans WHERE user_id = ?", (user_id,)).fetchone()["n"]
+    return {
+        "email": row["email"],
+        "verified": verified,
+        "name": profile["display_name"] if profile else None,
+        "created_at": row["created_at"],
+        "methods": (["password"] if row["password_hash"] else []) + providers,
+        "scans": scans,
+    }
 
 
 def _mark_verified(conn, user_id: int) -> None:
@@ -115,6 +126,30 @@ def user_for(token: str) -> dict | None:
         return {"id": row["id"], **_user(conn, row["id"])} if row else None
 
 
+def set_name(user_id: int, name: str) -> dict:
+    """Display name: 1-40 visible characters, whitespace collapsed; empty clears it."""
+    name = " ".join(str(name).split())
+    if len(name) > 40 or any(ord(ch) < 32 for ch in name):
+        raise AccountError("Use a name of up to 40 characters.")
+    with connect() as conn:
+        conn.execute("DELETE FROM profiles WHERE user_id = ?", (user_id,))
+        if name:
+            conn.execute("INSERT INTO profiles (user_id, display_name) VALUES (?, ?)", (user_id, name))
+        return _user(conn, user_id)
+
+
+def change_password(user_id: int, token: str, current: str, new: str) -> dict:
+    """Change (or, for Google/GitHub/Apple-only accounts, set) the password; other devices are signed out."""
+    new = _check_password(new)
+    with connect() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+        if row["password_hash"] and not check_password_hash(row["password_hash"], current):
+            raise AccountError("Your current password is incorrect.")
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user_id))
+        conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", (user_id, _hash(token)))
+        return _user(conn, user_id)
+
+
 def sign_out(token: str) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_hash(token),))
@@ -126,6 +161,7 @@ def delete_account(user_id: int) -> None:
         conn.execute("DELETE FROM saved_scans WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM identities WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM verified_users WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM profiles WHERE user_id = ?", (user_id,))
         email = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
         if email:
             conn.execute("DELETE FROM email_codes WHERE email = ?", (email["email"],))

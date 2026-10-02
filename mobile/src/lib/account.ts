@@ -76,6 +76,26 @@ export async function verifyEmail(code: string) {
   set({ ...state, user });
 }
 
+/** Re-read the account (name, stats, sign-in methods) when the account screen opens. */
+export async function refreshUser() {
+  if (!state.token) return;
+  const { user } = await api.me(state.token);
+  set({ ...state, user });
+}
+
+export async function updateName(name: string) {
+  if (!state.token) return;
+  const { user } = await api.updateProfile(state.token, name);
+  set({ ...state, user });
+}
+
+/** Change, or set for Google/GitHub/Apple-only accounts; other devices are signed out. */
+export async function changePassword(current: string, next: string) {
+  if (!state.token) return;
+  const { user } = await api.changePassword(state.token, current, next);
+  set({ ...state, user });
+}
+
 export const resendVerification = () => (state.token ? api.sendVerification(state.token) : Promise.resolve());
 
 async function forget() {

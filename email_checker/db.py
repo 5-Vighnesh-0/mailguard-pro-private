@@ -97,6 +97,12 @@ Table(
 )
 
 Table(
+    "profiles", metadata,  # optional display name (own table so existing databases need no ALTER)
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("display_name", Text, nullable=False),
+)
+
+Table(
     "verified_users", metadata,  # accounts whose email address is proven (code, or a provider login)
     Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
     Column("verified_at", BigInteger, nullable=False),

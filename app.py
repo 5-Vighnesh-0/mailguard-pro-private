@@ -143,7 +143,7 @@ def add_cors_headers(response):
     origin = request.headers.get("Origin")
     if origin and origin in CORS_ORIGINS and request.path.startswith("/api/"):
         response.headers["Access-Control-Allow-Origin"] = origin
-        response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
         response.headers["Access-Control-Max-Age"] = "600"
         response.headers.add("Vary", "Origin")
@@ -876,7 +876,7 @@ def api_logout():
     return jsonify({"status": "signed_out"})
 
 
-@app.route("/api/auth/me", methods=["GET", "DELETE"])
+@app.route("/api/auth/me", methods=["GET", "PATCH", "DELETE"])
 @limiter.limit("60 per minute")
 def api_me():
     user = _signed_in()
@@ -885,7 +885,25 @@ def api_me():
     if request.method == "DELETE":
         accounts.delete_account(user["id"])
         return jsonify({"status": "deleted"})
-    return jsonify({"user": {"email": user["email"], "verified": user["verified"]}})
+    if request.method == "PATCH":
+        try:
+            return jsonify({"user": accounts.set_name(user["id"], str((request.get_json(silent=True) or {}).get("name", "")))})
+        except accounts.AccountError as e:
+            return _json_error(str(e), 400)
+    return jsonify({"user": {k: v for k, v in user.items() if k != "id"}})
+
+
+@app.route("/api/auth/password", methods=["POST"])
+@limiter.limit("5 per minute; 20 per day")
+def api_change_password():
+    user = _signed_in()
+    if not user:
+        return _json_error("Sign in again.", 401)
+    p = request.get_json(silent=True) or {}
+    try:
+        return jsonify({"user": accounts.change_password(user["id"], _bearer(), str(p.get("current", "")), str(p.get("new", "")))})
+    except accounts.AccountError as e:
+        return _json_error(str(e), 400)
 
 
 @app.route("/api/auth/forgot", methods=["POST"])

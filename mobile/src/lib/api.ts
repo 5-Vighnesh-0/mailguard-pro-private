@@ -36,6 +36,12 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 4500
 export interface Account {
   email: string;
   verified?: boolean;
+  name?: string | null;
+  created_at?: number;
+  /** "password" plus any linked providers ("apple", "github", "google") */
+  methods?: string[];
+  /** domains in the synced history */
+  scans?: number;
 }
 export interface SavedScan {
   domain: string;
@@ -56,6 +62,9 @@ export const api = {
   resetPassword: (email: string, code: string, password: string) => request<Session>("/api/auth/reset", { method: "POST", body: JSON.stringify({ email, code, password }) }),
   sendVerification: (token: string) => request<unknown>("/api/auth/verify/send", { method: "POST", ...bearer(token) }),
   verifyEmail: (token: string, code: string) => request<{ user: Account }>("/api/auth/verify", { method: "POST", body: JSON.stringify({ code }), ...bearer(token) }),
+  updateProfile: (token: string, name: string) => request<{ user: Account }>("/api/auth/me", { method: "PATCH", body: JSON.stringify({ name }), ...bearer(token) }),
+  changePassword: (token: string, current: string, next: string) =>
+    request<{ user: Account }>("/api/auth/password", { method: "POST", body: JSON.stringify({ current, new: next }), ...bearer(token) }),
   signOut: (token: string) => request<unknown>("/api/auth/logout", { method: "POST", ...bearer(token) }),
   me: (token: string) => request<{ user: Account }>("/api/auth/me", bearer(token)),
   deleteAccount: (token: string) => request<unknown>("/api/auth/me", { method: "DELETE", ...bearer(token) }),
