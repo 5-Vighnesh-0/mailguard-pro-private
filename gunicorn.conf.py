@@ -5,8 +5,10 @@ worker_class = "sync"
 threads = 2
 timeout = 120
 graceful_timeout = 30
-accesslog = "logs/access.log"
-errorlog = "logs/error.log"
+# stdout/stderr: the platform (Docker, Render, Fly...) collects and rotates them.
+# Files here would keep every visitor IP forever.
+accesslog = "-"
+errorlog = "-"
 loglevel = "info"
 proc_name = "mailguard"
 max_requests = 1000

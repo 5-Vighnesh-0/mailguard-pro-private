@@ -238,6 +238,8 @@ function Footer() {
           <Link className="hover:text-white" to="/learn">Learn</Link>
           <Link className="hover:text-white" to="/benchmark">Benchmark</Link>
           <Link className="hover:text-white" to="/docs">API</Link>
+          <Link className="hover:text-white" to="/privacy">Privacy</Link>
+          <Link className="hover:text-white" to="/terms">Terms</Link>
           <a className="hover:text-white" href="https://www.rfc-editor.org/rfc/rfc7489" target="_blank" rel="noreferrer">RFC 7489</a>
         </nav>
         <p className="text-[12px] text-ink-dim">

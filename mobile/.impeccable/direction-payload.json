@@ -1,0 +1,226 @@
+{
+  "title": "Choose MailGuard's visual world",
+  "question": "The roll assigned Security Engraved. Keep it, take an alternate, or re-roll.",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "Security Engraved",
+      "kicker": "THE ROLL",
+      "lineage": "Banknote and passport security printing: guilloche, intaglio, microprint, holographic foil",
+      "thesis": "Your email identity printed like currency: unforgeable when complete, obviously fake when not.",
+      "palette": [
+        "#0e0b1e",
+        "#6c63ff",
+        "#f472b6",
+        "#e9e4ff",
+        "#8a84c9"
+      ],
+      "materials": [
+        "guilloche rosette engraving",
+        "intaglio hairlines",
+        "microprint",
+        "tilt-reactive holographic foil"
+      ],
+      "viewport": "The score sits inside an engraved guilloche seal; each ring is one protection, and missing rings are visible gaps a forger walks through.",
+      "risk": "Engraving detail can get busy on a phone; the comp's filler jargon ('sovereign chains') is placeholder and would be replaced with plain language.",
+      "raised": [
+        {
+          "from": "Cracktro scroller queue",
+          "raise": "No card boxes: hierarchy comes from depth and ink weight, never enclosing rectangles."
+        },
+        {
+          "from": "Variety telop captions",
+          "raise": "Severity sets scale: a critical gap reads large, a low one small."
+        },
+        {
+          "from": "Gravity-rain garden",
+          "raise": "Live consequence: watch where a forged email from your domain would land, inbox or spam."
+        },
+        {
+          "from": "Teletext service",
+          "raise": "Press and hold to REVEAL the email an attacker could send as you."
+        },
+        {
+          "from": "Centre-rail reference setting",
+          "raise": "A ruling engine: every engraved line drawn at one device pixel, re-solved per screen."
+        }
+      ],
+      "comp": ".impeccable/mocks/decision/assigned.png"
+    },
+    {
+      "id": "model-pick",
+      "label": "Border Control",
+      "kicker": "IMPECCABLE\u2019S PICK",
+      "lineage": "Passport inspection booths, entry stamps, ADMITTED / DENIED",
+      "thesis": "Every email crosses a border; MailGuard is the booth that stamps it admitted or denied.",
+      "palette": [
+        "#0b1320",
+        "#6c63ff",
+        "#f472b6",
+        "#f2efe6"
+      ],
+      "materials": [
+        "rubber entry stamps",
+        "passport data pages",
+        "inspection-lane signage"
+      ],
+      "viewport": "A forged email from your domain walks up to the booth; your records decide the stamp it gets.",
+      "risk": "Identity-document metaphors are the familiar security trope; this comp also invents an 'attempts blocked' stat MailGuard can't measure (would not ship).",
+      "comp": ".impeccable/mocks/decision/model-pick.png"
+    },
+    {
+      "id": "challenger-cracktro",
+      "label": "Cracktro Scroller Queue",
+      "verdict": "declined",
+      "lineage": "demoscene title screens",
+      "thesis": "Rank as depth over an emissive void.",
+      "palette": [
+        "#000000",
+        "#e8e2d0",
+        "#f0a030"
+      ],
+      "materials": [
+        "bitmap type",
+        "drifting dust"
+      ],
+      "viewport": "One ivory line over drifting dust fields.",
+      "risk": "Founders don't identify with demoscene culture.",
+      "case": "Loses audience identification and clarity for non-experts.",
+      "kept": "No enclosures: depth, not boxes.",
+      "hero": "https://impeccable.style/worlds/cards/operate-c-cracktro-scroller-queue-hero.webp"
+    },
+    {
+      "id": "challenger-telop",
+      "label": "Variety Telop Captions",
+      "verdict": "declined",
+      "lineage": "Japanese variety-show captions",
+      "thesis": "Captions sized to emotion.",
+      "palette": [
+        "#ffd400",
+        "#e4002b",
+        "#ffffff"
+      ],
+      "materials": [
+        "outlined type",
+        "drop shadows"
+      ],
+      "viewport": "Findings shouted as captions.",
+      "risk": "Comedic register undercuts a security verdict.",
+      "case": "Loses trust and clarity.",
+      "kept": "Scale mapped to severity.",
+      "hero": "https://impeccable.style/worlds/cards/variety-telop-caption-field-hero.webp"
+    },
+    {
+      "id": "challenger-garden",
+      "label": "Gravity-Rain Garden",
+      "verdict": "declined",
+      "lineage": "surreal physics gardens",
+      "thesis": "Rain obeys its cloud's gravity.",
+      "palette": [
+        "#5e6b5f",
+        "#3b6fd8",
+        "#c43b3b"
+      ],
+      "materials": [
+        "vector-field rain"
+      ],
+      "viewport": "Mail as rain finding its destination.",
+      "risk": "Too abstract for a founder's first question.",
+      "case": "Loses clarity; identification weak.",
+      "kept": "Simulated consequence you can watch.",
+      "hero": "https://impeccable.style/worlds/cards/dream-surreal-impossible-worlds-gravity-rain-garden-hero.webp"
+    },
+    {
+      "id": "challenger-teletext",
+      "label": "Teletext Service",
+      "verdict": "declined",
+      "lineage": "broadcast teletext",
+      "thesis": "Pages keyed by number.",
+      "palette": [
+        "#000000",
+        "#ffff00",
+        "#00ffff",
+        "#ff0000"
+      ],
+      "materials": [
+        "block mosaic"
+      ],
+      "viewport": "P100 index of checks.",
+      "risk": "Retro novelty reads cheap, the opposite of the brief.",
+      "case": "Loses both axes.",
+      "kept": "Hidden answer behind REVEAL.",
+      "hero": "https://impeccable.style/worlds/cards/broadcast-programming-teletext-service-hero.webp"
+    },
+    {
+      "id": "challenger-industrial",
+      "label": "Industrial Quote Streetwear",
+      "verdict": "declined",
+      "lineage": "streetwear hazard graphics",
+      "thesis": "Name the obvious in quotes.",
+      "palette": [
+        "#ffffff",
+        "#111111",
+        "#ff6a00"
+      ],
+      "materials": [
+        "hazard stripes",
+        "zip-tie tags"
+      ],
+      "viewport": "\"RISK\" in giant quotes.",
+      "risk": "Fashion irony clashes with a security product.",
+      "case": "Loses both axes.",
+      "kept": "Literal plain-language labels.",
+      "hero": "https://impeccable.style/worlds/cards/textiles-weave-drape-fashion-industrial-quote-grammar-hero.webp"
+    },
+    {
+      "id": "challenger-rail",
+      "label": "Centre-Rail Reference Setting",
+      "verdict": "declined",
+      "lineage": "scholarly editions",
+      "thesis": "Two columns around a rail of keys.",
+      "palette": [
+        "#f1ece0",
+        "#111111",
+        "#c0392b"
+      ],
+      "materials": [
+        "ruled hairlines"
+      ],
+      "viewport": "Report as annotated edition.",
+      "risk": "Academic register; founders skim, not study.",
+      "case": "Loses identification; clarity only for experts.",
+      "kept": "One-device-pixel ruling engine.",
+      "hero": "https://impeccable.style/worlds/cards/rw-centre-rail-reference-setting-hero.webp"
+    }
+  ],
+  "reroll": {
+    "registers": [
+      "safer",
+      "bolder"
+    ]
+  },
+  "buildPath": {
+    "value": "comp",
+    "toggle": true
+  },
+  "canon": true,
+  "canonCard": {
+    "label": "The category standard",
+    "thesis": "A dark security dashboard: score ring, cards and neon accents, done impeccably.",
+    "palette": [
+      "#0a0a0f",
+      "#6c63ff",
+      "#58a6ff",
+      "#3fb950"
+    ],
+    "materials": [
+      "glass cards",
+      "score ring",
+      "glow"
+    ],
+    "viewport": "Score ring on top, a stack of protocol cards below.",
+    "risk": "Indistinguishable from every other checker by design.",
+    "comp": ".impeccable/mocks/decision/canon.png"
+  },
+  "steer": true
+}

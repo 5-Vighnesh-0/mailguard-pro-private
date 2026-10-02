@@ -1,0 +1,70 @@
+{
+  "title": "Approve the MailGuard report screen",
+  "question": "Three layouts of the same flagship world (true black, electric blue, chrome 3D shield). Pick one to build, or tell me what to combine or change in the steer box.",
+  "options": [
+    {
+      "id": "comp-a",
+      "label": "A \u00b7 Hero number",
+      "kicker": "Robinhood / Revolut",
+      "lineage": "One hero number under a 3D chrome shield",
+      "thesis": "One huge score, one plain sentence, then what an attacker could do and how to close the gaps.",
+      "palette": [
+        "#000000",
+        "#0f1115",
+        "#2f6bff",
+        "#7aa2ff",
+        "#34c759"
+      ],
+      "materials": [
+        "3D chrome shield",
+        "graphite grouped lists"
+      ],
+      "viewport": "Chrome shield with blue rim light over a 96pt '77', grade pill, plain verdict, 'If someone pretends to be you' card, 'Close the gaps +20 pts'.",
+      "risk": "Shield here is a quick composite (visible box edge); the build produces it as a clean transparent 3D asset. 'Simulated attack' will be worded as 'what Gmail would do' \u2014 MailGuard doesn't send mail.",
+      "comp": ".impeccable/mocks/comp-a.png"
+    },
+    {
+      "id": "comp-b",
+      "label": "B \u00b7 Wallet stack",
+      "kicker": "Apple Wallet",
+      "lineage": "Your protection as a stack of glossy cards",
+      "thesis": "A MailGuard 'passport' card on top, one card per outcome behind it; tap a card to open its fixes.",
+      "palette": [
+        "#000000",
+        "#0f1115",
+        "#2f6bff",
+        "#1a3a8f",
+        "#34c759"
+      ],
+      "materials": [
+        "glossy card stack",
+        "embossed shield watermark"
+      ],
+      "viewport": "Fanned card stack with the blue score card in front, 'What this means' panel, fix and forward tiles.",
+      "risk": "'Monitored' badge only appears once monitoring is built into the app.",
+      "comp": ".impeccable/mocks/comp-b.png"
+    },
+    {
+      "id": "comp-c",
+      "label": "C \u00b7 Rings",
+      "kicker": "Apple Fitness + Revolut tiles",
+      "lineage": "Three glowing rings for impersonation, delivery, encryption",
+      "thesis": "Protection split into three outcomes you can close like Activity rings.",
+      "palette": [
+        "#000000",
+        "#0f1115",
+        "#2f6bff",
+        "#34c759",
+        "#58c8ff"
+      ],
+      "materials": [
+        "glowing rings",
+        "insight tiles"
+      ],
+      "viewport": "Concentric rings around the score, grade and verdict, 2x2 insight tiles.",
+      "risk": "Ring percentages are illustrative; the build would compute them from the real checks (a new grouping MailGuard doesn't show today).",
+      "comp": ".impeccable/mocks/comp-c.png"
+    }
+  ],
+  "steer": true
+}

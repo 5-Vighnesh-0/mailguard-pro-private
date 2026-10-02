@@ -20,3 +20,11 @@ id_*
 
 # Installed packages (frontend/ and mobile/ have their own ignores)
 node_modules/
+
+# Local tooling, not part of MailGuard (kept out of the private backup too)
+.claude/
+.playwright/
+debug_images/
+/package.json
+/package-lock.json
+/skills-lock.json

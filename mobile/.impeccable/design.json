@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-28T19:20:09.467737+00:00",
+  "title": "Design System: MailGuard",
+  "extensions": {
+    "colorMeta": {
+      "void": {
+        "role": "neutral",
+        "displayName": "Void",
+        "canonical": "oklch(0% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(25% 0.000 0.0)",
+          "oklch(35% 0.000 0.0)",
+          "oklch(45% 0.000 0.0)",
+          "oklch(55% 0.000 0.0)",
+          "oklch(65% 0.000 0.0)",
+          "oklch(80% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "oklch(17.7% 0.009 264.3)",
+        "tonalRamp": [
+          "oklch(15% 0.009 264.3)",
+          "oklch(25% 0.009 264.3)",
+          "oklch(35% 0.009 264.3)",
+          "oklch(45% 0.009 264.3)",
+          "oklch(55% 0.009 264.3)",
+          "oklch(65% 0.009 264.3)",
+          "oklch(80% 0.009 264.3)",
+          "oklch(95% 0.009 264.3)"
+        ]
+      },
+      "surface-high": {
+        "role": "neutral",
+        "displayName": "Graphite High",
+        "canonical": "oklch(21.3% 0.013 264.3)",
+        "tonalRamp": [
+          "oklch(15% 0.013 264.3)",
+          "oklch(25% 0.013 264.3)",
+          "oklch(35% 0.013 264.3)",
+          "oklch(45% 0.013 264.3)",
+          "oklch(55% 0.013 264.3)",
+          "oklch(65% 0.013 264.3)",
+          "oklch(80% 0.013 264.3)",
+          "oklch(95% 0.013 264.3)"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "oklch(15% 0.007 271)",
+        "tonalRamp": [
+          "oklch(15% 0.007 271.0)",
+          "oklch(25% 0.007 271.0)",
+          "oklch(35% 0.007 271.0)",
+          "oklch(45% 0.007 271.0)",
+          "oklch(55% 0.007 271.0)",
+          "oklch(65% 0.007 271.0)",
+          "oklch(80% 0.007 271.0)",
+          "oklch(95% 0.007 271.0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(255,255,255,0.08)",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(25% 0.000 0.0)",
+          "oklch(35% 0.000 0.0)",
+          "oklch(45% 0.000 0.0)",
+          "oklch(55% 0.000 0.0)",
+          "oklch(65% 0.000 0.0)",
+          "oklch(80% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "rgba(255,255,255,0.12)",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(25% 0.000 0.0)",
+          "oklch(35% 0.000 0.0)",
+          "oklch(45% 0.000 0.0)",
+          "oklch(55% 0.000 0.0)",
+          "oklch(65% 0.000 0.0)",
+          "oklch(80% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(25% 0.000 0.0)",
+          "oklch(35% 0.000 0.0)",
+          "oklch(45% 0.000 0.0)",
+          "oklch(55% 0.000 0.0)",
+          "oklch(65% 0.000 0.0)",
+          "oklch(80% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "oklch(83.1% 0.007 286.2)",
+        "tonalRamp": [
+          "oklch(15% 0.007 286.2)",
+          "oklch(25% 0.007 286.2)",
+          "oklch(35% 0.007 286.2)",
+          "oklch(45% 0.007 286.2)",
+          "oklch(55% 0.007 286.2)",
+          "oklch(65% 0.007 286.2)",
+          "oklch(80% 0.007 286.2)",
+          "oklch(95% 0.007 286.2)"
+        ]
+      },
+      "ink-dim": {
+        "role": "neutral",
+        "displayName": "Ink Dim",
+        "canonical": "oklch(64.8% 0.007 286.2)",
+        "tonalRamp": [
+          "oklch(15% 0.007 286.2)",
+          "oklch(25% 0.007 286.2)",
+          "oklch(35% 0.007 286.2)",
+          "oklch(45% 0.007 286.2)",
+          "oklch(55% 0.007 286.2)",
+          "oklch(65% 0.007 286.2)",
+          "oklch(80% 0.007 286.2)",
+          "oklch(95% 0.007 286.2)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Electric Blue",
+        "canonical": "oklch(58.1% 0.229 263.9)",
+        "tonalRamp": [
+          "oklch(15% 0.229 263.9)",
+          "oklch(25% 0.229 263.9)",
+          "oklch(35% 0.229 263.9)",
+          "oklch(45% 0.229 263.9)",
+          "oklch(55% 0.229 263.9)",
+          "oklch(65% 0.229 263.9)",
+          "oklch(80% 0.229 263.9)",
+          "oklch(95% 0.229 263.9)"
+        ]
+      },
+      "accent-top": {
+        "role": "primary",
+        "displayName": "Electric Blue Top",
+        "canonical": "#3a74ff",
+        "tonalRamp": [
+          "oklch(15% 0.220 263.9)",
+          "oklch(25% 0.220 263.9)",
+          "oklch(35% 0.220 263.9)",
+          "oklch(45% 0.220 263.9)",
+          "oklch(55% 0.220 263.9)",
+          "oklch(65% 0.220 263.9)",
+          "oklch(80% 0.220 263.9)",
+          "oklch(95% 0.220 263.9)"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Blue Glow",
+        "canonical": "oklch(72.3% 0.143 265.4)",
+        "tonalRamp": [
+          "oklch(15% 0.143 265.4)",
+          "oklch(25% 0.143 265.4)",
+          "oklch(35% 0.143 265.4)",
+          "oklch(45% 0.143 265.4)",
+          "oklch(55% 0.143 265.4)",
+          "oklch(65% 0.143 265.4)",
+          "oklch(80% 0.143 265.4)",
+          "oklch(95% 0.143 265.4)"
+        ]
+      },
+      "sky": {
+        "role": "secondary",
+        "displayName": "Sky",
+        "canonical": "oklch(81.7% 0.119 227.7)",
+        "tonalRamp": [
+          "oklch(15% 0.119 227.7)",
+          "oklch(25% 0.119 227.7)",
+          "oklch(35% 0.119 227.7)",
+          "oklch(45% 0.119 227.7)",
+          "oklch(55% 0.119 227.7)",
+          "oklch(65% 0.119 227.7)",
+          "oklch(80% 0.119 227.7)",
+          "oklch(95% 0.119 227.7)"
+        ]
+      },
+      "pass": {
+        "role": "state",
+        "displayName": "Pass",
+        "canonical": "oklch(73% 0.194 147.4)",
+        "tonalRamp": [
+          "oklch(15% 0.194 147.4)",
+          "oklch(25% 0.194 147.4)",
+          "oklch(35% 0.194 147.4)",
+          "oklch(45% 0.194 147.4)",
+          "oklch(55% 0.194 147.4)",
+          "oklch(65% 0.194 147.4)",
+          "oklch(80% 0.194 147.4)",
+          "oklch(95% 0.194 147.4)"
+        ]
+      },
+      "warn": {
+        "role": "state",
+        "displayName": "Warn",
+        "canonical": "oklch(88.5% 0.181 94.8)",
+        "tonalRamp": [
+          "oklch(15% 0.181 94.8)",
+          "oklch(25% 0.181 94.8)",
+          "oklch(35% 0.181 94.8)",
+          "oklch(45% 0.181 94.8)",
+          "oklch(55% 0.181 94.8)",
+          "oklch(65% 0.181 94.8)",
+          "oklch(80% 0.181 94.8)",
+          "oklch(95% 0.181 94.8)"
+        ]
+      },
+      "grade-d": {
+        "role": "state",
+        "displayName": "Grade D Orange",
+        "canonical": "oklch(78.2% 0.171 67.2)",
+        "tonalRamp": [
+          "oklch(15% 0.171 67.2)",
+          "oklch(25% 0.171 67.2)",
+          "oklch(35% 0.171 67.2)",
+          "oklch(45% 0.171 67.2)",
+          "oklch(55% 0.171 67.2)",
+          "oklch(65% 0.171 67.2)",
+          "oklch(80% 0.171 67.2)",
+          "oklch(95% 0.171 67.2)"
+        ]
+      },
+      "fail": {
+        "role": "state",
+        "displayName": "Fail",
+        "canonical": "oklch(66.3% 0.224 28.3)",
+        "tonalRamp": [
+          "oklch(15% 0.224 28.3)",
+          "oklch(25% 0.224 28.3)",
+          "oklch(35% 0.224 28.3)",
+          "oklch(45% 0.224 28.3)",
+          "oklch(55% 0.224 28.3)",
+          "oklch(65% 0.224 28.3)",
+          "oklch(80% 0.224 28.3)",
+          "oklch(95% 0.224 28.3)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Report score only (84 on the share card)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen hero titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Screen titles."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Section headings with optional tabular aside."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Card and group titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default copy in Ink Muted; verdict at 15.5/21."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Secondary copy."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Meta and captions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "The OUT OF 100 unit under the score; not a kicker."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Addresses, DNS hosts, record values (JetBrains Mono)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "primary-glow",
+        "value": "0 6px 14px rgba(47,107,255,0.4)",
+        "purpose": "Under the primary pill button (Android elevation 6)."
+      },
+      {
+        "name": "capsule-glow",
+        "value": "0 8px 18px rgba(47,107,255,0.45)",
+        "purpose": "Under the search capsule (Android elevation 8)."
+      },
+      {
+        "name": "hero-light",
+        "value": "radial-gradient(circle 170px at 50% 50%, rgba(TONE,0.34) 0%, rgba(TONE,0.10) 55%, rgba(TONE,0) 100%)",
+        "purpose": "Behind the shield plate; TONE = 47,107,255 / 255,159,10 / 255,69,58 by forgery outcome."
+      },
+      {
+        "name": "aurora",
+        "value": "radial-gradient(ellipse 110% 38% at 50% 0%, rgba(47,107,255,0.22) 0%, rgba(47,107,255,0) 100%)",
+        "purpose": "Faint blue light from the top edge of tab screens."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press-spring",
+        "value": "spring to scale 0.97, speed 40, bounciness 4 + selection haptic",
+        "purpose": "Every tappable element (Tap)."
+      },
+      {
+        "name": "hero-lift",
+        "value": "900ms Easing.out(exp); translateY 24→0, scale 0.9→1, opacity 0→1",
+        "purpose": "Shield enters."
+      },
+      {
+        "name": "hero-float",
+        "value": "2600ms Easing.inOut(sin) loop, translateY 0→-6",
+        "purpose": "Shield idles; skipped under Reduce Motion."
+      },
+      {
+        "name": "score-count",
+        "value": "900ms cubic ease-out count-up, ends with medium impact haptic",
+        "purpose": "Score reveal."
+      },
+      {
+        "name": "ring-draw",
+        "value": "1100ms Easing.out(exp)",
+        "purpose": "ScoreRing sweep."
+      },
+      {
+        "name": "capsule-orbit",
+        "value": "6000ms linear rotation loop; focus opacity 0.6→1 over 250ms",
+        "purpose": "Search capsule ring light."
+      },
+      {
+        "name": "copied-flash",
+        "value": "1400ms",
+        "purpose": "Copy → Copied state with success haptic."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "column",
+        "value": "620px",
+        "purpose": "Max content width; wider screens centre the same column."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one full-width electric-blue pill per group (Fix N gaps, Watch this domain).",
+      "html": "<button class=\"ds-btn-primary\">Fix 4 gaps</button>",
+      "css": ".ds-btn-primary{height:54px;padding:0 22px;border:none;border-radius:999px;background:linear-gradient(180deg,#3a74ff 0%,#2f6bff 100%);color:#fff;font:600 15.5px -apple-system, system-ui, Roboto, sans-serif;box-shadow:0 6px 14px rgba(47,107,255,0.4);transition:transform .15s cubic-bezier(.3,1.4,.6,1);min-width:280px}.ds-btn-primary:hover{filter:brightness(1.06)}.ds-btn-primary:active{transform:scale(0.97)}.ds-btn-primary:focus-visible{outline:2px solid #7aa2ff;outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action such as Rescan: blue-glow hairline pill.",
+      "html": "<button class=\"ds-btn-ghost\">Rescan</button>",
+      "css": ".ds-btn-ghost{height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(122,162,255,0.35);background:transparent;color:#7aa2ff;font:600 15px -apple-system, system-ui, Roboto, sans-serif;transition:transform .15s}.ds-btn-ghost:hover{background:rgba(47,107,255,0.08)}.ds-btn-ghost:active{transform:scale(0.97)}.ds-btn-ghost:focus-visible{outline:2px solid #7aa2ff;outline-offset:3px}"
+    },
+    {
+      "name": "Search Capsule",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Domain input with the Analyze button inside a light-ringed capsule.",
+      "html": "<div class=\"ds-capsule\"><div class=\"ds-capsule-in\"><input class=\"ds-capsule-input\" placeholder=\"yourcompany.com\"><button class=\"ds-capsule-btn\">Analyze &rarr;</button></div></div>",
+      "css": ".ds-capsule{padding:1.5px;border-radius:18px;background:conic-gradient(from 0deg,#2f6bff 0 25%,rgba(255,255,255,0.1) 25% 85%,#7aa2ff 85%);box-shadow:0 8px 18px rgba(47,107,255,0.45);width:340px}.ds-capsule-in{display:flex;align-items:center;gap:10px;height:60px;padding:0 6px 0 14px;border-radius:16.5px;background:#0a0b0e}.ds-capsule-input{flex:1;min-width:0;background:none;border:none;color:#fff;font:16px 'JetBrains Mono',ui-monospace,monospace;outline:none}.ds-capsule-input::placeholder{color:#8e8e93}.ds-capsule-btn{height:48px;padding:0 16px;border:none;border-radius:12px;background:linear-gradient(180deg,#3a74ff,#2f6bff);color:#fff;font:600 15px -apple-system, system-ui, Roboto, sans-serif}.ds-capsule-btn:active{transform:scale(0.97)}.ds-capsule:focus-within{box-shadow:0 8px 22px rgba(47,107,255,0.6)}"
+    },
+    {
+      "name": "Grade Pill",
+      "kind": "chip",
+      "refersTo": "chip-grade",
+      "description": "Grade dot plus posture label under the score.",
+      "html": "<span class=\"ds-grade\"><i class=\"ds-grade-dot\"></i>Grade B &middot; Good</span>",
+      "css": ".ds-grade{display:inline-flex;align-items:center;gap:9px;height:29px;padding:0 14px;border-radius:999px;background:#16191f;color:#fff;font:500 14px -apple-system, system-ui, Roboto, sans-serif}.ds-grade-dot{width:8px;height:8px;border-radius:4px;background:#7aa2ff}"
+    },
+    {
+      "name": "Points Badge",
+      "kind": "chip",
+      "refersTo": "chip-points",
+      "description": "Points available from closing gaps.",
+      "html": "<span class=\"ds-pts\">+18 pts</span>",
+      "css": ".ds-pts{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:999px;border:1px solid rgba(47,107,255,0.6);background:rgba(47,107,255,0.14);color:#7aa2ff;font:600 13px -apple-system, system-ui, Roboto, sans-serif;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Gap List",
+      "kind": "card",
+      "refersTo": "card-grouped",
+      "description": "Grouped graphite list of gaps with blue icon tiles, points and chevrons.",
+      "html": "<div class=\"ds-list\"><button class=\"ds-row\"><span class=\"ds-tile\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#7aa2ff\" stroke-width=\"2\"><path d=\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z\"/></svg></span><span class=\"ds-row-t\"><b>Tell inboxes to reject fakes</b><small>DMARC &middot; partly set up</small></span><span class=\"ds-row-p\">+12</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#8e8e93\" stroke-width=\"2.5\"><path d=\"M9 5l7 7-7 7\"/></svg></button><button class=\"ds-row\"><span class=\"ds-tile\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#7aa2ff\" stroke-width=\"2\"><rect x=\"4\" y=\"10\" width=\"16\" height=\"11\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 018 0v3\"/></svg></span><span class=\"ds-row-t\"><b>Encrypt mail in transit</b><small>MTA-STS</small></span><span class=\"ds-row-p\">+6</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#8e8e93\" stroke-width=\"2.5\"><path d=\"M9 5l7 7-7 7\"/></svg></button></div>",
+      "css": ".ds-list{width:360px;border-radius:18px;background:#0f1115;border:0.5px solid rgba(255,255,255,0.12);overflow:hidden}.ds-row{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:11px 14px;background:none;border:none;text-align:left;color:#fff;font-family:-apple-system, system-ui, Roboto, sans-serif;transition:transform .15s}.ds-row+.ds-row{border-top:0.5px solid rgba(255,255,255,0.08)}.ds-row:hover{background:rgba(255,255,255,0.03)}.ds-row:active{transform:scale(0.97)}.ds-row:focus-visible{outline:2px solid #7aa2ff;outline-offset:-2px}.ds-tile{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:rgba(47,107,255,0.14);border:0.5px solid rgba(47,107,255,0.4)}.ds-row-t{flex:1;display:flex;flex-direction:column}.ds-row-t b{font-weight:500;font-size:15.5px}.ds-row-t small{font-weight:500;font-size:12px;color:#8e8e93;margin-top:2px}.ds-row-p{font-weight:600;font-size:15px;color:#7aa2ff;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Forged-Email Card",
+      "kind": "custom",
+      "refersTo": "card-grouped",
+      "description": "The attack story: a recessed example email and the real outcome bar.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-h\">If someone pretends to be you</div><div class=\"ds-well\"><div class=\"ds-well-h\"><span>A forged email</span><span class=\"ds-dim\">Example</span></div><div><span class=\"ds-dim\">From: </span><span class=\"ds-mono\">billing@acme.com</span></div><div style=\"margin-top:6px\"><span class=\"ds-dim\">Subject: Invoice overdue, pay today</span></div></div><div class=\"ds-outcome\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ff453a\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9l6 6M15 9l-6 6\"/></svg><span>Lands in the inbox</span><span class=\"ds-mono ds-ev\">p=none</span></div></div>",
+      "css": ".ds-card{width:360px;padding:16px;border-radius:18px;background:#0f1115;border:0.5px solid rgba(255,255,255,0.12);color:#fff;font-family:-apple-system, system-ui, Roboto, sans-serif}.ds-card-h{font-weight:600;font-size:17.5px;letter-spacing:-0.2px;margin-bottom:12px}.ds-well{padding:12px 14px;border-radius:12px;background:#0a0b0e;border:0.5px solid rgba(255,255,255,0.08);font-size:13.5px}.ds-well-h{display:flex;justify-content:space-between;font-size:13px;font-weight:500;margin-bottom:8px}.ds-dim{color:#8e8e93;font-weight:400}.ds-mono{font-family:'JetBrains Mono',ui-monospace,monospace}.ds-outcome{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,69,58,0.30);background:rgba(255,69,58,0.12);color:#ff453a;font-weight:500;font-size:14px}.ds-ev{font-size:12px;opacity:.85}"
+    },
+    {
+      "name": "Report Nav",
+      "kind": "nav",
+      "refersTo": "button-round",
+      "description": "Round back, domain pill with lock and live dot, round share, hairline below.",
+      "html": "<div class=\"ds-nav\"><button class=\"ds-round\" aria-label=\"Back\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.5\"><path d=\"M15 5l-7 7 7 7\"/></svg></button><span class=\"ds-domain\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"#7aa2ff\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"11\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 018 0v3\" fill=\"none\" stroke=\"#7aa2ff\" stroke-width=\"2\"/></svg>acme.com<i class=\"ds-live\"></i></span><button class=\"ds-round\" aria-label=\"Share\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\"><path d=\"M12 3v12M7 8l5-5 5 5M5 13v7h14v-7\"/></svg></button></div>",
+      "css": ".ds-nav{display:flex;align-items:center;justify-content:space-between;width:360px;padding:9px 16px 5px;background:#000;border-bottom:0.5px solid rgba(255,255,255,0.08)}.ds-round{display:grid;place-items:center;width:33px;height:33px;border-radius:50%;border:none;background:#16191f;transition:transform .15s}.ds-round:active{transform:scale(0.97)}.ds-round:focus-visible{outline:2px solid #7aa2ff;outline-offset:2px}.ds-domain{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;background:#16191f;color:#fff;font:600 16.5px -apple-system, system-ui, Roboto, sans-serif;letter-spacing:-0.2px}.ds-live{width:6px;height:6px;border-radius:3px;background:#34c759}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lit Vault",
+    "overview": "**Creative North Star: \"The Lit Vault\"**\n\nA flagship-fintech report in the register of Revolut, Arc, Apple Wallet and Robinhood: true black ground, graphite grouped surfaces edged by hairlines, and one electric blue that behaves like light rather than paint. The screen leads with one number and one plain sentence, then the attack and its fix. Density is phone-native and calm: a single centred column, grouped lists with dividers, generous vertical rhythm between sections.\n\nThe only painted object in the world is a glossy chrome 3D shield plate (`assets/plates/hero-shield.png`), lit from behind by a radial light whose colour follows the verdict: blue when forged mail is blocked, amber when it lands in spam, red when it reaches inboxes. Everything else is flat, typographic and native: the system face (SF Pro on iOS, Roboto on Android), SF Symbols / Material Symbols, platform haptics. JetBrains Mono appears only where the content is data: addresses, DNS hosts and record values.\n\nThis world replaces the earlier violet/pink look; that look is not a reference for new work.",
+    "keyCharacteristics": [
+      "True black (#000) ground; graphite cards with hairline borders; no drop shadows on surfaces.",
+      "One accent hue (electric blue) used as light, fill for the single primary action, and tint for icon tiles and points.",
+      "State colours are the iOS system green, yellow, orange and red, used only for outcomes and grades.",
+      "System face for all UI; mono only for data; tabular numerals on every number that changes.",
+      "A single 3D plate as hero object, over a verdict-coloured radial light.",
+      "Spring press-in and haptic ticks on every tappable element; reduced motion honoured on the hero."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Blue is the only hue that is not a state. Never introduce a second brand hue; if something needs emphasis, use Ink weight or Blue Glow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Verdict Light Rule",
+        "body": "The hero light and the share-card light take their colour from the forgery outcome (blue 47,107,255 / amber 255,159,10 / red 255,69,58), never from decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Data Wears Mono Rule",
+        "body": "If the user might paste it into DNS or an address bar, set it in JetBrains Mono; everything else is the system face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Scores, points, counts and dates use tabular numerals so animated count-ups never jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Light-Not-Shadow Rule",
+        "body": "Nothing casts a neutral black shadow. If an element needs lift, it is either a tonal step up or it glows blue because it is the action.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep the ground true black (#000000) and step up to Graphite (#0f1115) and Graphite High (#16191f) for surfaces.",
+      "**Do** reserve Electric Blue (#2f6bff) fills for the one primary action per group; use Blue Glow (#7aa2ff) for accent text and glyphs.",
+      "**Do** set addresses, hosts and record values in JetBrains Mono with tabular numerals.",
+      "**Do** use the platform system face and SF Symbols / Material Symbols via the shared Icon component.",
+      "**Do** round cards at 18, controls at 12, and single actions and statuses as full pills.",
+      "**Do** wrap every tappable element in the spring-and-haptic Tap, and honour Reduce Motion for looping or reveal motion.",
+      "**Do** colour the hero light from the forgery outcome."
+    ],
+    "donts": [
+      "**Don't** bring back the old violet/pink gradients or any second brand hue.",
+      "**Don't** use neutral drop shadows on cards; depth is tonal plus hairline.",
+      "**Don't** use state colours (green, yellow, orange, red) for decoration or branding.",
+      "**Don't** add a web or display typeface for UI text; the system face carries it.",
+      "**Don't** add more painted 3D objects; the shield plate is the only one."
+    ]
+  }
+}

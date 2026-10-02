@@ -1,0 +1,677 @@
+{
+  "tool": "comp-diff",
+  "version": 1,
+  "createdAt": "2026-09-28T18:54:33.814Z",
+  "label": "desktop",
+  "comp": ".impeccable/mocks/comp-a.png",
+  "build": ".impeccable/review/desktop.png",
+  "spec": ".impeccable/build/spec.json",
+  "compSize": "624x1350",
+  "buildSize": "1440x5400",
+  "align": "top",
+  "overall": 0.5357,
+  "verdict": "contradicted",
+  "scores": {
+    "overall": 0.5357,
+    "structure": 0.4027,
+    "color": 0.8609,
+    "colorIntersection": 0.7496,
+    "paletteMatch": 0.9208,
+    "detail": 0.2703,
+    "detailRaw": 0.3224,
+    "detailAdded": 0.1042,
+    "bands": 0.7467
+  },
+  "palette": {
+    "comp": [
+      {
+        "hex": "#090d0e",
+        "coverage": 0.9026
+      },
+      {
+        "hex": "#18291a",
+        "coverage": 0.0344
+      },
+      {
+        "hex": "#eef1f3",
+        "coverage": 0.0253
+      },
+      {
+        "hex": "#161b36",
+        "coverage": 0.0243
+      },
+      {
+        "hex": "#828282",
+        "coverage": 0.0077
+      },
+      {
+        "hex": "#b1b9bd",
+        "coverage": 0.0058
+      }
+    ],
+    "build": [
+      {
+        "hex": "#080b0b",
+        "coverage": 0.9526
+      },
+      {
+        "hex": "#f8f8f8",
+        "coverage": 0.019
+      },
+      {
+        "hex": "#36363a",
+        "coverage": 0.0096
+      },
+      {
+        "hex": "#6b6b6c",
+        "coverage": 0.0078
+      },
+      {
+        "hex": "#386ff8",
+        "coverage": 0.0061
+      },
+      {
+        "hex": "#121430",
+        "coverage": 0.0049
+      }
+    ]
+  },
+  "regions": [
+    {
+      "id": "nav-back",
+      "x": 0.0417,
+      "y": 0.0104,
+      "w": 0.0833,
+      "h": 0.0385,
+      "kind": "control",
+      "score": {
+        "overall": 0.307,
+        "structure": 0.1711,
+        "color": 0.6572,
+        "colorIntersection": 0.3003,
+        "paletteMatch": 0.8494,
+        "detail": 0,
+        "detailRaw": 0.0285,
+        "detailAdded": 0.1146,
+        "bands": 0
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 18,
+          "y": 12,
+          "w": 14,
+          "h": 23
+        },
+        "build": {
+          "x": 0,
+          "y": 10,
+          "w": 52,
+          "h": 42
+        }
+      }
+    },
+    {
+      "id": "nav-domain",
+      "x": 0.3141,
+      "y": 0.0089,
+      "w": 0.3718,
+      "h": 0.04,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.3152,
+        "structure": 0.1451,
+        "color": 0.8343,
+        "colorIntersection": 0.6584,
+        "paletteMatch": 0.929,
+        "detail": 0.0132,
+        "detailRaw": 0.1018,
+        "detailAdded": 0.1771,
+        "bands": 0.35
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 23,
+          "y": 15,
+          "w": 189,
+          "h": 27
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 232,
+          "h": 54
+        }
+      }
+    },
+    {
+      "id": "nav-share",
+      "x": 0.875,
+      "y": 0.0104,
+      "w": 0.0833,
+      "h": 0.0385,
+      "kind": "control",
+      "score": {
+        "overall": 0.3057,
+        "structure": 0.1658,
+        "color": 0.6602,
+        "colorIntersection": 0.3476,
+        "paletteMatch": 0.8286,
+        "detail": 0,
+        "detailRaw": 0.0499,
+        "detailAdded": 0.1042,
+        "bands": 0
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 16,
+          "y": 10,
+          "w": 22,
+          "h": 27
+        },
+        "build": {
+          "x": 0,
+          "y": 10,
+          "w": 52,
+          "h": 42
+        }
+      }
+    },
+    {
+      "id": "nav-divider",
+      "x": 0,
+      "y": 0.0533,
+      "w": 1,
+      "h": 0.0059,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.6228,
+        "structure": 0.696,
+        "color": 0.9169,
+        "colorIntersection": 0.8061,
+        "paletteMatch": 0.9765,
+        "detail": 0,
+        "detailRaw": 0.0589,
+        "detailAdded": 0.125,
+        "bands": 1
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": null,
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 624,
+          "h": 8
+        }
+      }
+    },
+    {
+      "id": "hero-shield",
+      "x": 0.2244,
+      "y": 0.0681,
+      "w": 0.5513,
+      "h": 0.2385,
+      "kind": "plate",
+      "score": {
+        "overall": 0.3324,
+        "structure": 0.2381,
+        "color": 0.5871,
+        "colorIntersection": 0.353,
+        "paletteMatch": 0.7132,
+        "detail": 0.251,
+        "detailRaw": 0.3812,
+        "detailAdded": 0.2604,
+        "bands": 0.6
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 84,
+          "y": 43,
+          "w": 160,
+          "h": 279
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 344,
+          "h": 322
+        }
+      }
+    },
+    {
+      "id": "score",
+      "x": 0.3782,
+      "y": 0.3,
+      "w": 0.2436,
+      "h": 0.0889,
+      "kind": "text",
+      "score": {
+        "overall": 0.2706,
+        "structure": 0.0932,
+        "color": 0.4983,
+        "colorIntersection": 0.1092,
+        "paletteMatch": 0.7078,
+        "detail": 0.1414,
+        "detailRaw": 0.3029,
+        "detailAdded": 0.3229,
+        "bands": 0.7818
+      },
+      "verdict": "contradicted",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 152,
+          "h": 120
+        },
+        "build": {
+          "x": 0,
+          "y": 1,
+          "w": 152,
+          "h": 119
+        }
+      }
+    },
+    {
+      "id": "score-caption",
+      "x": 0.4038,
+      "y": 0.4037,
+      "w": 0.1923,
+      "h": 0.0178,
+      "kind": "text",
+      "score": {
+        "overall": 0.4235,
+        "structure": 0.274,
+        "color": 0.8874,
+        "colorIntersection": 0.8542,
+        "paletteMatch": 0.9053,
+        "detail": 0.1376,
+        "detailRaw": 0.2261,
+        "detailAdded": 0.1771,
+        "bands": 0.44
+      },
+      "verdict": "contradicted",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 120,
+          "h": 24
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 120,
+          "h": 24
+        }
+      }
+    },
+    {
+      "id": "grade-pill",
+      "x": 0.2051,
+      "y": 0.437,
+      "w": 0.5897,
+      "h": 0.0341,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.3318,
+        "structure": 0.3507,
+        "color": 0.584,
+        "colorIntersection": 0.2394,
+        "paletteMatch": 0.7695,
+        "detail": 0.0121,
+        "detailRaw": 0.0329,
+        "detailAdded": 0.0417,
+        "bands": 0.4
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 20,
+          "y": 15,
+          "w": 326,
+          "h": 21
+        },
+        "build": {
+          "x": 65,
+          "y": 0,
+          "w": 238,
+          "h": 34
+        }
+      }
+    },
+    {
+      "id": "verdict",
+      "x": 0.0321,
+      "y": 0.4889,
+      "w": 0.9359,
+      "h": 0.0607,
+      "kind": "text",
+      "score": {
+        "overall": 0.4146,
+        "structure": 0.3736,
+        "color": 0.8129,
+        "colorIntersection": 0.7067,
+        "paletteMatch": 0.8701,
+        "detail": 0.025,
+        "detailRaw": 0.1031,
+        "detailAdded": 0.1563,
+        "bands": 0.2083
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 584,
+          "h": 82
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 584,
+          "h": 82
+        }
+      }
+    },
+    {
+      "id": "attack-card",
+      "x": 0.0417,
+      "y": 0.5674,
+      "w": 0.9167,
+      "h": 0.2681,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.4317,
+        "structure": 0.2488,
+        "color": 0.673,
+        "colorIntersection": 0.4606,
+        "paletteMatch": 0.7873,
+        "detail": 0.2553,
+        "detailRaw": 0.323,
+        "detailAdded": 0.1354,
+        "bands": 0.75
+      },
+      "verdict": "contradicted",
+      "inkBox": {
+        "comp": {
+          "x": 27,
+          "y": 32,
+          "w": 518,
+          "h": 302
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 572,
+          "h": 362
+        }
+      }
+    },
+    {
+      "id": "attack-title",
+      "x": 0.0833,
+      "y": 0.5867,
+      "w": 0.6731,
+      "h": 0.0296,
+      "kind": "text",
+      "score": {
+        "overall": 0.3427,
+        "structure": 0.2845,
+        "color": 0.5877,
+        "colorIntersection": 0.3414,
+        "paletteMatch": 0.7203,
+        "detail": 0.0737,
+        "detailRaw": 0.1623,
+        "detailAdded": 0.1771,
+        "bands": 0.425
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 2,
+          "y": 7,
+          "w": 389,
+          "h": 27
+        },
+        "build": {
+          "x": 141,
+          "y": 0,
+          "w": 232,
+          "h": 40
+        }
+      }
+    },
+    {
+      "id": "attack-email",
+      "x": 0.0865,
+      "y": 0.6296,
+      "w": 0.8269,
+      "h": 0.1259,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.3953,
+        "structure": 0.276,
+        "color": 0.7353,
+        "colorIntersection": 0.5361,
+        "paletteMatch": 0.8425,
+        "detail": 0.1236,
+        "detailRaw": 0.1913,
+        "detailAdded": 0.1354,
+        "bands": 0.56
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 20,
+          "y": 20,
+          "w": 475,
+          "h": 111
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 516,
+          "h": 170
+        }
+      }
+    },
+    {
+      "id": "attack-result",
+      "x": 0.0865,
+      "y": 0.7704,
+      "w": 0.8269,
+      "h": 0.0459,
+      "kind": "control",
+      "score": {
+        "overall": 0.2476,
+        "structure": 0.3208,
+        "color": 0.2513,
+        "colorIntersection": 0.0538,
+        "paletteMatch": 0.3577,
+        "detail": 0.0765,
+        "detailRaw": 0.1598,
+        "detailAdded": 0.1667,
+        "bands": 0.28
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 22,
+          "y": 19,
+          "w": 360,
+          "h": 25
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 516,
+          "h": 62
+        }
+      }
+    },
+    {
+      "id": "gaps-heading",
+      "x": 0.0513,
+      "y": 0.8578,
+      "w": 0.3205,
+      "h": 0.0296,
+      "kind": "text",
+      "score": {
+        "overall": 0.4034,
+        "structure": 0.2879,
+        "color": 0.8052,
+        "colorIntersection": 0.7825,
+        "paletteMatch": 0.8174,
+        "detail": 0.0546,
+        "detailRaw": 0.091,
+        "detailAdded": 0.0729,
+        "bands": 0.5
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 40
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 40
+        }
+      }
+    },
+    {
+      "id": "gaps-badge",
+      "x": 0.774,
+      "y": 0.8593,
+      "w": 0.1763,
+      "h": 0.0252,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.0908,
+        "structure": 0.0297,
+        "color": 0.0812,
+        "colorIntersection": 0.0556,
+        "paletteMatch": 0.095,
+        "detail": 0.0006,
+        "detailRaw": 0.0006,
+        "detailAdded": 0,
+        "bands": 0.4
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 19,
+          "y": 9,
+          "w": 70,
+          "h": 19
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 110,
+          "h": 34
+        }
+      }
+    },
+    {
+      "id": "gap-row-1",
+      "x": 0.0417,
+      "y": 0.8978,
+      "w": 0.9167,
+      "h": 0.077,
+      "kind": "control",
+      "score": {
+        "overall": 0.3543,
+        "structure": 0.3423,
+        "color": 0.572,
+        "colorIntersection": 0.2485,
+        "paletteMatch": 0.7462,
+        "detail": 0,
+        "detailRaw": 0.0808,
+        "detailAdded": 0.1979,
+        "bands": 0.4
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 40,
+          "y": 31,
+          "w": 498,
+          "h": 42
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 572,
+          "h": 104
+        }
+      }
+    },
+    {
+      "id": "gap-row-2",
+      "x": 0.0417,
+      "y": 0.9763,
+      "w": 0.9167,
+      "h": 0.0237,
+      "kind": "control",
+      "score": {
+        "overall": 0.3645,
+        "structure": 0.4457,
+        "color": 0.4684,
+        "colorIntersection": 0.061,
+        "paletteMatch": 0.6878,
+        "detail": 0,
+        "detailRaw": 0.0073,
+        "detailAdded": 0.2396,
+        "bands": 0
+      },
+      "verdict": "missing",
+      "inkBox": {
+        "comp": {
+          "x": 105,
+          "y": 29,
+          "w": 242,
+          "h": 3
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 572,
+          "h": 32
+        }
+      }
+    }
+  ],
+  "files": {
+    "sideBySide": "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/side-by-side.png",
+    "heatmap": "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/heatmap.png",
+    "regionFiles": [
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/nav-back.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/nav-domain.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/nav-share.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/nav-divider.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/hero-shield.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/score.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/score-caption.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/grade-pill.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/verdict.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/attack-card.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/attack-title.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/attack-email.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/attack-result.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/gaps-heading.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/gaps-badge.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/gap-row-1.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/desktop/regions/gap-row-2.png"
+    ]
+  }
+}

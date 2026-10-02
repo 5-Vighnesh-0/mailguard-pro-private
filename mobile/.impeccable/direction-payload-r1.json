@@ -1,0 +1,156 @@
+{
+  "title": "Choose MailGuard's visual world \u00b7 bolder hand",
+  "question": "Bolder register: foreign forms at full commitment. Alphabet Storm leads the deal; two challengers beat it on both axes.",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "Alphabet Storm",
+      "kicker": "THE ROLL",
+      "lineage": "Surreal typographic weather: letters condense, storm and fall",
+      "thesis": "A forger's words gather like a storm over your name, and your records decide where the rain lands.",
+      "palette": [
+        "#f4f2ee",
+        "#111018",
+        "#6c63ff",
+        "#f472b6",
+        "#9a98a6"
+      ],
+      "materials": [
+        "monumental grotesk as matter",
+        "word-weather particles",
+        "paper-white open field"
+      ],
+      "viewport": "The forged sender's letters storm at the top and shatter on your DMARC line; the score and missing defences sit below as weathered words.",
+      "risk": "Poetic before it is plain: a founder may need a second look to read the verdict.",
+      "raised": [
+        {
+          "from": "HyperCard shoebox stack",
+          "raise": "The report is also the handoff: every finding is one tap from being sent to your developer."
+        }
+      ],
+      "comp": ".impeccable/mocks/decision/r1-storm.png",
+      "hero": "https://impeccable.style/worlds/cards/dream-surreal-impossible-worlds-alphabet-storm-hero.webp"
+    },
+    {
+      "id": "challenger-film-bench",
+      "label": "Film Cutting Bench",
+      "verdict": "wins",
+      "lineage": "Editor's bench: work print on pins, grease-pencil crosses, tape flags",
+      "thesis": "The attack as a film strip you scrub frame by frame, and see exactly where it gets cut.",
+      "palette": [
+        "#0a0a0a",
+        "#f472b6",
+        "#f5f3ef",
+        "#6c63ff"
+      ],
+      "materials": [
+        "coarse film grain",
+        "perforated select rail",
+        "grease-pencil marks",
+        "folded tape flag"
+      ],
+      "viewport": "A sprocketed strip crosses the screen: forged email sent, arrives, checked, rejected; missing defences hang as frames on pins below.",
+      "case": "Beats the leader on both axes: it is literally your cinematic threat story, and the sequence explains the product.",
+      "risk": "Flag orange translated to brand pink must hold a third of the screen, or it goes timid. Comp invents a 'reputation 99.4%' stat MailGuard doesn't measure; it would not ship.",
+      "comp": ".impeccable/mocks/decision/r1-film.png",
+      "hero": "https://impeccable.style/worlds/cards/operate-a-cutting-bench-select-rail-hero.webp"
+    },
+    {
+      "id": "challenger-origami",
+      "label": "Origami Crane",
+      "verdict": "wins",
+      "lineage": "Orizuru fold sequence on one uncut sheet",
+      "thesis": "Your protection is one sheet folded in 11 steps; each missing fold is a fix you have not made.",
+      "palette": [
+        "#6c63ff",
+        "#efeaff",
+        "#1a1824",
+        "#f472b6"
+      ],
+      "materials": [
+        "violet washi with kozo fiber",
+        "crease diagrams",
+        "numbered fold margin"
+      ],
+      "viewport": "An unfinished crane beside its crease pattern, 7 of 11 folds made, the next fold one tap away.",
+      "case": "Beats the leader on both axes: calmer, instantly legible progress, and fixing reads as craft.",
+      "risk": "Serene rather than cinematic; the threat is implied, not shown. Comp's 'TLS 1.3' and 'Google Workspace' tags are invented placeholders.",
+      "comp": ".impeccable/mocks/decision/r1-origami.png",
+      "hero": "https://impeccable.style/worlds/cards/paper-folds-pleats-deployable-orizuru-crane-sequence-hero.webp"
+    },
+    {
+      "id": "challenger-hardware",
+      "label": "Creator Hardware Bench",
+      "verdict": "competitive",
+      "lineage": "Desk instruments: bone keycaps, knurled knobs, one action key",
+      "thesis": "MailGuard as a precision instrument: every check a key, one pink key that fixes.",
+      "palette": [
+        "#2b2d31",
+        "#e8e4da",
+        "#cfc9bb",
+        "#f472b6",
+        "#c4c0ff"
+      ],
+      "materials": [
+        "keycap grid",
+        "knurled aluminum knob",
+        "phosphor status screen"
+      ],
+      "viewport": "A lit score knob over a keycap grid; unlit keys are missing defences, the pink FIX key is the point.",
+      "case": "Founders love this object culture (holds identification); a report as a controller is less clear.",
+      "risk": "Hardware cosplay if the keys don't actually do things. Comp's latency/TLS readouts are invented; only real checks would ship.",
+      "comp": ".impeccable/mocks/decision/r1-hardware.png",
+      "hero": "https://impeccable.style/worlds/cards/design-canon-creator-hardware-bench-hero.webp"
+    },
+    {
+      "id": "challenger-hypercard",
+      "label": "HyperCard Shoebox Stack",
+      "verdict": "declined",
+      "lineage": "one-bit HyperCard stacks",
+      "thesis": "Cards linked by painted buttons.",
+      "palette": [
+        "#000000",
+        "#ffffff"
+      ],
+      "materials": [
+        "one-bit dither",
+        "pixel menus"
+      ],
+      "viewport": "A stack of black-and-white report cards.",
+      "risk": "Nostalgic one-bit reads cheap, the opposite of the brief.",
+      "case": "Loses both axes.",
+      "kept": "Reader and author one step apart: the report doubles as the handoff.",
+      "hero": "https://impeccable.style/worlds/cards/medium-native-hypercard-stack-shoebox-hero.webp"
+    }
+  ],
+  "reroll": {
+    "registers": [
+      "safer",
+      "bolder"
+    ]
+  },
+  "buildPath": {
+    "value": "comp",
+    "toggle": true
+  },
+  "canon": true,
+  "canonCard": {
+    "label": "The category standard",
+    "thesis": "A dark security dashboard: score ring, cards and neon accents, done impeccably.",
+    "palette": [
+      "#0a0a0f",
+      "#6c63ff",
+      "#58a6ff",
+      "#3fb950"
+    ],
+    "materials": [
+      "glass cards",
+      "score ring",
+      "glow"
+    ],
+    "viewport": "Score ring on top, a stack of protocol cards below.",
+    "risk": "Indistinguishable from every other checker by design.",
+    "comp": ".impeccable/mocks/decision/canon.png"
+  },
+  "steer": true
+}

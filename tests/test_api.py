@@ -78,3 +78,39 @@ def test_keyed_api_disabled_without_keys(client, monkeypatch):
 
     monkeypatch.setattr(auth, "API_KEYS", "")
     assert client.get("/api/check/example.com", headers={"X-API-Key": "a", "X-API-Secret": "b"}).status_code == 401
+
+
+def test_audit_files_older_than_retention_are_deleted(tmp_path):
+    from email_checker import audit
+
+    now = time.mktime((2026, 9, 28, 12, 0, 0, 0, 0, -1))
+    for day in ("2026-08-01", "2026-08-29", "2026-08-30", "2026-09-28"):
+        (tmp_path / f"audit-{day}.log").write_text("x\n")
+    removed = audit.prune(str(tmp_path), 30, now=now)
+    assert sorted(p.rsplit("audit-", 1)[1] for p in removed) == ["2026-08-01.log", "2026-08-29.log"]
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["audit-2026-08-30.log", "audit-2026-09-28.log"]
+
+
+def test_ready_fails_when_file_descriptors_run_low(client, monkeypatch):
+    from email_checker import metrics
+
+    monkeypatch.setattr(metrics, "open_files", lambda: (900, 1024))
+    r = client.get("/api/ready")
+    assert r.status_code == 503 and r.get_json()["checks"]["open_files"] == "fail: 900/1024 in use"
+    assert client.get("/api/health").status_code == 503
+    monkeypatch.setattr(metrics, "open_files", lambda: (40, 1024))
+    assert client.get("/api/health").status_code == 200
+
+
+def test_production_warnings_flag_laptop_settings(monkeypatch):
+    import wsgi
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("MAIL_BACKEND", "console")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "http://127.0.0.1:5002")
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+    assert len(wsgi.production_warnings()) == 4
+    monkeypatch.setenv("MAIL_BACKEND", "smtp")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://mailguard.example.com")
+    monkeypatch.setenv("SENTRY_DSN", "https://k@o0.ingest.sentry.io/0")
+    assert [w.split(" ")[0] for w in wsgi.production_warnings()] == ["DATABASE_URL"]

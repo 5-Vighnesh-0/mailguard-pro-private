@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Scaffold reference: comp-a.png</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@400&family=Mirza:wght@400&display=swap">
+  <link rel="stylesheet" href="layout.css">
+  <style>html,body{margin:0}body{background:#090d0e}.region{box-sizing:border-box}.region.text p{white-space:pre-wrap}</style>
+</head>
+<body>
+<!-- Reference only. Every region sits at its measured box inside a comp-aspect frame. Take the boxes (layout.css), keep your own semantic structure. -->
+<main class="comp-frame" style="max-width:624px">
+  <div class="r-nav-back region control" data-region="nav-back"><!-- round graphite back button with white chevron: match the control's lettering and visible shape to the crop (comp-spec.mjs --crop nav-back); a control need not have button chrome --></div>
+  <div class="r-nav-domain region chrome" data-region="nav-domain"><!-- graphite pill with lock icon, domain stripe.com and green live dot --></div>
+  <div class="r-nav-share region control" data-region="nav-share"><!-- round graphite share button: match the control's lettering and visible shape to the crop (comp-spec.mjs --crop nav-share); a control need not have button chrome --></div>
+  <div class="r-nav-divider region chrome" data-region="nav-divider"><!-- hairline divider under the navigation bar --></div>
+  <figure class="r-hero-shield region plate" data-region="hero-shield"><img src="../../../assets/plates/hero-shield.png" alt="" style="width:100%;height:100%;object-fit:contain;object-position:top left"></figure>
+  <div class="r-score region text" data-region="score"><!-- huge white tabular numeral 77 --><p style="line-height:1.05;margin:0">score</p></div>
+  <div class="r-score-caption region text" data-region="score-caption"><!-- grey tracked caps OUT OF 100 --><p style="font-size:var(--r-score-caption-font);line-height:1.05;margin:0">score-caption</p></div>
+  <div class="r-grade-pill region chrome" data-region="grade-pill"><!-- graphite pill with amber dot, Grade C · Moderate protection --></div>
+  <div class="r-verdict region text" data-region="verdict"><!-- centred verdict sentence, stripe.com bold, 4 gaps in blue --><p style="font-size:var(--r-verdict-font);font-family:var(--r-verdict-family),sans-serif;font-weight:var(--r-verdict-weight);line-height:1.05;margin:0">verdict</p></div>
+  <div class="r-attack-card region chrome" data-region="attack-card"><!-- graphite rounded card holding the forged-email story --></div>
+  <div class="r-attack-title region text" data-region="attack-title"><!-- white semibold If someone pretends to be you, shield glyph at right --><p style="font-size:var(--r-attack-title-font);line-height:1.05;margin:0">attack-title</p></div>
+  <div class="r-attack-email region chrome" data-region="attack-email"><!-- nested darker panel: label row, From billing@stripe.com in mono, Subject line --></div>
+  <div class="r-attack-result region control" data-region="attack-result"><!-- green-tinted status bar: check icon, Gmail rejects it, DMARC p=reject in mono: match the control's lettering and visible shape to the crop (comp-spec.mjs --crop attack-result); a control need not have button chrome --></div>
+  <div class="r-gaps-heading region text" data-region="gaps-heading"><!-- white semibold Close the gaps --><p style="font-size:var(--r-gaps-heading-font);font-family:var(--r-gaps-heading-family),sans-serif;font-weight:var(--r-gaps-heading-weight);line-height:1.05;margin:0">gaps-heading</p></div>
+  <div class="r-gaps-badge region chrome" data-region="gaps-badge"><!-- blue-outlined pill +20 pts --></div>
+  <div class="r-gap-row-1 region control" data-region="gap-row-1"><!-- grouped list row: blue icon tile, Sign your DNS / DNSSEC, +5 and chevron: match the control's lettering and visible shape to the crop (comp-spec.mjs --crop gap-row-1); a control need not have button chrome --></div>
+  <div class="r-gap-row-2 region control" data-region="gap-row-2"><!-- second grouped list row (Get TLS failure reports), cut off by the comp's bottom edge: match the control's lettering and visible shape to the crop (comp-spec.mjs --crop gap-row-2); a control need not have button chrome --></div>
+</main>
+</body>
+</html>

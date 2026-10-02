@@ -1,0 +1,1003 @@
+{
+  "tool": "comp-spec",
+  "version": 1,
+  "createdAt": "2026-09-28T18:25:13.984Z",
+  "comp": ".impeccable/mocks/comp-a.png",
+  "warnings": [
+    "region attack-card: \"container\": true set in the regions file (the region-size refusal is overridden: one undivided element)",
+    "region gap-row-2: \"bleed\": true set in the regions file (the clipped-artwork refusal is overridden: the page crops it there)"
+  ],
+  "uncoveredInkCells": [
+    "E0",
+    "F0",
+    "J0",
+    "A5",
+    "B5",
+    "C5",
+    "D5",
+    "E5",
+    "F5",
+    "G5",
+    "H5",
+    "I5",
+    "A8",
+    "B8",
+    "C8",
+    "D8",
+    "I8"
+  ],
+  "compSize": {
+    "width": 624,
+    "height": 1350
+  },
+  "aspect": 0.4622,
+  "orientation": "portrait",
+  "palette": [
+    {
+      "hex": "#090d0e",
+      "coverage": 0.9078
+    },
+    {
+      "hex": "#18291a",
+      "coverage": 0.0346
+    },
+    {
+      "hex": "#eef1f3",
+      "coverage": 0.0254
+    },
+    {
+      "hex": "#161b36",
+      "coverage": 0.0244
+    },
+    {
+      "hex": "#828282",
+      "coverage": 0.0077
+    }
+  ],
+  "bands": [
+    {
+      "y": 0.0361,
+      "strength": 0.4493
+    },
+    {
+      "y": 0.3213,
+      "strength": 0.5047
+    },
+    {
+      "y": 0.4513,
+      "strength": 0.4891
+    },
+    {
+      "y": 0.5126,
+      "strength": 1
+    },
+    {
+      "y": 0.5379,
+      "strength": 0.5209
+    },
+    {
+      "y": 0.5668,
+      "strength": 0.285
+    },
+    {
+      "y": 0.5957,
+      "strength": 0.8549
+    },
+    {
+      "y": 0.6462,
+      "strength": 0.3359
+    },
+    {
+      "y": 0.6968,
+      "strength": 0.3551
+    },
+    {
+      "y": 0.7256,
+      "strength": 0.3009
+    },
+    {
+      "y": 0.8159,
+      "strength": 0.2027
+    },
+    {
+      "y": 0.8664,
+      "strength": 0.3669
+    },
+    {
+      "y": 0.935,
+      "strength": 0.2731
+    }
+  ],
+  "regions": [
+    {
+      "id": "nav-back",
+      "kind": "control",
+      "note": "round graphite back button with white chevron",
+      "grid": null,
+      "box": {
+        "x": 0.0417,
+        "y": 0.0104,
+        "w": 0.0833,
+        "h": 0.0385
+      },
+      "px": {
+        "x": 26,
+        "y": 14,
+        "w": 52,
+        "h": 52
+      },
+      "aspect": 1,
+      "palette": [
+        {
+          "hex": "#121213",
+          "coverage": 0.9599
+        },
+        {
+          "hex": "#f8f8f8",
+          "coverage": 0.0216
+        },
+        {
+          "hex": "#3d3d48",
+          "coverage": 0.0093
+        },
+        {
+          "hex": "#adadad",
+          "coverage": 0.0093
+        }
+      ],
+      "detail": {
+        "energy": 4.3466
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "nav-domain",
+      "kind": "chrome",
+      "note": "graphite pill with lock icon, domain stripe.com and green live dot",
+      "grid": null,
+      "box": {
+        "x": 0.3141,
+        "y": 0.0089,
+        "w": 0.3718,
+        "h": 0.04
+      },
+      "px": {
+        "x": 196,
+        "y": 12,
+        "w": 232,
+        "h": 54
+      },
+      "aspect": 4.2963,
+      "palette": [
+        {
+          "hex": "#090909",
+          "coverage": 0.8848
+        },
+        {
+          "hex": "#f2f2f2",
+          "coverage": 0.0714
+        },
+        {
+          "hex": "#bfbfc0",
+          "coverage": 0.0153
+        },
+        {
+          "hex": "#474848",
+          "coverage": 0.0146
+        },
+        {
+          "hex": "#808080",
+          "coverage": 0.0138
+        }
+      ],
+      "detail": {
+        "energy": 33.3432
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "nav-share",
+      "kind": "control",
+      "note": "round graphite share button",
+      "grid": null,
+      "box": {
+        "x": 0.875,
+        "y": 0.0104,
+        "w": 0.0833,
+        "h": 0.0385
+      },
+      "px": {
+        "x": 546,
+        "y": 14,
+        "w": 52,
+        "h": 52
+      },
+      "aspect": 1,
+      "palette": [
+        {
+          "hex": "#111112",
+          "coverage": 0.8916
+        },
+        {
+          "hex": "#e9e9e9",
+          "coverage": 0.0557
+        },
+        {
+          "hex": "#888888",
+          "coverage": 0.0248
+        },
+        {
+          "hex": "#2b2b38",
+          "coverage": 0.0155
+        },
+        {
+          "hex": "#54545c",
+          "coverage": 0.0124
+        }
+      ],
+      "detail": {
+        "energy": 8.1653
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "nav-divider",
+      "kind": "chrome",
+      "note": "hairline divider under the navigation bar",
+      "grid": null,
+      "box": {
+        "x": 0,
+        "y": 0.0533,
+        "w": 1,
+        "h": 0.0059
+      },
+      "px": {
+        "x": 0,
+        "y": 72,
+        "w": 624,
+        "h": 8
+      },
+      "aspect": 78,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 1
+        }
+      ],
+      "detail": {
+        "energy": 2.8583
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "hero-shield",
+      "kind": "plate",
+      "note": "glossy chrome 3D shield with electric-blue rim light and circuit inlay, soft reflection on black floor, blue radial glow behind",
+      "grid": null,
+      "box": {
+        "x": 0.2244,
+        "y": 0.0681,
+        "w": 0.5513,
+        "h": 0.2385
+      },
+      "px": {
+        "x": 140,
+        "y": 92,
+        "w": 344,
+        "h": 322
+      },
+      "aspect": 1.0683,
+      "palette": [
+        {
+          "hex": "#09111a",
+          "coverage": 0.7852
+        },
+        {
+          "hex": "#181d3d",
+          "coverage": 0.0905
+        },
+        {
+          "hex": "#e0ecf3",
+          "coverage": 0.0565
+        },
+        {
+          "hex": "#98afc4",
+          "coverage": 0.0343
+        },
+        {
+          "hex": "#303f55",
+          "coverage": 0.0333
+        }
+      ],
+      "detail": {
+        "energy": 17.4424
+      },
+      "medium": "raster",
+      "plate": "assets/plates/hero-shield.png",
+      "text": null
+    },
+    {
+      "id": "score",
+      "kind": "text",
+      "note": "huge white tabular numeral 77",
+      "grid": null,
+      "box": {
+        "x": 0.3782,
+        "y": 0.3,
+        "w": 0.2436,
+        "h": 0.0889
+      },
+      "px": {
+        "x": 236,
+        "y": 405,
+        "w": 152,
+        "h": 120
+      },
+      "aspect": 1.2667,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 0.6051
+        },
+        {
+          "hex": "#f8f8f8",
+          "coverage": 0.3125
+        },
+        {
+          "hex": "#1e2b3a",
+          "coverage": 0.0366
+        },
+        {
+          "hex": "#858585",
+          "coverage": 0.031
+        },
+        {
+          "hex": "#304061",
+          "coverage": 0.0148
+        }
+      ],
+      "detail": {
+        "energy": 13.2462
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "type": {
+        "comp": null,
+        "measuredAt": "2026-09-28T18:25:21.102Z",
+        "note": "no separable lettering in the crop; size by the region box"
+      }
+    },
+    {
+      "id": "score-caption",
+      "kind": "text",
+      "note": "grey tracked caps OUT OF 100",
+      "grid": null,
+      "box": {
+        "x": 0.4038,
+        "y": 0.4037,
+        "w": 0.1923,
+        "h": 0.0178
+      },
+      "px": {
+        "x": 252,
+        "y": 545,
+        "w": 120,
+        "h": 24
+      },
+      "aspect": 5,
+      "palette": [
+        {
+          "hex": "#090909",
+          "coverage": 0.7906
+        },
+        {
+          "hex": "#858588",
+          "coverage": 0.1719
+        },
+        {
+          "hex": "#4c4c51",
+          "coverage": 0.0375
+        }
+      ],
+      "detail": {
+        "energy": 23.0756
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 8,
+          "capHeightPx": 13.5,
+          "inkIsDark": false,
+          "allCaps": false,
+          "advance": 0.739,
+          "advTall": 0.739,
+          "advX": null,
+          "gap": 0.2217,
+          "xRatio": 0.8025,
+          "stemW": 0.193,
+          "contrast": 1.043,
+          "serif": 0.6315,
+          "densTall": 0.5051,
+          "densX": null,
+          "weight": 0.5051
+        },
+        "widthClass": "normal",
+        "weightClass": "medium"
+      }
+    },
+    {
+      "id": "grade-pill",
+      "kind": "chrome",
+      "note": "graphite pill with amber dot, Grade C · Moderate protection",
+      "grid": null,
+      "box": {
+        "x": 0.2051,
+        "y": 0.437,
+        "w": 0.5897,
+        "h": 0.0341
+      },
+      "px": {
+        "x": 128,
+        "y": 590,
+        "w": 368,
+        "h": 46
+      },
+      "aspect": 8,
+      "palette": [
+        {
+          "hex": "#151516",
+          "coverage": 0.8766
+        },
+        {
+          "hex": "#f0f0f0",
+          "coverage": 0.0763
+        },
+        {
+          "hex": "#2b2819",
+          "coverage": 0.0204
+        },
+        {
+          "hex": "#757778",
+          "coverage": 0.0141
+        },
+        {
+          "hex": "#a0a1a2",
+          "coverage": 0.0125
+        }
+      ],
+      "detail": {
+        "energy": 55.1644
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "verdict",
+      "kind": "text",
+      "note": "centred verdict sentence, stripe.com bold, 4 gaps in blue",
+      "grid": null,
+      "box": {
+        "x": 0.0321,
+        "y": 0.4889,
+        "w": 0.9359,
+        "h": 0.0607
+      },
+      "px": {
+        "x": 20,
+        "y": 660,
+        "w": 584,
+        "h": 82
+      },
+      "aspect": 7.122,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 0.8746
+        },
+        {
+          "hex": "#e6e7e9",
+          "coverage": 0.0518
+        },
+        {
+          "hex": "#b5b5b5",
+          "coverage": 0.0322
+        },
+        {
+          "hex": "#414141",
+          "coverage": 0.0261
+        },
+        {
+          "hex": "#787878",
+          "coverage": 0.0154
+        }
+      ],
+      "detail": {
+        "energy": 56.0155
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "type": {
+        "comp": {
+          "lines": 2,
+          "glyphs": 62,
+          "capHeightPx": 18.3,
+          "inkIsDark": false,
+          "allCaps": false,
+          "advance": 0.6107,
+          "advTall": 0.4325,
+          "advX": 0.6574,
+          "gap": 0.1351,
+          "xRatio": 0.7546,
+          "stemW": 0.1583,
+          "contrast": 1.0764,
+          "serif": 0.6979,
+          "densTall": 0.4956,
+          "densX": 0.5827,
+          "weight": 0.4956
+        },
+        "widthClass": "normal",
+        "weightClass": "medium",
+        "chosen": {
+          "family": "Khula",
+          "weight": 400,
+          "fontSizePx": 26,
+          "source": "catalog",
+          "estimatedSize": true,
+          "stamp": "a79b6cf74831"
+        }
+      }
+    },
+    {
+      "id": "attack-card",
+      "kind": "chrome",
+      "note": "graphite rounded card holding the forged-email story",
+      "grid": null,
+      "container": true,
+      "box": {
+        "x": 0.0417,
+        "y": 0.5674,
+        "w": 0.9167,
+        "h": 0.2681
+      },
+      "px": {
+        "x": 26,
+        "y": 766,
+        "w": 572,
+        "h": 362
+      },
+      "aspect": 1.5801,
+      "palette": [
+        {
+          "hex": "#091014",
+          "coverage": 0.807
+        },
+        {
+          "hex": "#18291b",
+          "coverage": 0.1463
+        },
+        {
+          "hex": "#e9e9e9",
+          "coverage": 0.0205
+        },
+        {
+          "hex": "#848487",
+          "coverage": 0.0172
+        },
+        {
+          "hex": "#254727",
+          "coverage": 0.0089
+        }
+      ],
+      "detail": {
+        "energy": 20.3671
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "attack-title",
+      "kind": "text",
+      "note": "white semibold If someone pretends to be you, shield glyph at right",
+      "grid": null,
+      "parentId": "attack-card",
+      "box": {
+        "x": 0.0833,
+        "y": 0.5867,
+        "w": 0.6731,
+        "h": 0.0296
+      },
+      "px": {
+        "x": 52,
+        "y": 792,
+        "w": 420,
+        "h": 40
+      },
+      "aspect": 10.5,
+      "palette": [
+        {
+          "hex": "#081717",
+          "coverage": 0.7606
+        },
+        {
+          "hex": "#f6f6f6",
+          "coverage": 0.1117
+        },
+        {
+          "hex": "#c2c2c2",
+          "coverage": 0.0543
+        },
+        {
+          "hex": "#878889",
+          "coverage": 0.0379
+        },
+        {
+          "hex": "#515152",
+          "coverage": 0.0354
+        }
+      ],
+      "detail": {
+        "energy": 87.9937
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 24,
+          "capHeightPx": 20.1,
+          "inkIsDark": false,
+          "allCaps": false,
+          "advance": 0.6955,
+          "advTall": 0.4844,
+          "advX": 0.6955,
+          "gap": 0.0994,
+          "xRatio": 0.7614,
+          "stemW": 0.1986,
+          "contrast": 1.1895,
+          "serif": 0.9902,
+          "densTall": 0.552,
+          "densX": 0.6022,
+          "weight": 0.552
+        },
+        "widthClass": "normal",
+        "weightClass": "medium"
+      }
+    },
+    {
+      "id": "attack-email",
+      "kind": "chrome",
+      "note": "nested darker panel: label row, From billing@stripe.com in mono, Subject line",
+      "grid": null,
+      "parentId": "attack-card",
+      "box": {
+        "x": 0.0865,
+        "y": 0.6296,
+        "w": 0.8269,
+        "h": 0.1259
+      },
+      "px": {
+        "x": 54,
+        "y": 850,
+        "w": 516,
+        "h": 170
+      },
+      "aspect": 3.0353,
+      "palette": [
+        {
+          "hex": "#090910",
+          "coverage": 0.9332
+        },
+        {
+          "hex": "#868689",
+          "coverage": 0.0236
+        },
+        {
+          "hex": "#e3e3e3",
+          "coverage": 0.0173
+        },
+        {
+          "hex": "#3a3a3d",
+          "coverage": 0.0131
+        },
+        {
+          "hex": "#5f5f61",
+          "coverage": 0.0128
+        }
+      ],
+      "detail": {
+        "energy": 21.5041
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "attack-result",
+      "kind": "control",
+      "note": "green-tinted status bar: check icon, Gmail rejects it, DMARC p=reject in mono",
+      "grid": null,
+      "parentId": "attack-card",
+      "box": {
+        "x": 0.0865,
+        "y": 0.7704,
+        "w": 0.8269,
+        "h": 0.0459
+      },
+      "px": {
+        "x": 54,
+        "y": 1040,
+        "w": 516,
+        "h": 62
+      },
+      "aspect": 8.3226,
+      "palette": [
+        {
+          "hex": "#172718",
+          "coverage": 0.9174
+        },
+        {
+          "hex": "#3dc05d",
+          "coverage": 0.0289
+        },
+        {
+          "hex": "#141218",
+          "coverage": 0.0246
+        },
+        {
+          "hex": "#1b4c28",
+          "coverage": 0.0173
+        },
+        {
+          "hex": "#3ba456",
+          "coverage": 0.0119
+        }
+      ],
+      "detail": {
+        "energy": 19.2653
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "gaps-heading",
+      "kind": "text",
+      "note": "white semibold Close the gaps",
+      "grid": null,
+      "box": {
+        "x": 0.0513,
+        "y": 0.8578,
+        "w": 0.3205,
+        "h": 0.0296
+      },
+      "px": {
+        "x": 32,
+        "y": 1158,
+        "w": 200,
+        "h": 40
+      },
+      "aspect": 5,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 0.7793
+        },
+        {
+          "hex": "#f5f5f5",
+          "coverage": 0.1429
+        },
+        {
+          "hex": "#c8c8c8",
+          "coverage": 0.0352
+        },
+        {
+          "hex": "#939393",
+          "coverage": 0.0256
+        },
+        {
+          "hex": "#515151",
+          "coverage": 0.0171
+        }
+      ],
+      "detail": {
+        "energy": 54.5773
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "type": {
+        "comp": {
+          "lines": 1,
+          "glyphs": 12,
+          "capHeightPx": 20.4,
+          "inkIsDark": false,
+          "allCaps": false,
+          "advance": 0.6609,
+          "advTall": 0.563,
+          "advX": 0.6609,
+          "gap": 0.1469,
+          "xRatio": 0.7492,
+          "stemW": 0.1995,
+          "contrast": 1.176,
+          "serif": 0.9816,
+          "densTall": 0.5503,
+          "densX": 0.6383,
+          "weight": 0.5503
+        },
+        "widthClass": "normal",
+        "weightClass": "medium",
+        "chosen": {
+          "family": "Mirza",
+          "weight": 400,
+          "fontSizePx": 29,
+          "source": "catalog",
+          "estimatedSize": true,
+          "stamp": "17fc8c3eebc7"
+        }
+      }
+    },
+    {
+      "id": "gaps-badge",
+      "kind": "chrome",
+      "note": "blue-outlined pill +20 pts",
+      "grid": null,
+      "box": {
+        "x": 0.774,
+        "y": 0.8593,
+        "w": 0.1763,
+        "h": 0.0252
+      },
+      "px": {
+        "x": 483,
+        "y": 1160,
+        "w": 110,
+        "h": 34
+      },
+      "aspect": 3.2353,
+      "palette": [
+        {
+          "hex": "#081737",
+          "coverage": 0.6517
+        },
+        {
+          "hex": "#243684",
+          "coverage": 0.1517
+        },
+        {
+          "hex": "#08090e",
+          "coverage": 0.1066
+        },
+        {
+          "hex": "#b5c4f6",
+          "coverage": 0.0687
+        },
+        {
+          "hex": "#8894c6",
+          "coverage": 0.0213
+        }
+      ],
+      "detail": {
+        "energy": 20.0709
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "gap-row-1",
+      "kind": "control",
+      "note": "grouped list row: blue icon tile, Sign your DNS / DNSSEC, +5 and chevron",
+      "grid": null,
+      "box": {
+        "x": 0.0417,
+        "y": 0.8978,
+        "w": 0.9167,
+        "h": 0.077
+      },
+      "px": {
+        "x": 26,
+        "y": 1212,
+        "w": 572,
+        "h": 104
+      },
+      "aspect": 5.5,
+      "palette": [
+        {
+          "hex": "#091818",
+          "coverage": 0.931
+        },
+        {
+          "hex": "#171a3b",
+          "coverage": 0.0427
+        },
+        {
+          "hex": "#f2f2f2",
+          "coverage": 0.0139
+        },
+        {
+          "hex": "#7b7b7f",
+          "coverage": 0.0064
+        },
+        {
+          "hex": "#494949",
+          "coverage": 0.006
+        }
+      ],
+      "detail": {
+        "energy": 15.1191
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    },
+    {
+      "id": "gap-row-2",
+      "kind": "control",
+      "note": "second grouped list row (Get TLS failure reports), cut off by the comp's bottom edge",
+      "grid": null,
+      "bleed": true,
+      "box": {
+        "x": 0.0417,
+        "y": 0.9763,
+        "w": 0.9167,
+        "h": 0.0237
+      },
+      "px": {
+        "x": 26,
+        "y": 1318,
+        "w": 572,
+        "h": 32
+      },
+      "aspect": 17.875,
+      "palette": [
+        {
+          "hex": "#081818",
+          "coverage": 0.9694
+        },
+        {
+          "hex": "#181838",
+          "coverage": 0.0206
+        },
+        {
+          "hex": "#1f356e",
+          "coverage": 0.0072
+        },
+        {
+          "hex": "#a8a8b8",
+          "coverage": 0.0019
+        },
+        {
+          "hex": "#c8c8c8",
+          "coverage": 0.001
+        }
+      ],
+      "detail": {
+        "energy": 2.0453
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null
+    }
+  ],
+  "compSha256": "cd645cf0997d0da31ec2e91246f179124b83f2604046dbb6671f30f06738b443",
+  "regionsSource": {
+    "path": ".impeccable/build/regions.json",
+    "sha256": "42d415d3ce93cc86d4cdf88a6e36c601dcb42d69b022dead0dda171754d5c6bb"
+  }
+}

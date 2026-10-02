@@ -1,0 +1,677 @@
+{
+  "tool": "comp-diff",
+  "version": 1,
+  "createdAt": "2026-09-28T18:34:17.240Z",
+  "label": "hero",
+  "comp": ".impeccable/mocks/comp-a.png",
+  "build": ".impeccable/review/hero-repro.png",
+  "spec": ".impeccable/build/spec.json",
+  "compSize": "624x1350",
+  "buildSize": "624x1350",
+  "align": "top",
+  "overall": 0.8584,
+  "verdict": "match",
+  "scores": {
+    "overall": 0.8584,
+    "structure": 0.7878,
+    "color": 0.9592,
+    "colorIntersection": 0.9284,
+    "paletteMatch": 0.9758,
+    "detail": 0.8094,
+    "detailRaw": 0.8354,
+    "detailAdded": 0.0521,
+    "bands": 0.9368
+  },
+  "palette": {
+    "comp": [
+      {
+        "hex": "#090d0e",
+        "coverage": 0.9026
+      },
+      {
+        "hex": "#18291a",
+        "coverage": 0.0344
+      },
+      {
+        "hex": "#eef1f3",
+        "coverage": 0.0253
+      },
+      {
+        "hex": "#161b36",
+        "coverage": 0.0243
+      },
+      {
+        "hex": "#828282",
+        "coverage": 0.0077
+      },
+      {
+        "hex": "#b1b9bd",
+        "coverage": 0.0058
+      }
+    ],
+    "build": [
+      {
+        "hex": "#090d0e",
+        "coverage": 0.9028
+      },
+      {
+        "hex": "#182819",
+        "coverage": 0.0338
+      },
+      {
+        "hex": "#f1f3f4",
+        "coverage": 0.0297
+      },
+      {
+        "hex": "#0e102e",
+        "coverage": 0.0215
+      },
+      {
+        "hex": "#87878f",
+        "coverage": 0.0066
+      },
+      {
+        "hex": "#282d3a",
+        "coverage": 0.0056
+      }
+    ]
+  },
+  "regions": [
+    {
+      "id": "nav-back",
+      "x": 0.0417,
+      "y": 0.0104,
+      "w": 0.0833,
+      "h": 0.0385,
+      "kind": "control",
+      "score": {
+        "overall": 0.7947,
+        "structure": 0.8352,
+        "color": 0.9351,
+        "colorIntersection": 0.8861,
+        "paletteMatch": 0.9615,
+        "detail": 0.4581,
+        "detailRaw": 0.4997,
+        "detailAdded": 0.0833,
+        "bands": 1
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 18,
+          "y": 12,
+          "w": 14,
+          "h": 23
+        },
+        "build": {
+          "x": 19,
+          "y": 16,
+          "w": 14,
+          "h": 23
+        }
+      }
+    },
+    {
+      "id": "nav-domain",
+      "x": 0.3141,
+      "y": 0.0089,
+      "w": 0.3718,
+      "h": 0.04,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.6209,
+        "structure": 0.657,
+        "color": 0.569,
+        "colorIntersection": 0.1545,
+        "paletteMatch": 0.7922,
+        "detail": 0.564,
+        "detailRaw": 0.5796,
+        "detailAdded": 0.0313,
+        "bands": 0.7179
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 23,
+          "y": 15,
+          "w": 189,
+          "h": 27
+        },
+        "build": {
+          "x": 26,
+          "y": 18,
+          "w": 184,
+          "h": 27
+        }
+      }
+    },
+    {
+      "id": "nav-share",
+      "x": 0.875,
+      "y": 0.0104,
+      "w": 0.0833,
+      "h": 0.0385,
+      "kind": "control",
+      "score": {
+        "overall": 0.7225,
+        "structure": 0.7265,
+        "color": 0.8802,
+        "colorIntersection": 0.7944,
+        "paletteMatch": 0.9265,
+        "detail": 0.4377,
+        "detailRaw": 0.4898,
+        "detailAdded": 0.1042,
+        "bands": 0.54
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 16,
+          "y": 10,
+          "w": 22,
+          "h": 27
+        },
+        "build": {
+          "x": 17,
+          "y": 16,
+          "w": 18,
+          "h": 23
+        }
+      }
+    },
+    {
+      "id": "nav-divider",
+      "x": 0,
+      "y": 0.0533,
+      "w": 1,
+      "h": 0.0059,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.6813,
+        "structure": 0.7544,
+        "color": 0.9234,
+        "colorIntersection": 0.8373,
+        "paletteMatch": 0.9698,
+        "detail": 0.1456,
+        "detailRaw": 0.2706,
+        "detailAdded": 0.25,
+        "bands": 1
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": null,
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 624,
+          "h": 8
+        }
+      }
+    },
+    {
+      "id": "hero-shield",
+      "x": 0.2244,
+      "y": 0.0681,
+      "w": 0.5513,
+      "h": 0.2385,
+      "kind": "plate",
+      "score": {
+        "overall": 0.6634,
+        "structure": 0.6695,
+        "color": 0.747,
+        "colorIntersection": 0.5714,
+        "paletteMatch": 0.8415,
+        "detail": 0.6332,
+        "detailRaw": 0.6905,
+        "detailAdded": 0.1146,
+        "bands": 0.6
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 84,
+          "y": 43,
+          "w": 160,
+          "h": 279
+        },
+        "build": {
+          "x": 85,
+          "y": 25,
+          "w": 166,
+          "h": 297
+        }
+      }
+    },
+    {
+      "id": "score",
+      "x": 0.3782,
+      "y": 0.3,
+      "w": 0.2436,
+      "h": 0.0889,
+      "kind": "text",
+      "score": {
+        "overall": 0.6951,
+        "structure": 0.7337,
+        "color": 0.936,
+        "colorIntersection": 0.8941,
+        "paletteMatch": 0.9586,
+        "detail": 0.628,
+        "detailRaw": 0.6644,
+        "detailAdded": 0.0729,
+        "bands": 0
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 152,
+          "h": 120
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 152,
+          "h": 120
+        }
+      }
+    },
+    {
+      "id": "score-caption",
+      "x": 0.4038,
+      "y": 0.4037,
+      "w": 0.1923,
+      "h": 0.0178,
+      "kind": "text",
+      "score": {
+        "overall": 0.6632,
+        "structure": 0.4665,
+        "color": 0.9182,
+        "colorIntersection": 0.8681,
+        "paletteMatch": 0.9453,
+        "detail": 0.7072,
+        "detailRaw": 0.728,
+        "detailAdded": 0.0417,
+        "bands": 0.9429
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 120,
+          "h": 24
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 120,
+          "h": 24
+        }
+      }
+    },
+    {
+      "id": "grade-pill",
+      "x": 0.2051,
+      "y": 0.437,
+      "w": 0.5897,
+      "h": 0.0341,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.8052,
+        "structure": 0.7219,
+        "color": 0.8801,
+        "colorIntersection": 0.7569,
+        "paletteMatch": 0.9464,
+        "detail": 0.77,
+        "detailRaw": 0.8065,
+        "detailAdded": 0.0729,
+        "bands": 0.9333
+      },
+      "verdict": "match",
+      "inkBox": {
+        "comp": {
+          "x": 20,
+          "y": 15,
+          "w": 326,
+          "h": 21
+        },
+        "build": {
+          "x": 3,
+          "y": 14,
+          "w": 361,
+          "h": 23
+        }
+      }
+    },
+    {
+      "id": "verdict",
+      "x": 0.0321,
+      "y": 0.4889,
+      "w": 0.9359,
+      "h": 0.0607,
+      "kind": "text",
+      "score": {
+        "overall": 0.6597,
+        "structure": 0.5457,
+        "color": 0.9578,
+        "colorIntersection": 0.944,
+        "paletteMatch": 0.9652,
+        "detail": 0.5694,
+        "detailRaw": 0.6371,
+        "detailAdded": 0.1354,
+        "bands": 0.62
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 584,
+          "h": 82
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 584,
+          "h": 82
+        }
+      }
+    },
+    {
+      "id": "attack-card",
+      "x": 0.0417,
+      "y": 0.5674,
+      "w": 0.9167,
+      "h": 0.2681,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.7243,
+        "structure": 0.6131,
+        "color": 0.8421,
+        "colorIntersection": 0.7699,
+        "paletteMatch": 0.8809,
+        "detail": 0.6469,
+        "detailRaw": 0.725,
+        "detailAdded": 0.1563,
+        "bands": 0.9167
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 27,
+          "y": 32,
+          "w": 518,
+          "h": 302
+        },
+        "build": {
+          "x": 31,
+          "y": 37,
+          "w": 511,
+          "h": 296
+        }
+      }
+    },
+    {
+      "id": "attack-title",
+      "x": 0.0833,
+      "y": 0.5867,
+      "w": 0.6731,
+      "h": 0.0296,
+      "kind": "text",
+      "score": {
+        "overall": 0.567,
+        "structure": 0.3832,
+        "color": 0.9056,
+        "colorIntersection": 0.8402,
+        "paletteMatch": 0.9408,
+        "detail": 0.4933,
+        "detailRaw": 0.5922,
+        "detailAdded": 0.1979,
+        "bands": 0.75
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 2,
+          "y": 7,
+          "w": 389,
+          "h": 27
+        },
+        "build": {
+          "x": 5,
+          "y": 13,
+          "w": 415,
+          "h": 27
+        }
+      }
+    },
+    {
+      "id": "attack-email",
+      "x": 0.0865,
+      "y": 0.6296,
+      "w": 0.8269,
+      "h": 0.1259,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.6128,
+        "structure": 0.6115,
+        "color": 0.7131,
+        "colorIntersection": 0.5145,
+        "paletteMatch": 0.82,
+        "detail": 0.4073,
+        "detailRaw": 0.5583,
+        "detailAdded": 0.3021,
+        "bands": 0.7911
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 20,
+          "y": 20,
+          "w": 475,
+          "h": 111
+        },
+        "build": {
+          "x": 24,
+          "y": 27,
+          "w": 469,
+          "h": 111
+        }
+      }
+    },
+    {
+      "id": "attack-result",
+      "x": 0.0865,
+      "y": 0.7704,
+      "w": 0.8269,
+      "h": 0.0459,
+      "kind": "control",
+      "score": {
+        "overall": 0.8416,
+        "structure": 0.8264,
+        "color": 0.9237,
+        "colorIntersection": 0.8595,
+        "paletteMatch": 0.9584,
+        "detail": 0.7319,
+        "detailRaw": 0.7892,
+        "detailAdded": 0.1146,
+        "bands": 0.8
+      },
+      "verdict": "match",
+      "inkBox": {
+        "comp": {
+          "x": 22,
+          "y": 19,
+          "w": 360,
+          "h": 25
+        },
+        "build": {
+          "x": 28,
+          "y": 19,
+          "w": 402,
+          "h": 25
+        }
+      }
+    },
+    {
+      "id": "gaps-heading",
+      "x": 0.0513,
+      "y": 0.8578,
+      "w": 0.3205,
+      "h": 0.0296,
+      "kind": "text",
+      "score": {
+        "overall": 0.7256,
+        "structure": 0.528,
+        "color": 0.9702,
+        "colorIntersection": 0.9275,
+        "paletteMatch": 0.9932,
+        "detail": 0.8158,
+        "detailRaw": 0.8418,
+        "detailAdded": 0.0521,
+        "bands": 0.9667
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 40
+        },
+        "build": {
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 40
+        }
+      }
+    },
+    {
+      "id": "gaps-badge",
+      "x": 0.774,
+      "y": 0.8593,
+      "w": 0.1763,
+      "h": 0.0252,
+      "kind": "chrome",
+      "score": {
+        "overall": 0.6646,
+        "structure": 0.693,
+        "color": 0.5065,
+        "colorIntersection": 0.1861,
+        "paletteMatch": 0.679,
+        "detail": 0.6175,
+        "detailRaw": 0.654,
+        "detailAdded": 0.0729,
+        "bands": 0.94
+      },
+      "verdict": "drift",
+      "inkBox": {
+        "comp": {
+          "x": 19,
+          "y": 9,
+          "w": 70,
+          "h": 19
+        },
+        "build": {
+          "x": 4,
+          "y": 0,
+          "w": 106,
+          "h": 34
+        }
+      }
+    },
+    {
+      "id": "gap-row-1",
+      "x": 0.0417,
+      "y": 0.8978,
+      "w": 0.9167,
+      "h": 0.077,
+      "kind": "control",
+      "score": {
+        "overall": 0.8469,
+        "structure": 0.8625,
+        "color": 0.9517,
+        "colorIntersection": 0.9215,
+        "paletteMatch": 0.9679,
+        "detail": 0.6288,
+        "detailRaw": 0.6549,
+        "detailAdded": 0.0521,
+        "bands": 0
+      },
+      "verdict": "match",
+      "inkBox": {
+        "comp": {
+          "x": 40,
+          "y": 31,
+          "w": 498,
+          "h": 42
+        },
+        "build": {
+          "x": 44,
+          "y": 26,
+          "w": 493,
+          "h": 47
+        }
+      }
+    },
+    {
+      "id": "gap-row-2",
+      "x": 0.0417,
+      "y": 0.9763,
+      "w": 0.9167,
+      "h": 0.0237,
+      "kind": "control",
+      "score": {
+        "overall": 0.8515,
+        "structure": 0.9637,
+        "color": 0.9725,
+        "colorIntersection": 0.9379,
+        "paletteMatch": 0.991,
+        "detail": 0.3874,
+        "detailRaw": 0.4811,
+        "detailAdded": 0.1875,
+        "bands": 0.7333
+      },
+      "verdict": "match",
+      "inkBox": {
+        "comp": {
+          "x": 105,
+          "y": 29,
+          "w": 242,
+          "h": 3
+        },
+        "build": {
+          "x": 107,
+          "y": 22,
+          "w": 277,
+          "h": 10
+        }
+      }
+    }
+  ],
+  "files": {
+    "sideBySide": "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/side-by-side.png",
+    "heatmap": "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/heatmap.png",
+    "regionFiles": [
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/nav-back.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/nav-domain.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/nav-share.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/nav-divider.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/hero-shield.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/score.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/score-caption.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/grade-pill.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/verdict.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/attack-card.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/attack-title.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/attack-email.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/attack-result.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/gaps-heading.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/gaps-badge.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/gap-row-1.png",
+      "/home/vighnesh/Desktop/projects/email-checker/mobile/.impeccable/review/diff/hero/regions/gap-row-2.png"
+    ]
+  }
+}

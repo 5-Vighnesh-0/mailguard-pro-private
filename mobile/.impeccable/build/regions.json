@@ -1,0 +1,198 @@
+{
+  "regions": [
+    {
+      "id": "nav-back",
+      "kind": "control",
+      "pixelBox": {
+        "x": 26,
+        "y": 14,
+        "w": 52,
+        "h": 52
+      },
+      "note": "round graphite back button with white chevron"
+    },
+    {
+      "id": "nav-domain",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 196,
+        "y": 12,
+        "w": 232,
+        "h": 54
+      },
+      "note": "graphite pill with lock icon, domain stripe.com and green live dot"
+    },
+    {
+      "id": "nav-share",
+      "kind": "control",
+      "pixelBox": {
+        "x": 546,
+        "y": 14,
+        "w": 52,
+        "h": 52
+      },
+      "note": "round graphite share button"
+    },
+    {
+      "id": "nav-divider",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 0,
+        "y": 72,
+        "w": 624,
+        "h": 8
+      },
+      "note": "hairline divider under the navigation bar"
+    },
+    {
+      "id": "hero-shield",
+      "kind": "plate",
+      "pixelBox": {
+        "x": 140,
+        "y": 92,
+        "w": 344,
+        "h": 322
+      },
+      "note": "glossy chrome 3D shield with electric-blue rim light and circuit inlay, soft reflection on black floor, blue radial glow behind"
+    },
+    {
+      "id": "score",
+      "kind": "text",
+      "pixelBox": {
+        "x": 236,
+        "y": 405,
+        "w": 152,
+        "h": 120
+      },
+      "note": "huge white tabular numeral 77"
+    },
+    {
+      "id": "score-caption",
+      "kind": "text",
+      "pixelBox": {
+        "x": 252,
+        "y": 545,
+        "w": 120,
+        "h": 24
+      },
+      "note": "grey tracked caps OUT OF 100"
+    },
+    {
+      "id": "grade-pill",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 128,
+        "y": 590,
+        "w": 368,
+        "h": 46
+      },
+      "note": "graphite pill with amber dot, Grade C \u00b7 Moderate protection"
+    },
+    {
+      "id": "verdict",
+      "kind": "text",
+      "pixelBox": {
+        "x": 20,
+        "y": 660,
+        "w": 584,
+        "h": 82
+      },
+      "note": "centred verdict sentence, stripe.com bold, 4 gaps in blue"
+    },
+    {
+      "id": "attack-card",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 26,
+        "y": 766,
+        "w": 572,
+        "h": 362
+      },
+      "note": "graphite rounded card holding the forged-email story",
+      "container": true
+    },
+    {
+      "id": "attack-title",
+      "kind": "text",
+      "parentId": "attack-card",
+      "pixelBox": {
+        "x": 52,
+        "y": 792,
+        "w": 420,
+        "h": 40
+      },
+      "note": "white semibold If someone pretends to be you, shield glyph at right"
+    },
+    {
+      "id": "attack-email",
+      "kind": "chrome",
+      "parentId": "attack-card",
+      "pixelBox": {
+        "x": 54,
+        "y": 850,
+        "w": 516,
+        "h": 170
+      },
+      "note": "nested darker panel: label row, From billing@stripe.com in mono, Subject line"
+    },
+    {
+      "id": "attack-result",
+      "kind": "control",
+      "parentId": "attack-card",
+      "pixelBox": {
+        "x": 54,
+        "y": 1040,
+        "w": 516,
+        "h": 62
+      },
+      "note": "green-tinted status bar: check icon, Gmail rejects it, DMARC p=reject in mono"
+    },
+    {
+      "id": "gaps-heading",
+      "kind": "text",
+      "pixelBox": {
+        "x": 32,
+        "y": 1158,
+        "w": 200,
+        "h": 40
+      },
+      "note": "white semibold Close the gaps"
+    },
+    {
+      "id": "gaps-badge",
+      "kind": "chrome",
+      "pixelBox": {
+        "x": 483,
+        "y": 1160,
+        "w": 110,
+        "h": 34
+      },
+      "note": "blue-outlined pill +20 pts"
+    },
+    {
+      "id": "gap-row-1",
+      "kind": "control",
+      "pixelBox": {
+        "x": 26,
+        "y": 1212,
+        "w": 572,
+        "h": 104
+      },
+      "note": "grouped list row: blue icon tile, Sign your DNS / DNSSEC, +5 and chevron"
+    },
+    {
+      "id": "gap-row-2",
+      "kind": "control",
+      "bleed": true,
+      "pixelBox": {
+        "x": 26,
+        "y": 1318,
+        "w": 572,
+        "h": 32
+      },
+      "note": "second grouped list row (Get TLS failure reports), cut off by the comp's bottom edge"
+    }
+  ],
+  "allowUncovered": true,
+  "allowUncoveredReason": "Overlay inspection shows every flagged cell's ink sits inside a named region (nav pill + divider row 0, verdict row 5, card and gap heading row 8); the heuristic flags the glow and card edges."
+}

@@ -1,0 +1,55 @@
+import app as app_module
+import pytest
+from email_checker.rate_limiter import limiter
+
+
+@pytest.fixture
+def client():
+    app_module.app.config["TESTING"] = True
+    limiter.enabled = False
+    yield app_module.app.test_client()
+    limiter.enabled = True
+
+
+def auth(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_account_lifecycle(client):
+    r = client.post("/api/auth/signup", json={"email": "Owner@Example.com", "password": "correct horse"})
+    assert r.status_code == 201
+    token = r.get_json()["token"]
+    assert r.get_json()["user"]["email"] == "owner@example.com"
+
+    # Duplicate, weak password, bad email
+    assert client.post("/api/auth/signup", json={"email": "owner@example.com", "password": "another pw"}).status_code == 400
+    assert client.post("/api/auth/signup", json={"email": "new@example.com", "password": "short"}).status_code == 400
+    assert client.post("/api/auth/signup", json={"email": "nope", "password": "long enough"}).status_code == 400
+
+    # Wrong password and unknown email give the same answer
+    bad = client.post("/api/auth/login", json={"email": "owner@example.com", "password": "wrong password"})
+    unknown = client.post("/api/auth/login", json={"email": "ghost@example.com", "password": "wrong password"})
+    assert bad.status_code == unknown.status_code == 401
+    assert bad.get_json() == unknown.get_json()
+
+    # History sync: newest scan per domain wins, stale writes are ignored
+    client.post("/api/me/scans", json={"domain": "stripe.com", "score": 70, "grade": "C", "scanned_at": 100}, headers=auth(token))
+    client.post("/api/me/scans", json={"domain": "stripe.com", "score": 77, "grade": "C", "scanned_at": 200}, headers=auth(token))
+    client.post("/api/me/scans", json={"domain": "stripe.com", "score": 10, "grade": "F", "scanned_at": 150}, headers=auth(token))
+    assert client.post("/api/me/scans", json={"domain": "stripe.com", "score": 500, "grade": "C", "scanned_at": 1}, headers=auth(token)).status_code == 400
+
+    # A second device signs in and sees the same history
+    token2 = client.post("/api/auth/login", json={"email": "OWNER@example.com", "password": "correct horse"}).get_json()["token"]
+    scans = client.get("/api/me/scans", headers=auth(token2)).get_json()["scans"]
+    assert [(s["domain"], s["score"]) for s in scans] == [("stripe.com", 77)]
+
+    # Signed-out tokens stop working; others keep working
+    client.post("/api/auth/logout", headers=auth(token))
+    assert client.get("/api/auth/me", headers=auth(token)).status_code == 401
+    assert client.get("/api/auth/me", headers=auth(token2)).status_code == 200
+    assert client.get("/api/me/scans").status_code == 401
+
+    # Deleting the account removes it entirely
+    assert client.delete("/api/auth/me", headers=auth(token2)).status_code == 200
+    assert client.get("/api/auth/me", headers=auth(token2)).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "owner@example.com", "password": "correct horse"}).status_code == 401

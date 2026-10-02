@@ -1,6 +1,14 @@
 # Production-shaped stack: web app, Redis for shared state, and a scheduler
 # that runs the monitoring checks hourly (each watch is only re-checked when
 # its MONITOR_INTERVAL_HOURS has passed).
+
+# Logs go to stdout; cap them so access logs (which contain IP addresses) don't grow forever
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   web:
     build: .
@@ -15,6 +23,7 @@ services:
     depends_on:
       - redis
     restart: unless-stopped
+    logging: *logging
 
   monitor:
     build: .
@@ -28,11 +37,13 @@ services:
     depends_on:
       - redis
     restart: unless-stopped
+    logging: *logging
 
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
+    logging: *logging
 
 volumes:
   monitor-data:

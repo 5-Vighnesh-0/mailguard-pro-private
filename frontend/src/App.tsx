@@ -36,6 +36,7 @@ const loaders = {
   learn: () => import("./pages/Learn"),
   docs: () => import("./pages/Docs"),
   monitor: () => import("./pages/Monitor"),
+  legal: () => import("./pages/Legal"),
   notFound: () => import("./pages/NotFound"),
 };
 
@@ -47,6 +48,7 @@ const Compare = lazyPage(loaders.compare);
 const Learn = lazyPage(loaders.learn);
 const Docs = lazyPage(loaders.docs);
 const Monitor = lazyPage(loaders.monitor);
+const Legal = lazyPage(loaders.legal);
 const NotFound = lazyPage(loaders.notFound);
 
 // Fetch every page chunk once the browser is idle, so navigating never waits
@@ -134,6 +136,8 @@ export default function App() {
                   <Route path="/learn/:protocol" element={<Learn />} />
                   <Route path="/docs" element={<Docs />} />
                   <Route path="/monitor/:token" element={<Monitor />} />
+                  <Route path="/privacy" element={<Legal />} />
+                  <Route path="/terms" element={<Legal />} />
                   {/* Old Flask template URLs */}
                   <Route path="/validate" element={<Navigate to="/benchmark" replace />} />
                   <Route path="/email-analyzer" element={<Navigate to="/message" replace />} />

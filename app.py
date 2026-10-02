@@ -6,10 +6,12 @@ Serves the JSON API under /api/ and the compiled React frontend
 """
 
 import asyncio
+import base64
 import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -20,6 +22,19 @@ from dotenv import load_dotenv
 
 # Load .env before importing modules that read settings at import time.
 load_dotenv()
+
+if os.getenv("SENTRY_DSN"):
+    import sentry_sdk
+
+    # Unhandled errors only; send_default_pii=False keeps IP addresses, cookies and
+    # request bodies (pasted emails, passwords) out of the reports
+    sentry_sdk.init(
+        dsn=os.getenv("SENTRY_DSN"),
+        environment=os.getenv("SENTRY_ENVIRONMENT", "production"),
+        send_default_pii=False,
+        max_request_body_size="never",
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0")),
+    )
 
 from email_checker.resolvers import (active_resolver_info, check_propagation,
                                      configure_from_env)
@@ -41,7 +56,7 @@ from email_checker.domain_limiter import domain_limiter
 from email_checker.domains import registrable_domain
 from email_checker.errors import DNSLookupError, DomainValidationError
 from email_checker.generator import generate_records
-from email_checker import history, monitor
+from email_checker import accounts, history, logos, monitor, oauth
 from email_checker import metrics
 from email_checker.mtasts_analyzer import analyze_mtasts
 from email_checker.mx_analyzer import analyze_mx
@@ -54,8 +69,8 @@ from email_checker.scoring import calculate_overall_score
 from email_checker.spf_analyzer import analyze_spf
 from email_checker.tlsrpt_analyzer import analyze_tlsrpt
 # Validators and errors
-from email_checker.validators import sanitize_selector, validate_domain_safe
-from flask import Flask, jsonify, request, send_from_directory
+from email_checker.validators import sanitize_selector, validate_domain, validate_domain_safe
+from flask import Flask, jsonify, redirect, request, send_from_directory
 
 # Configure logging (LOG_FORMAT=json for log aggregators)
 class _JsonFormatter(logging.Formatter):
@@ -128,8 +143,8 @@ def add_cors_headers(response):
     origin = request.headers.get("Origin")
     if origin and origin in CORS_ORIGINS and request.path.startswith("/api/"):
         response.headers["Access-Control-Allow-Origin"] = origin
-        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
         response.headers["Access-Control-Max-Age"] = "600"
         response.headers.add("Vary", "Origin")
     return response
@@ -143,7 +158,8 @@ def add_security_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    # Domain icons are public images the app shows from another origin (its web build)
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin" if request.path.startswith("/api/logo/") else "same-origin"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self'; "
@@ -728,6 +744,222 @@ def api_monitor_delete(token):
         return _json_error(str(e), 404)
 
 
+# Domain icons for the app's lists; misses are cached too so a site without one isn't refetched
+# ponytail: in-process/Redis cache of up to 300 icons (<=100 KB each); move to object storage if it grows
+logo_cache = SharedCache("logo", ttl=24 * 3600, capacity=300)
+
+
+@app.route("/api/logo/<domain>")
+@limiter.limit("120 per minute")
+def api_logo(domain):
+    try:
+        domain = validate_domain(domain)
+    except DomainValidationError:
+        return _json_error("Invalid domain.", 400)
+    cached = logo_cache.get(domain)
+    if cached is None:
+        found = logos.find_logo(domain)
+        cached = {"mime": found[1], "data": base64.b64encode(found[0]).decode()} if found else {"mime": None}
+        logo_cache.set(domain, cached)
+    if not cached["mime"]:
+        resp = _json_error("No icon found.", 404)[0]
+        resp.status_code = 404
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+    resp = app.response_class(base64.b64decode(cached["data"]), mimetype=cached["mime"])
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+# ============================================
+# Accounts (mobile app): bearer-token sessions, synced scan history
+# ============================================
+
+
+def _bearer() -> str:
+    auth = request.headers.get("Authorization", "")
+    return auth[7:].strip() if auth.startswith("Bearer ") else ""
+
+
+def _signed_in():
+    """The signed-in user, or None; routes return 401 when it is None."""
+    return accounts.user_for(_bearer())
+
+
+@app.route("/api/auth/signup", methods=["POST"])
+@limiter.limit("5 per minute; 20 per day")
+def api_signup():
+    payload = request.get_json(silent=True) or {}
+    try:
+        return jsonify(accounts.sign_up(str(payload.get("email", "")), str(payload.get("password", "")))), 201
+    except accounts.AccountError as e:
+        return _json_error(str(e), 400)
+
+
+@app.route("/api/auth/login", methods=["POST"])
+@limiter.limit("10 per minute; 100 per day")
+def api_login():
+    payload = request.get_json(silent=True) or {}
+    try:
+        return jsonify(accounts.sign_in(str(payload.get("email", "")), str(payload.get("password", ""))))
+    except accounts.AccountError as e:
+        return _json_error(str(e), 401)
+
+
+@app.route("/api/auth/providers")
+def api_auth_providers():
+    return jsonify({"providers": oauth.enabled()})
+
+
+def _to_app(app_redirect: str, **params):
+    from urllib.parse import urlencode
+    return redirect(f"{app_redirect}{'&' if '?' in app_redirect else '?'}{urlencode(params)}")
+
+
+@app.route("/api/auth/oauth/<provider>/start")
+@limiter.limit("20 per minute")
+def api_oauth_start(provider):
+    app_redirect, challenge = request.args.get("redirect", ""), request.args.get("challenge", "")
+    if provider not in oauth.PROVIDERS or provider not in oauth.enabled():
+        return _json_error("This sign-in option isn't set up on this server.", 404)
+    if not oauth.redirect_allowed(app_redirect) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge):
+        return _json_error("Invalid sign-in request.", 400)
+    state = secrets.token_urlsafe(32)
+    accounts.put_pending(state, {"provider": provider, "redirect": app_redirect, "challenge": challenge}, ttl=600)
+    return redirect(oauth.authorize_url(provider, state))
+
+
+@app.route("/api/auth/oauth/<provider>/callback")
+@limiter.limit("20 per minute")
+def api_oauth_callback(provider):
+    pending = accounts.take_pending(request.args.get("state", ""))
+    if not pending or pending["provider"] != provider:
+        return _json_error("This sign-in link has expired. Start again from the app.", 400)
+    if request.args.get("error") or not request.args.get("code"):
+        return _to_app(pending["redirect"], error="Sign-in was cancelled.")
+    try:
+        subject, email = oauth.exchange(provider, request.args["code"])
+        session = accounts.sign_in_with(provider, subject, email)
+    except (oauth.OAuthError, accounts.AccountError) as e:
+        return _to_app(pending["redirect"], error=str(e))
+    code = secrets.token_urlsafe(32)
+    accounts.put_pending(code, {"session": session, "challenge": pending["challenge"]}, ttl=120)
+    return _to_app(pending["redirect"], code=code)
+
+
+@app.route("/api/auth/oauth/finish", methods=["POST"])
+@limiter.limit("20 per minute")
+def api_oauth_finish():
+    payload = request.get_json(silent=True) or {}
+    pending = accounts.take_pending(str(payload.get("code", "")))
+    if not pending or not oauth.pkce_matches(str(payload.get("verifier", "")), pending["challenge"]):
+        return _json_error("Sign-in expired. Please try again.", 401)
+    return jsonify(pending["session"])
+
+
+@app.route("/api/auth/apple", methods=["POST"])
+@limiter.limit("20 per minute")
+def api_auth_apple():
+    if "apple" not in oauth.enabled():
+        return _json_error("Sign in with Apple isn't set up on this server.", 404)
+    token = str((request.get_json(silent=True) or {}).get("identity_token", ""))
+    try:
+        subject, email = oauth.verify_apple(token)
+        return jsonify(accounts.sign_in_with("apple", subject, email))
+    except (oauth.OAuthError, accounts.AccountError) as e:
+        return _json_error(str(e), 401)
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_logout():
+    accounts.sign_out(_bearer())
+    return jsonify({"status": "signed_out"})
+
+
+@app.route("/api/auth/me", methods=["GET", "DELETE"])
+@limiter.limit("60 per minute")
+def api_me():
+    user = _signed_in()
+    if not user:
+        return _json_error("Sign in again.", 401)
+    if request.method == "DELETE":
+        accounts.delete_account(user["id"])
+        return jsonify({"status": "deleted"})
+    return jsonify({"user": {"email": user["email"], "verified": user["verified"]}})
+
+
+@app.route("/api/auth/forgot", methods=["POST"])
+@limiter.limit("5 per minute; 20 per day")
+def api_forgot():
+    accounts.request_reset(str((request.get_json(silent=True) or {}).get("email", "")))
+    # Same answer whether or not the address has an account
+    return jsonify({"status": "sent", "message": "If that email has an account, a reset code is on its way."})
+
+
+@app.route("/api/auth/reset", methods=["POST"])
+@limiter.limit("10 per minute; 50 per day")
+def api_reset():
+    p = request.get_json(silent=True) or {}
+    try:
+        return jsonify(accounts.reset_password(str(p.get("email", "")), str(p.get("code", "")), str(p.get("password", ""))))
+    except accounts.AccountError as e:
+        return _json_error(str(e), 400)
+
+
+@app.route("/api/auth/verify/send", methods=["POST"])
+@limiter.limit("3 per minute; 20 per day")
+def api_verify_send():
+    user = _signed_in()
+    if not user:
+        return _json_error("Sign in again.", 401)
+    if not user["verified"]:
+        accounts.send_code(user["email"], "verify")
+    return jsonify({"status": "sent"})
+
+
+@app.route("/api/auth/verify", methods=["POST"])
+@limiter.limit("10 per minute")
+def api_verify():
+    user = _signed_in()
+    if not user:
+        return _json_error("Sign in again.", 401)
+    try:
+        return jsonify({"user": accounts.verify_email(user, str((request.get_json(silent=True) or {}).get("code", "")))})
+    except accounts.AccountError as e:
+        return _json_error(str(e), 400)
+
+
+@app.route("/api/me/scans", methods=["GET", "POST"])
+@limiter.limit("60 per minute")
+def api_my_scans():
+    user = _signed_in()
+    if not user:
+        return _json_error("Sign in again.", 401)
+    if request.method == "GET":
+        return jsonify({"scans": accounts.saved(user["id"])})
+    payload = request.get_json(silent=True) or {}
+    try:
+        domain = validate_domain(str(payload.get("domain", "")))
+        score, at = int(payload.get("score")), int(payload.get("scanned_at"))
+        grade = str(payload.get("grade", ""))
+    except (DomainValidationError, TypeError, ValueError):
+        return _json_error("Invalid scan.", 400)
+    if not 0 <= score <= 100 or grade not in {"A", "B", "C", "D", "F"}:
+        return _json_error("Invalid scan.", 400)
+    accounts.save(user["id"], domain, score, grade, at)
+    return jsonify({"status": "saved"})
+
+
+@app.route("/api/me/scans/<domain>", methods=["DELETE"])
+@limiter.limit("60 per minute")
+def api_forget_scan(domain):
+    user = _signed_in()
+    if not user:
+        return _json_error("Sign in again.", 401)
+    accounts.forget(user["id"], domain.lower())
+    return jsonify({"status": "removed"})
+
+
 @app.cli.command("monitor-run")
 def monitor_run_command():
     """Check every due watched domain and email changes. Run from cron."""
@@ -777,6 +1009,10 @@ def ready():
         checks["monitor_db"] = "ok"
     except Exception as e:
         checks["monitor_db"] = f"fail: {e.__class__.__name__}"
+    # A leak shows up here long before scans fail: at 80% of the limit, ask to be restarted
+    fds = metrics.open_files()
+    if fds:
+        checks["open_files"] = "ok" if fds[0] < 0.8 * fds[1] else f"fail: {fds[0]}/{fds[1]} in use"
     ok = all(v == "ok" for v in checks.values())
     return jsonify({"status": "ready" if ok else "degraded", "checks": checks}), 200 if ok else 503
 
@@ -805,13 +1041,17 @@ def monitor_backup_command():
 @app.route("/api/health")
 @limiter.exempt
 def health():
+    """Liveness: fails only on what a restart fixes (a worker running out of file descriptors)."""
+    fds = metrics.open_files()
+    leaking = bool(fds and fds[0] >= 0.8 * fds[1])
     return jsonify(
         {
-            "status": "healthy",
+            "status": "unhealthy" if leaking else "healthy",
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
             "dns": active_resolver_info(),
+            **({"open_files": f"{fds[0]}/{fds[1]}"} if fds else {}),
         }
-    )
+    ), 503 if leaking else 200
 
 
 @app.errorhandler(429)

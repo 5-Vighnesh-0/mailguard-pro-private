@@ -25,3 +25,10 @@ eval*.py
 eval*.json
 *.tgz
 instance/
+
+# Not part of the web image: the mobile app (built with EAS), local tooling
+mobile/
+node_modules/
+.playwright/
+debug_images/
+*.key

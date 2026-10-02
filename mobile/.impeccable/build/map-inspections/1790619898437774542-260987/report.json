@@ -1,0 +1,882 @@
+{
+  "tool": "comp-spec inspect-map",
+  "version": 1,
+  "referenceOnly": true,
+  "stateChanged": false,
+  "comp": ".impeccable/mocks/comp-a.png",
+  "compSize": {
+    "width": 624,
+    "height": 1350
+  },
+  "inputRegionCount": 16,
+  "regions": [
+    {
+      "id": "nav-back",
+      "kind": "control",
+      "note": "round graphite back button with white chevron",
+      "grid": null,
+      "box": {
+        "x": 0.0417,
+        "y": 0.0104,
+        "w": 0.0833,
+        "h": 0.0385
+      },
+      "px": {
+        "x": 26,
+        "y": 14,
+        "w": 52,
+        "h": 52
+      },
+      "aspect": 1,
+      "palette": [
+        {
+          "hex": "#121213",
+          "coverage": 0.9599
+        },
+        {
+          "hex": "#f8f8f8",
+          "coverage": 0.0216
+        },
+        {
+          "hex": "#3d3d48",
+          "coverage": 0.0093
+        },
+        {
+          "hex": "#adadad",
+          "coverage": 0.0093
+        }
+      ],
+      "detail": {
+        "energy": 4.3466
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 1,
+      "cropPath": "region-1.png"
+    },
+    {
+      "id": "nav-domain",
+      "kind": "chrome",
+      "note": "graphite pill with lock icon, domain stripe.com and green live dot",
+      "grid": null,
+      "box": {
+        "x": 0.3141,
+        "y": 0.0089,
+        "w": 0.3718,
+        "h": 0.04
+      },
+      "px": {
+        "x": 196,
+        "y": 12,
+        "w": 232,
+        "h": 54
+      },
+      "aspect": 4.2963,
+      "palette": [
+        {
+          "hex": "#090909",
+          "coverage": 0.8848
+        },
+        {
+          "hex": "#f2f2f2",
+          "coverage": 0.0714
+        },
+        {
+          "hex": "#bfbfc0",
+          "coverage": 0.0153
+        },
+        {
+          "hex": "#474848",
+          "coverage": 0.0146
+        },
+        {
+          "hex": "#808080",
+          "coverage": 0.0138
+        }
+      ],
+      "detail": {
+        "energy": 33.3432
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 2,
+      "cropPath": "region-2.png"
+    },
+    {
+      "id": "nav-share",
+      "kind": "control",
+      "note": "round graphite share button",
+      "grid": null,
+      "box": {
+        "x": 0.875,
+        "y": 0.0104,
+        "w": 0.0833,
+        "h": 0.0385
+      },
+      "px": {
+        "x": 546,
+        "y": 14,
+        "w": 52,
+        "h": 52
+      },
+      "aspect": 1,
+      "palette": [
+        {
+          "hex": "#111112",
+          "coverage": 0.8916
+        },
+        {
+          "hex": "#e9e9e9",
+          "coverage": 0.0557
+        },
+        {
+          "hex": "#888888",
+          "coverage": 0.0248
+        },
+        {
+          "hex": "#2b2b38",
+          "coverage": 0.0155
+        },
+        {
+          "hex": "#54545c",
+          "coverage": 0.0124
+        }
+      ],
+      "detail": {
+        "energy": 8.1653
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 3,
+      "cropPath": "region-3.png"
+    },
+    {
+      "id": "nav-divider",
+      "kind": "chrome",
+      "note": "hairline divider under the navigation bar",
+      "grid": null,
+      "box": {
+        "x": 0,
+        "y": 0.0533,
+        "w": 1,
+        "h": 0.0059
+      },
+      "px": {
+        "x": 0,
+        "y": 72,
+        "w": 624,
+        "h": 8
+      },
+      "aspect": 78,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 1
+        }
+      ],
+      "detail": {
+        "energy": 2.8583
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 4,
+      "cropPath": "region-4.png"
+    },
+    {
+      "id": "hero-shield",
+      "kind": "plate",
+      "note": "glossy chrome 3D shield with electric-blue rim light and circuit inlay, soft reflection on black floor, blue radial glow behind",
+      "grid": null,
+      "box": {
+        "x": 0.2244,
+        "y": 0.0681,
+        "w": 0.5513,
+        "h": 0.2385
+      },
+      "px": {
+        "x": 140,
+        "y": 92,
+        "w": 344,
+        "h": 322
+      },
+      "aspect": 1.0683,
+      "palette": [
+        {
+          "hex": "#09111a",
+          "coverage": 0.7852
+        },
+        {
+          "hex": "#181d3d",
+          "coverage": 0.0905
+        },
+        {
+          "hex": "#e0ecf3",
+          "coverage": 0.0565
+        },
+        {
+          "hex": "#98afc4",
+          "coverage": 0.0343
+        },
+        {
+          "hex": "#303f55",
+          "coverage": 0.0333
+        }
+      ],
+      "detail": {
+        "energy": 17.4424
+      },
+      "medium": "raster",
+      "plate": "assets/plates/hero-shield.png",
+      "text": null,
+      "number": 5,
+      "reference": {
+        "policy": "plate-reference-v2",
+        "excludedPixels": 1368,
+        "totalPixels": 110768,
+        "remainingPixels": 109400,
+        "excludedFraction": 0.012350137223746931,
+        "fullyExcluded": false,
+        "regions": [
+          {
+            "id": "score",
+            "kind": "text",
+            "cropPx": {
+              "x": 96,
+              "y": 313,
+              "w": 152,
+              "h": 9
+            },
+            "pixels": 1368
+          }
+        ],
+        "ignoredContainers": []
+      },
+      "cropPath": "region-5.png",
+      "referencePath": "reference-5.png"
+    },
+    {
+      "id": "score",
+      "kind": "text",
+      "note": "huge white tabular numeral 77",
+      "grid": null,
+      "box": {
+        "x": 0.3782,
+        "y": 0.3,
+        "w": 0.2436,
+        "h": 0.0889
+      },
+      "px": {
+        "x": 236,
+        "y": 405,
+        "w": 152,
+        "h": 120
+      },
+      "aspect": 1.2667,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 0.6051
+        },
+        {
+          "hex": "#f8f8f8",
+          "coverage": 0.3125
+        },
+        {
+          "hex": "#1e2b3a",
+          "coverage": 0.0366
+        },
+        {
+          "hex": "#858585",
+          "coverage": 0.031
+        },
+        {
+          "hex": "#304061",
+          "coverage": 0.0148
+        }
+      ],
+      "detail": {
+        "energy": 13.2462
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 6,
+      "cropPath": "region-6.png"
+    },
+    {
+      "id": "score-caption",
+      "kind": "text",
+      "note": "grey tracked caps OUT OF 100",
+      "grid": null,
+      "box": {
+        "x": 0.4038,
+        "y": 0.4037,
+        "w": 0.1923,
+        "h": 0.0178
+      },
+      "px": {
+        "x": 252,
+        "y": 545,
+        "w": 120,
+        "h": 24
+      },
+      "aspect": 5,
+      "palette": [
+        {
+          "hex": "#090909",
+          "coverage": 0.7906
+        },
+        {
+          "hex": "#858588",
+          "coverage": 0.1719
+        },
+        {
+          "hex": "#4c4c51",
+          "coverage": 0.0375
+        }
+      ],
+      "detail": {
+        "energy": 23.0756
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 7,
+      "cropPath": "region-7.png"
+    },
+    {
+      "id": "grade-pill",
+      "kind": "chrome",
+      "note": "graphite pill with amber dot, Grade C · Moderate protection",
+      "grid": null,
+      "box": {
+        "x": 0.2051,
+        "y": 0.437,
+        "w": 0.5897,
+        "h": 0.0341
+      },
+      "px": {
+        "x": 128,
+        "y": 590,
+        "w": 368,
+        "h": 46
+      },
+      "aspect": 8,
+      "palette": [
+        {
+          "hex": "#151516",
+          "coverage": 0.8766
+        },
+        {
+          "hex": "#f0f0f0",
+          "coverage": 0.0763
+        },
+        {
+          "hex": "#2b2819",
+          "coverage": 0.0204
+        },
+        {
+          "hex": "#757778",
+          "coverage": 0.0141
+        },
+        {
+          "hex": "#a0a1a2",
+          "coverage": 0.0125
+        }
+      ],
+      "detail": {
+        "energy": 55.1644
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 8,
+      "cropPath": "region-8.png"
+    },
+    {
+      "id": "verdict",
+      "kind": "text",
+      "note": "centred verdict sentence, stripe.com bold, 4 gaps in blue",
+      "grid": null,
+      "box": {
+        "x": 0.0321,
+        "y": 0.4889,
+        "w": 0.9359,
+        "h": 0.0607
+      },
+      "px": {
+        "x": 20,
+        "y": 660,
+        "w": 584,
+        "h": 82
+      },
+      "aspect": 7.122,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 0.8746
+        },
+        {
+          "hex": "#e6e7e9",
+          "coverage": 0.0518
+        },
+        {
+          "hex": "#b5b5b5",
+          "coverage": 0.0322
+        },
+        {
+          "hex": "#414141",
+          "coverage": 0.0261
+        },
+        {
+          "hex": "#787878",
+          "coverage": 0.0154
+        }
+      ],
+      "detail": {
+        "energy": 56.0155
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 9,
+      "cropPath": "region-9.png"
+    },
+    {
+      "id": "attack-card",
+      "kind": "chrome",
+      "note": "graphite rounded card holding the forged-email story",
+      "grid": null,
+      "box": {
+        "x": 0.0417,
+        "y": 0.5674,
+        "w": 0.9167,
+        "h": 0.2681
+      },
+      "px": {
+        "x": 26,
+        "y": 766,
+        "w": 572,
+        "h": 362
+      },
+      "aspect": 1.5801,
+      "palette": [
+        {
+          "hex": "#091014",
+          "coverage": 0.807
+        },
+        {
+          "hex": "#18291b",
+          "coverage": 0.1463
+        },
+        {
+          "hex": "#e9e9e9",
+          "coverage": 0.0205
+        },
+        {
+          "hex": "#848487",
+          "coverage": 0.0172
+        },
+        {
+          "hex": "#254727",
+          "coverage": 0.0089
+        }
+      ],
+      "detail": {
+        "energy": 20.3671
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 10,
+      "cropPath": "region-10.png"
+    },
+    {
+      "id": "attack-title",
+      "kind": "text",
+      "note": "white semibold If someone pretends to be you, shield glyph at right",
+      "grid": null,
+      "parentId": "attack-card",
+      "box": {
+        "x": 0.0833,
+        "y": 0.5867,
+        "w": 0.6731,
+        "h": 0.0296
+      },
+      "px": {
+        "x": 52,
+        "y": 792,
+        "w": 420,
+        "h": 40
+      },
+      "aspect": 10.5,
+      "palette": [
+        {
+          "hex": "#081717",
+          "coverage": 0.7606
+        },
+        {
+          "hex": "#f6f6f6",
+          "coverage": 0.1117
+        },
+        {
+          "hex": "#c2c2c2",
+          "coverage": 0.0543
+        },
+        {
+          "hex": "#878889",
+          "coverage": 0.0379
+        },
+        {
+          "hex": "#515152",
+          "coverage": 0.0354
+        }
+      ],
+      "detail": {
+        "energy": 87.9937
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 11,
+      "cropPath": "region-11.png"
+    },
+    {
+      "id": "attack-email",
+      "kind": "chrome",
+      "note": "nested darker panel: label row, From billing@stripe.com in mono, Subject line",
+      "grid": null,
+      "parentId": "attack-card",
+      "box": {
+        "x": 0.0865,
+        "y": 0.6296,
+        "w": 0.8269,
+        "h": 0.1259
+      },
+      "px": {
+        "x": 54,
+        "y": 850,
+        "w": 516,
+        "h": 170
+      },
+      "aspect": 3.0353,
+      "palette": [
+        {
+          "hex": "#090910",
+          "coverage": 0.9332
+        },
+        {
+          "hex": "#868689",
+          "coverage": 0.0236
+        },
+        {
+          "hex": "#e3e3e3",
+          "coverage": 0.0173
+        },
+        {
+          "hex": "#3a3a3d",
+          "coverage": 0.0131
+        },
+        {
+          "hex": "#5f5f61",
+          "coverage": 0.0128
+        }
+      ],
+      "detail": {
+        "energy": 21.5041
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 12,
+      "cropPath": "region-12.png"
+    },
+    {
+      "id": "attack-result",
+      "kind": "control",
+      "note": "green-tinted status bar: check icon, Gmail rejects it, DMARC p=reject in mono",
+      "grid": null,
+      "parentId": "attack-card",
+      "box": {
+        "x": 0.0865,
+        "y": 0.7704,
+        "w": 0.8269,
+        "h": 0.0459
+      },
+      "px": {
+        "x": 54,
+        "y": 1040,
+        "w": 516,
+        "h": 62
+      },
+      "aspect": 8.3226,
+      "palette": [
+        {
+          "hex": "#172718",
+          "coverage": 0.9174
+        },
+        {
+          "hex": "#3dc05d",
+          "coverage": 0.0289
+        },
+        {
+          "hex": "#141218",
+          "coverage": 0.0246
+        },
+        {
+          "hex": "#1b4c28",
+          "coverage": 0.0173
+        },
+        {
+          "hex": "#3ba456",
+          "coverage": 0.0119
+        }
+      ],
+      "detail": {
+        "energy": 19.2653
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 13,
+      "cropPath": "region-13.png"
+    },
+    {
+      "id": "gaps-heading",
+      "kind": "text",
+      "note": "white semibold Close the gaps",
+      "grid": null,
+      "box": {
+        "x": 0.0513,
+        "y": 0.8578,
+        "w": 0.3205,
+        "h": 0.0296
+      },
+      "px": {
+        "x": 32,
+        "y": 1158,
+        "w": 200,
+        "h": 40
+      },
+      "aspect": 5,
+      "palette": [
+        {
+          "hex": "#080808",
+          "coverage": 0.7793
+        },
+        {
+          "hex": "#f5f5f5",
+          "coverage": 0.1429
+        },
+        {
+          "hex": "#c8c8c8",
+          "coverage": 0.0352
+        },
+        {
+          "hex": "#939393",
+          "coverage": 0.0256
+        },
+        {
+          "hex": "#515151",
+          "coverage": 0.0171
+        }
+      ],
+      "detail": {
+        "energy": 54.5773
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 14,
+      "cropPath": "region-14.png"
+    },
+    {
+      "id": "gaps-badge",
+      "kind": "chrome",
+      "note": "blue-outlined pill +20 pts",
+      "grid": null,
+      "box": {
+        "x": 0.774,
+        "y": 0.8593,
+        "w": 0.1763,
+        "h": 0.0252
+      },
+      "px": {
+        "x": 483,
+        "y": 1160,
+        "w": 110,
+        "h": 34
+      },
+      "aspect": 3.2353,
+      "palette": [
+        {
+          "hex": "#081737",
+          "coverage": 0.6517
+        },
+        {
+          "hex": "#243684",
+          "coverage": 0.1517
+        },
+        {
+          "hex": "#08090e",
+          "coverage": 0.1066
+        },
+        {
+          "hex": "#b5c4f6",
+          "coverage": 0.0687
+        },
+        {
+          "hex": "#8894c6",
+          "coverage": 0.0213
+        }
+      ],
+      "detail": {
+        "energy": 20.0709
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 15,
+      "cropPath": "region-15.png"
+    },
+    {
+      "id": "gap-row-1",
+      "kind": "control",
+      "note": "grouped list row: blue icon tile, Sign your DNS / DNSSEC, +5 and chevron",
+      "grid": null,
+      "box": {
+        "x": 0.0417,
+        "y": 0.8978,
+        "w": 0.9167,
+        "h": 0.077
+      },
+      "px": {
+        "x": 26,
+        "y": 1212,
+        "w": 572,
+        "h": 104
+      },
+      "aspect": 5.5,
+      "palette": [
+        {
+          "hex": "#091818",
+          "coverage": 0.931
+        },
+        {
+          "hex": "#171a3b",
+          "coverage": 0.0427
+        },
+        {
+          "hex": "#f2f2f2",
+          "coverage": 0.0139
+        },
+        {
+          "hex": "#7b7b7f",
+          "coverage": 0.0064
+        },
+        {
+          "hex": "#494949",
+          "coverage": 0.006
+        }
+      ],
+      "detail": {
+        "energy": 15.1191
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "number": 16,
+      "cropPath": "region-16.png"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "foreground-mask",
+      "regionId": "hero-shield",
+      "message": "score exclude 1.2% of this reference. Check that the excluded pixels contain foreground, not artwork between separate text elements. Split overly broad foreground bounds; review grouping must not change geometry."
+    },
+    {
+      "severity": "error",
+      "code": "invalid-parent",
+      "regionId": "attack-title",
+      "message": "Parent must be a distinct container enclosing this region."
+    },
+    {
+      "severity": "error",
+      "code": "invalid-parent",
+      "regionId": "attack-email",
+      "message": "Parent must be a distinct container enclosing this region."
+    },
+    {
+      "severity": "error",
+      "code": "invalid-parent",
+      "regionId": "attack-result",
+      "message": "Parent must be a distinct container enclosing this region."
+    },
+    {
+      "severity": "warning",
+      "code": "uncovered-ink",
+      "regionId": null,
+      "message": "17 grid cells have detail outside named regions. This is a coverage heuristic, not proof of missing components."
+    }
+  ],
+  "overlaps": [
+    {
+      "a": "hero-shield",
+      "b": "score",
+      "pixels": 1368.0,
+      "relationship": "overlapping elements"
+    },
+    {
+      "a": "attack-card",
+      "b": "attack-title",
+      "pixels": 16800.0,
+      "relationship": "overlapping elements"
+    },
+    {
+      "a": "attack-card",
+      "b": "attack-email",
+      "pixels": 87720.0,
+      "relationship": "overlapping elements"
+    },
+    {
+      "a": "attack-card",
+      "b": "attack-result",
+      "pixels": 31992.0,
+      "relationship": "overlapping elements"
+    }
+  ],
+  "reviewGroups": {},
+  "uncoveredInkCells": [
+    "E0",
+    "F0",
+    "J0",
+    "A5",
+    "B5",
+    "C5",
+    "D5",
+    "E5",
+    "F5",
+    "G5",
+    "H5",
+    "I5",
+    "A8",
+    "B8",
+    "C8",
+    "D8",
+    "I8"
+  ],
+  "comparisonSheets": [
+    {
+      "path": "comparison-1.png",
+      "regionIds": [
+        "hero-shield"
+      ]
+    }
+  ]
+}

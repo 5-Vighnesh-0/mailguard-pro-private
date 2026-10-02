@@ -8,6 +8,7 @@ Exposed at /api/metrics, protected by METRICS_TOKEN when set.
 """
 
 import json
+import os
 import threading
 import time
 from collections import defaultdict
@@ -121,12 +122,27 @@ def _load_redis():
     return counters, hists
 
 
+def open_files():
+    """(open file descriptors, soft limit) for this process, or None off Linux."""
+    try:
+        import resource
+
+        return len(os.listdir("/proc/self/fd")), resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    except (ImportError, OSError):
+        return None
+
+
 def render() -> str:
     lines = []
     shared = _load_redis()
     counters, hists = shared if shared is not None else (_counters, _hists)
     with _lock:
         _render(lines, counters, hists)
+    fds = open_files()
+    if fds:
+        # Per worker process; a steady climb is a leak (see the dnspython 2.7 incident)
+        lines += ["# HELP mailguard_open_fds Open file descriptors in this worker", "# TYPE mailguard_open_fds gauge", f"mailguard_open_fds {fds[0]}",
+                  "# HELP mailguard_max_fds File descriptor limit for this worker", "# TYPE mailguard_max_fds gauge", f"mailguard_max_fds {fds[1]}"]
     return "\n".join(lines) + "\n"
 
 

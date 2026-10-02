@@ -50,5 +50,10 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+      - name: End-to-end tests (built site, API mocked from e2e/fixtures)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
       - name: Dependency audit (production deps)
         run: npm audit --omit=dev --audit-level=high

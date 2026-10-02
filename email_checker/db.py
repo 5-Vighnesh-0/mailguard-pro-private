@@ -56,6 +56,62 @@ Table(
     Index("scans_domain", "domain", "scanned_at"),
 )
 
+Table(
+    "users", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("email", Text, nullable=False, unique=True),  # lowercased
+    Column("password_hash", Text, nullable=False),
+    Column("created_at", BigInteger, nullable=False),
+)
+
+Table(
+    "sessions", metadata,
+    Column("token_hash", Text, primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("expires_at", BigInteger, nullable=False),
+    Index("sessions_user", "user_id"),
+)
+
+Table(
+    "saved_scans", metadata,  # a signed-in user's scan history, synced across devices
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("domain", Text, primary_key=True),
+    Column("score", Integer, nullable=False),
+    Column("grade", Text, nullable=False),
+    Column("scanned_at", BigInteger, nullable=False),
+)
+
+Table(
+    "identities", metadata,  # a user's Apple / Google / GitHub logins
+    Column("provider", Text, primary_key=True),
+    Column("subject", Text, primary_key=True),  # the provider's stable user id
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Index("identities_user", "user_id"),
+)
+
+Table(
+    "oauth_pending", metadata,  # single-use OAuth state and app hand-off codes, keyed by SHA-256
+    Column("key_hash", Text, primary_key=True),
+    Column("data", Text, nullable=False),  # JSON
+    Column("expires_at", BigInteger, nullable=False),
+)
+
+Table(
+    "verified_users", metadata,  # accounts whose email address is proven (code, or a provider login)
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("verified_at", BigInteger, nullable=False),
+)
+
+Table(
+    "email_codes", metadata,  # emailed 6-digit codes for verification and password reset
+    Column("email", Text, primary_key=True),
+    Column("purpose", Text, primary_key=True),  # "verify" | "reset"
+    Column("code_hash", Text, nullable=False),
+    Column("created_at", BigInteger, nullable=False),
+    Column("expires_at", BigInteger, nullable=False),
+    Column("attempts", Integer, nullable=False, server_default="0"),
+)
+
 _engines = {}
 
 

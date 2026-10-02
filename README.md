@@ -244,7 +244,7 @@ for every option with comments). The important ones:
 | Variable | Default | Purpose |
 |---|---|---|
 | `SECRET_KEY` | — | Flask secret; set a long random value |
-| `HOST`, `PORT`, `DEBUG` | `127.0.0.1`, `5002`, `False` | Development server |
+| `HOST`, `PORT`, `DEBUG` | `127.0.0.1`, `5002`, `True` | Development server (`python app.py` only; gunicorn ignores them) |
 | `DNS_RESOLVERS` | `system` | Resolvers for scans (`system`, `google`, `cloudflare`, `quad9`, `opendns` or IPs; comma-separated for failover) |
 | `DNSBL_RESOLVERS` | `system` | Resolvers for blocklist lookups. Keep on `system`: Spamhaus refuses queries relayed through public resolvers |
 | `SCAN_DEADLINE` | `20` | Seconds before a slow check is reported unavailable |
@@ -258,6 +258,10 @@ for every option with comments). The important ones:
 | `MAIL_BACKEND`, `SMTP_*` | `console` | `console` logs emails; `smtp` sends them |
 | `METRICS_TOKEN` | unset | Required to read `/api/metrics` from outside localhost |
 | `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `text` | `json` for log aggregators |
+| `SENTRY_DSN` | unset | Error tracking; no IP addresses or request bodies are sent |
+| `AUDIT_LOG_DAYS` | `30` | Days the security log (IP + domain per scan) is kept |
+| `APP_REDIRECT_PREFIXES`, `APPLE_AUDIENCES`, `GITHUB_*`, `GOOGLE_*` | unset | Mobile app sign-in options (see `.env.example`) |
+| `VITE_CONTACT_EMAIL` | unset | Build-time: contact address on `/privacy` and `/terms` |
 
 ## Running in production
 
@@ -274,8 +278,28 @@ docker compose up --build
 ```
 
 With more than one worker or instance, set `REDIS_URL` so rate limits and caches
-are shared. Health endpoints: `/api/health` (liveness) and `/api/ready`
-(readiness: DNS, the database, and Redis when configured).
+are shared. Health endpoints: `/api/health` (liveness: fails if a worker is
+running out of file descriptors, which a restart fixes) and `/api/ready`
+(readiness: DNS, the database, Redis when configured, and file descriptors).
+`/api/metrics` exports `mailguard_open_fds`; alert on a steady climb.
+
+Logs go to stdout (`gunicorn.conf.py`), so the platform collects and rotates
+them; `docker compose` caps them at 30 MB per service. The security log
+(`logs/audit-YYYY-MM-DD.log`) deletes files older than `AUDIT_LOG_DAYS`.
+
+### Before going live
+
+gunicorn logs a warning at startup for each of the first four that is missing.
+
+1. `DATABASE_URL` points at Postgres (SQLite is for one machine with a persistent disk).
+2. `MAIL_BACKEND=smtp` with `SMTP_*` set, so sign-up codes, password resets and alerts are emailed.
+3. `PUBLIC_BASE_URL` is your public https address (emailed links and sign-in callbacks use it).
+4. `SENTRY_DSN` is set, so server errors reach you.
+5. `SECRET_KEY` is a long random value and `REDIS_URL` is set if you run more than one instance.
+6. The website is built with `VITE_CONTACT_EMAIL` set (shown on `/privacy` and `/terms`).
+7. Monitoring runs on a schedule: `docker compose` includes it; elsewhere, run
+   `flask --app wsgi monitor-run` hourly (cron, Cloud Scheduler).
+8. Your load balancer or orchestrator restarts the container when `/api/health` fails.
 
 ## Database
 

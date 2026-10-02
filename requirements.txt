@@ -22,5 +22,11 @@ psycopg[binary]==3.3.6
 # Shared state across workers (used only when REDIS_URL is set)
 redis==8.1.0
 
+# Sign in with Apple: verifying Apple's signed identity tokens
+pyjwt[crypto]==2.15.1
+
+# Error tracking (only active when SENTRY_DSN is set)
+sentry-sdk[flask]==2.71.0
+
 # Utilities
 python-dotenv==1.2.2
