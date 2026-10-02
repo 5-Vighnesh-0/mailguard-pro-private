@@ -24,10 +24,17 @@ const OUTCOME = {
 } as const;
 
 /** Top bar from the comp: round back button, domain pill with live dot, round share button. */
-export function ReportNav({ domain, onShare }: { domain: string; onShare?: () => void }) {
+/** Scroll distance at which the hero's score has left the screen and moves into the bar. */
+const HERO_OUT = 300;
+
+export function ReportNav({ domain, onShare, scrollY, score, grade }: { domain: string; onShare?: () => void; scrollY?: Animated.Value; score?: number; grade?: string }) {
   const insets = useSafeAreaInsets();
+  // Once the big score scrolls off, the bar carries it: the live dot hands over to "71 · C"
+  const compact = scrollY ? scrollY.interpolate({ inputRange: [HERO_OUT - 60, HERO_OUT], outputRange: [0, 1], extrapolate: "clamp" }) : null;
+  const edge = scrollY ? scrollY.interpolate({ inputRange: [0, 24], outputRange: [0, 1], extrapolate: "clamp" }) : 1;
   return (
-    <View style={[s.navBar, { paddingTop: insets.top + 9 }]}>
+    <View style={[s.navBar, { paddingTop: insets.top + 9, borderBottomColor: "transparent" }]}>
+      <Animated.View pointerEvents="none" style={[s.navEdge, { opacity: edge }]} />
     <View style={s.nav}>
       <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.round} accessibilityRole="button" accessibilityLabel="Back">
         <Icon ios="chevron.left" material="arrow_back_ios_new" size={17} color="#fff" />
@@ -37,7 +44,22 @@ export function ReportNav({ domain, onShare }: { domain: string; onShare?: () =>
         <Text style={s.domainText} numberOfLines={1}>
           {domain}
         </Text>
-        <View style={s.liveDot} />
+        {compact && score != null && grade ? (
+          <View style={s.navScoreSlot}>
+            <Animated.View style={[s.liveDot, { opacity: compact.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} />
+            <Animated.View
+              style={[s.navScore, { opacity: compact, transform: [{ translateY: compact.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={s.navScoreText}>{score}</Text>
+              <View style={[s.navGradeDot, { backgroundColor: gradeColor(grade) }]} />
+              <Text style={[s.navScoreText, { color: gradeColor(grade) }]}>{grade}</Text>
+            </Animated.View>
+          </View>
+        ) : (
+          <View style={s.liveDot} />
+        )}
       </View>
       <Tap
         onPress={onShare ?? (() => Share.share({ message: `MailGuard report for ${domain}` }).catch(() => {}))}
@@ -53,7 +75,7 @@ export function ReportNav({ domain, onShare }: { domain: string; onShare?: () =>
 }
 
 /** The approved comp's first viewport: shield, score, verdict, the forged-email story, the gaps. */
-export function ReportHero({ report, onFix }: { report: ScanReport; onFix: () => void }) {
+export function ReportHero({ report, onFix, scrollY }: { report: ScanReport; onFix: () => void; scrollY?: Animated.Value }) {
   const o = report.overall;
   const posture = postureLabel(o.grade);
   const outcome = forgeryOutcome(report);
@@ -104,11 +126,12 @@ export function ReportHero({ report, onFix }: { report: ScanReport; onFix: () =>
     return () => loop.stop();
   }, [float]);
 
+  // Starts as the scanning screen left it (dimmed plate, same spot) and lights up in place
   const shieldStyle = {
-    opacity: lift,
+    opacity: lift.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
     transform: [
-      { translateY: Animated.add(lift.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }), float.interpolate({ inputRange: [0, 1], outputRange: [0, -6] })) },
-      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
+      { translateY: Animated.add(lift.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }), float.interpolate({ inputRange: [0, 1], outputRange: [0, -6] })) },
+      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
     ],
   };
 
@@ -117,12 +140,24 @@ export function ReportHero({ report, onFix }: { report: ScanReport; onFix: () =>
   return (
     <View>
       {/* Hero: 3D shield plate over its own light (comp box 344x322 at y92) */}
-      <View style={s.stage}>
+      <Animated.View
+        style={[
+          s.stage,
+          scrollY && {
+            // Depth: the plate drifts at 40% of scroll speed and dims as the page moves over it
+            opacity: scrollY.interpolate({ inputRange: [0, 220], outputRange: [1, 0.15], extrapolate: "clamp" }),
+            transform: [
+              { translateY: scrollY.interpolate({ inputRange: [-100, 0, 300], outputRange: [0, 0, 120], extrapolate: "clamp" }) },
+              { scale: scrollY.interpolate({ inputRange: [-120, 0, 300], outputRange: [1.12, 1, 0.9], extrapolate: "clamp" }) },
+            ],
+          },
+        ]}
+      >
         {/* The light overflows the stage so it fades out in every direction (no clipped edge) */}
         <View pointerEvents="none" style={[s.glow, gradient(`radial-gradient(circle 170px at 50% 50%, rgba(${light},0.34) 0%, rgba(${light},0.10) 55%, rgba(${light},0) 100%)`)]} />
         <View pointerEvents="none" style={[s.halo, { borderColor: `rgba(${light},0.16)` }]} />
         <ShieldImpact grade={o.grade} style={shieldStyle} />
-      </View>
+      </Animated.View>
 
       <Text style={s.score} accessibilityLabel={`Score ${o.overall_score} out of 100`}>
         {shown}
@@ -235,6 +270,11 @@ const s = StyleSheet.create({
   round: { width: 33, height: 33, borderRadius: 16.5, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh },
   domainPill: { flexDirection: "row", alignItems: "center", gap: 7, height: 34, maxWidth: 220, paddingLeft: 7, paddingRight: 14, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
   domainText: { ...font.bodySemi, fontSize: 16.5, color: "#fff", letterSpacing: -0.2, flexShrink: 1 },
+  navEdge: { position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: color.lineStrong },
+  navScoreSlot: { width: 58, height: 20, justifyContent: "center", alignItems: "flex-end" },
+  navScore: { position: "absolute", right: 0, flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 8, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: color.lineStrong },
+  navScoreText: { ...font.bodySemi, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  navGradeDot: { width: 5, height: 5, borderRadius: 3 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.pass },
 
   stage: { height: 192, marginTop: 0, alignItems: "center", justifyContent: "center" },

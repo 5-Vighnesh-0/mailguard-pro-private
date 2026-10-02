@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
 import { Icon } from "../../../components/Icon";
+import { Reveal } from "../../../components/Reveal";
 import { SignInGate } from "../../../components/SignInGate";
 import { Heading, PrimaryButton, Tap } from "../../../components/ui";
 import { useAccount } from "../../../lib/account";
@@ -126,7 +127,11 @@ export default function MessageCheck() {
           {error && <Text style={s.error}>{error}</Text>}
           <PrimaryButton label="Analyze message" busy={busy} onPress={() => analyze()} style={{ marginTop: 14 }} />
 
-          {result && <Verdict v={result} />}
+          {result && (
+            <Reveal key={`${result.verdict}|${result.parsed.subject}`}>
+              <Verdict v={result} />
+            </Reveal>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
       </SafeAreaView>

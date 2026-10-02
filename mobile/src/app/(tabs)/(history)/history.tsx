@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import { Aurora } from "../../../components/Aurora";
+import { Reveal } from "../../../components/Reveal";
 import { Tap } from "../../../components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DomainLogo } from "../../../components/DomainLogo";
@@ -49,20 +50,32 @@ export default function History() {
             </View>
           ) : null
         }
-        renderItem={({ item }) => (
-          <Tap onPress={() => openReport(item.domain)} style={s.row} accessibilityRole="button">
-            <DomainLogo domain={item.domain} size={40} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.domain}>{item.domain}</Text>
-              <Text style={s.meta}>
-                {item.score}/100 · {new Date(item.at * 1000).toLocaleDateString()}
-              </Text>
-            </View>
-            <GradeChip grade={item.grade} size={30} />
-            <Pressable onPress={() => removeRecent(item.domain).then(setList)} hitSlop={12} accessibilityLabel={`Remove ${item.domain}`}>
-              <Icon ios="xmark" material="close" size={16} color={color.inkDim} />
-            </Pressable>
-          </Tap>
+        renderItem={({ item, index }) => (
+          <Reveal index={index}>
+            <Tap onPress={() => openReport(item.domain)} style={s.row} accessibilityRole="button">
+              <DomainLogo domain={item.domain} size={40} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.domain}>{item.domain}</Text>
+                <Text style={s.meta}>
+                  {item.score}/100 · {new Date(item.at * 1000).toLocaleDateString()}
+                </Text>
+              </View>
+              <GradeChip grade={item.grade} size={30} />
+              <Pressable
+                onPress={() =>
+                  removeRecent(item.domain).then((next) => {
+                    // The row closes and the rest slide up, instead of the list jumping
+                    LayoutAnimation.configureNext(LayoutAnimation.create(220, "easeInEaseOut", "opacity"));
+                    setList(next);
+                  })
+                }
+                hitSlop={12}
+                accessibilityLabel={`Remove ${item.domain}`}
+              >
+                <Icon ios="xmark" material="close" size={16} color={color.inkDim} />
+              </Pressable>
+            </Tap>
+          </Reveal>
         )}
       />
       </SafeAreaView>

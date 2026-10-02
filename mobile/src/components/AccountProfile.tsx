@@ -6,6 +6,7 @@ import { changePassword, deleteAccount, refreshUser, signOut, updateName } from 
 import { ApiError, type Account } from "../lib/api";
 import { color, font, gradient, isWeb, radius, type } from "../lib/theme";
 import { GitHubMark, GoogleMark } from "./BrandIcons";
+import { CountUp } from "./CountUp";
 import { Icon } from "./Icon";
 import { PrimaryButton } from "./ui";
 
@@ -66,11 +67,11 @@ export function AccountProfile({ user, verifySlot }: { user: Account; verifySlot
       {/* Stats */}
       <View style={s.stats}>
         <View style={s.stat}>
-          <Text style={s.statValue}>{user.scans ?? 0}</Text>
+          <CountUp value={user.scans ?? 0} style={s.statValue} />
           <Text style={s.statLabel}>{user.scans === 1 ? "Domain synced" : "Domains synced"}</Text>
         </View>
         <View style={s.stat}>
-          <Text style={s.statValue}>{methods.length}</Text>
+          <CountUp value={methods.length} style={s.statValue} />
           <Text style={s.statLabel}>{methods.length === 1 ? "Sign-in method" : "Sign-in methods"}</Text>
         </View>
       </View>

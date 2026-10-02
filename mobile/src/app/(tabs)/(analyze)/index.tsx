@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
 import { DomainLogo } from "../../../components/DomainLogo";
+import { Reveal } from "../../../components/Reveal";
 import { GradeChip } from "../../../components/GradeChip";
 import { Icon } from "../../../components/Icon";
 import { SearchCapsule } from "../../../components/SearchCapsule";
@@ -82,15 +83,17 @@ export default function Scan() {
                 </Heading>
                 <Card style={{ paddingVertical: 4 }}>
                   {recent.slice(0, 3).map((r, i) => (
-                    <Tap key={r.domain} onPress={() => openReport(r.domain)} style={[s.row, i > 0 && s.divider]} accessibilityRole="button">
-                      <DomainLogo domain={r.domain} size={34} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.rowDomain}>{r.domain}</Text>
-                        <Text style={type.caption}>{r.score} / 100</Text>
-                      </View>
-                      <GradeChip grade={r.grade} size={28} />
-                      <Icon ios="chevron.right" material="chevron_right" size={16} color={color.inkDim} />
-                    </Tap>
+                    <Reveal key={r.domain} index={i}>
+                      <Tap onPress={() => openReport(r.domain)} style={[s.row, i > 0 && s.divider]} accessibilityRole="button">
+                        <DomainLogo domain={r.domain} size={34} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.rowDomain}>{r.domain}</Text>
+                          <Text style={type.caption}>{r.score} / 100</Text>
+                        </View>
+                        <GradeChip grade={r.grade} size={28} />
+                        <Icon ios="chevron.right" material="chevron_right" size={16} color={color.inkDim} />
+                      </Tap>
+                    </Reveal>
                   ))}
                 </Card>
               </>

@@ -7,6 +7,8 @@ import { Aurora } from "../../../../components/Aurora";
 import { Icon } from "../../../../components/Icon";
 import { FixRecords } from "../../../../components/FixRecords";
 import { ReportHero, ReportNav } from "../../../../components/ReportHero";
+import { Reveal } from "../../../../components/Reveal";
+import { ScanShield } from "../../../../components/ScanShield";
 import { SignInGate } from "../../../../components/SignInGate";
 import { OffscreenShareCard, useShareReport } from "../../../../components/ShareCard";
 import { WatchCard } from "../../../../components/WatchCard";
@@ -30,6 +32,7 @@ export default function Results() {
   const { cardRef, share } = useShareReport(report);
   const [fixesY, setFixesY] = useState(0);
   const [locked, setLocked] = useState(false);
+  const [scrollY] = useState(() => new Animated.Value(0));
   const { user } = useAccount();
 
   const load = useCallback(
@@ -114,15 +117,17 @@ export default function Results() {
   return (
     <View style={s.screen}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ReportNav domain={report.domain} onShare={share} />
+      <ReportNav domain={report.domain} onShare={share} scrollY={scrollY} score={o.overall_score} grade={o.grade} />
       <OffscreenShareCard report={report} cardRef={cardRef} />
-      <ScrollView
+      <Animated.ScrollView
         ref={scroll}
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={!isWeb}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={rescan} tintColor={color.accentSoft} />}
       >
-        <ReportHero report={report} onFix={() => scroll.current?.scrollTo({ y: Math.max(0, fixesY - 12), animated: true })} />
+        <ReportHero report={report} scrollY={scrollY} onFix={() => scroll.current?.scrollTo({ y: Math.max(0, fixesY - 12), animated: true })} />
         <Text style={[type.caption, { textAlign: "center", marginTop: 16 }]}>
           Scanned {timeAgo(report.scanned_at)}
         </Text>
@@ -172,7 +177,7 @@ export default function Results() {
           <Icon ios="arrow.clockwise" material="refresh" size={15} color={color.accentSoft} />
           <Text style={s.rescanText}>{refreshing ? "Rescanning…" : "Rescan now"}</Text>
         </Tap>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }
@@ -193,16 +198,18 @@ function ScanSequence({ domain }: { domain: string }) {
   const opacity = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 1, 0.35] });
 
   return (
-    <View style={[s.seq, { paddingTop: 36 }]}>
-      <Text style={[type.title, { fontSize: 26 }]}>Scanning</Text>
-      <Text style={s.seqDomain}>{domain}</Text>
-      <Text style={[type.small, { marginTop: 6 }]}>Reading live DNS. Usually a few seconds.</Text>
+    <View style={s.seq}>
+      {/* Same spot as the report's shield: when the verdict lands, it lights up in place */}
+      <ScanShield />
+      <Text style={[type.title, { fontSize: 26, textAlign: "center", marginTop: 4 }]}>Scanning</Text>
+      <Text style={[s.seqDomain, { textAlign: "center" }]}>{domain}</Text>
+      <Text style={[type.small, { marginTop: 6, textAlign: "center" }]}>Reading live DNS. Usually a few seconds.</Text>
       <View style={s.seqList}>
         {SCAN_STEPS.map((name, i) => {
           const done = i < step;
           const active = i === step;
           return (
-            <View key={name} style={s.seqRow}>
+            <Reveal key={name} index={i} style={s.seqRow}>
               {done ? (
                 <Icon ios="checkmark.circle.fill" material="check_circle" size={17} color={color.accentSoft} />
               ) : active ? (
@@ -211,7 +218,7 @@ function ScanSequence({ domain }: { domain: string }) {
                 <View style={[s.seqDot, { backgroundColor: "rgba(255,255,255,0.12)" }]} />
               )}
               <Text style={[s.seqName, done && { color: color.inkMuted }, active && { color: "#fff" }]}>{name}</Text>
-            </View>
+            </Reveal>
           );
         })}
       </View>
@@ -396,9 +403,9 @@ const s = StyleSheet.create({
   copyRow: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-end", marginTop: 8 },
   copy: { ...font.bodySemi, fontSize: 12, color: color.accentSoft },
 
-  seq: { flex: 1, paddingHorizontal: 28 },
+  seq: { flex: 1, width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 28 },
   seqDomain: { ...font.mono, fontSize: 16, color: color.accentSoft, marginTop: 4 },
-  seqList: { marginTop: 28, gap: 12 },
+  seqList: { marginTop: 24, gap: 12, alignSelf: "center" },
   seqRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   seqDot: { width: 9, height: 9, borderRadius: 5, marginHorizontal: 4, backgroundColor: color.accentSoft },
   seqName: { ...font.bodyMedium, fontSize: 15, color: color.inkDim },

@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
+import { CountUp } from "../../../components/CountUp";
 import { DomainLogo } from "../../../components/DomainLogo";
 import { GradeChip } from "../../../components/GradeChip";
 import { Icon } from "../../../components/Icon";
+import { Reveal } from "../../../components/Reveal";
 import { SignInGate } from "../../../components/SignInGate";
+import { Skeleton } from "../../../components/Skeleton";
 import { Tap } from "../../../components/ui";
 import { useAccount } from "../../../lib/account";
 import { api, ApiError, cleanDomain } from "../../../lib/api";
@@ -134,33 +137,46 @@ function CompareSignedIn() {
 
             {/* The domains in the order added; the leader is highlighted */}
             <View style={{ marginTop: 18, gap: 8 }}>
-              {domains.map((d) => {
+              {domains.map((d, i) => {
                 const e = entries[d];
                 const r = e?.data;
                 const leads = allLoaded && r === best;
+                const scanning = !r && !e?.error;
                 return (
-                  <Tap key={d} onPress={() => r && openReport(r.domain)} style={[s.slot, leads && s.slotLead]} accessibilityRole="button" accessibilityLabel={r ? `${d}, score ${r.overall.overall_score}. Open report` : d}>
-                    <DomainLogo domain={d} size={38} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.slotDomain} numberOfLines={1}>
-                        {d}
-                      </Text>
-                      <Text style={[type.caption, e?.error ? { color: color.fail } : leads ? { color: color.pass } : null]} numberOfLines={1}>
-                        {r ? (leads ? `Leads · ${r.overall.overall_score}/100` : `${r.overall.overall_score}/100`) : e?.error ?? "Scanning…"}
-                      </Text>
-                    </View>
-                    {r ? <GradeChip grade={r.overall.grade} size={30} /> : !e?.error ? <ActivityIndicator color={color.accentSoft} /> : null}
-                    <Pressable
-                      onPress={() => {
-                        setDomains(domains.filter((x) => x !== d));
-                        setEntries(({ [d]: _, ...rest }) => rest);
-                      }}
-                      hitSlop={12}
-                      accessibilityLabel={`Remove ${d}`}
-                    >
-                      <Icon ios="xmark" material="close" size={15} color={color.inkDim} />
-                    </Pressable>
-                  </Tap>
+                  <Reveal key={d} index={i}>
+                    <Tap onPress={() => r && openReport(r.domain)} style={[s.slot, leads && s.slotLead]} accessibilityRole="button" accessibilityLabel={r ? `${d}, score ${r.overall.overall_score}. Open report` : scanning ? `${d}, scanning` : d}>
+                      <DomainLogo domain={d} size={38} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.slotDomain} numberOfLines={1}>
+                          {d}
+                        </Text>
+                        {scanning ? (
+                          <Skeleton width={84} height={10} radius={5} style={{ marginTop: 5 }} />
+                        ) : r ? (
+                          <Text style={[type.caption, leads ? { color: color.pass } : null]} numberOfLines={1}>
+                            {leads ? "Leads · " : ""}
+                            <CountUp value={r.overall.overall_score} style={[type.caption, leads ? { color: color.pass } : null]} />
+                            /100
+                          </Text>
+                        ) : (
+                          <Text style={[type.caption, { color: color.fail }]} numberOfLines={1}>
+                            {e?.error}
+                          </Text>
+                        )}
+                      </View>
+                      {r ? <GradeChip grade={r.overall.grade} size={30} /> : scanning ? <Skeleton width={30} height={30} radius={10} /> : null}
+                      <Pressable
+                        onPress={() => {
+                          setDomains(domains.filter((x) => x !== d));
+                          setEntries(({ [d]: _, ...rest }) => rest);
+                        }}
+                        hitSlop={12}
+                        accessibilityLabel={`Remove ${d}`}
+                      >
+                        <Icon ios="xmark" material="close" size={15} color={color.inkDim} />
+                      </Pressable>
+                    </Tap>
+                  </Reveal>
                 );
               })}
             </View>
@@ -203,7 +219,7 @@ function CompareSignedIn() {
 
                 <View style={s.matrix}>
                   {rows.map((m, i) => (
-                    <View key={m.key} style={[s.row, i > 0 && s.rowDivider]}>
+                    <Reveal key={m.key} index={i} style={[s.row, i > 0 && s.rowDivider]}>
                       <View style={s.rowHead}>
                         <Text style={s.rowName}>{m.name}</Text>
                         <Text style={s.rowRfc}>{m.rfc}</Text>
@@ -213,7 +229,7 @@ function CompareSignedIn() {
                           <CellView key={r.domain} cell={table[r.domain][m.key]} domain={r.domain} check={m.name} />
                         ))}
                       </View>
-                    </View>
+                    </Reveal>
                   ))}
                   {rows.length === 0 && <Text style={[type.small, { padding: 16, textAlign: "center" }]}>{filter === "diff" ? "These domains are set up the same way." : "No gaps. Every domain passes every check."}</Text>}
                 </View>

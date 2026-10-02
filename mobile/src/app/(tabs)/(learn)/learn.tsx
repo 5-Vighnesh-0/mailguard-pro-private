@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
 import { Icon } from "../../../components/Icon";
+import { Reveal } from "../../../components/Reveal";
 import { Tap } from "../../../components/ui";
 import { openLearn } from "../../../lib/nav";
 import { PROTOCOLS } from "../../../lib/protocols";
@@ -43,17 +44,19 @@ export default function Learn() {
           </>
         }
         ListEmptyComponent={<Text style={s.empty}>Nothing matches “{q}”.</Text>}
-        renderItem={({ item }) => (
-          <Tap onPress={() => openLearn(item.id)} style={s.card} accessibilityRole="button" accessibilityLabel={`${item.short}: ${item.tagline}`}>
-            <View style={{ flex: 1 }}>
-              <View style={s.cardHead}>
-                <Text style={s.short}>{item.short}</Text>
-                <Text style={s.rfc}>{item.rfc}</Text>
+        renderItem={({ item, index }) => (
+          <Reveal index={index}>
+            <Tap onPress={() => openLearn(item.id)} style={s.card} accessibilityRole="button" accessibilityLabel={`${item.short}: ${item.tagline}`}>
+              <View style={{ flex: 1 }}>
+                <View style={s.cardHead}>
+                  <Text style={s.short}>{item.short}</Text>
+                  <Text style={s.rfc}>{item.rfc}</Text>
+                </View>
+                <Text style={s.tagline}>{item.tagline}</Text>
               </View>
-              <Text style={s.tagline}>{item.tagline}</Text>
-            </View>
-            <Icon ios="chevron.right" material="chevron_right" size={16} color={color.inkDim} />
-          </Tap>
+              <Icon ios="chevron.right" material="chevron_right" size={16} color={color.inkDim} />
+            </Tap>
+          </Reveal>
         )}
       />
       </SafeAreaView>

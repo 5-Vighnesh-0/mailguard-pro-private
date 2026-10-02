@@ -1,13 +1,17 @@
 import { Tabs } from "expo-router/js-tabs";
 import { Platform } from "react-native";
 import { Icon } from "../../components/Icon";
+import { useReduceMotion } from "../../lib/motion";
 import { color, font } from "../../lib/theme";
 
 export default function TabLayout() {
+  const reduce = useReduceMotion();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        // A short directional slide shows which way you moved between tabs; Reduce Motion crossfades instead
+        animation: reduce ? "fade" : "shift",
         tabBarActiveTintColor: color.accentSoft,
         tabBarInactiveTintColor: color.inkDim,
         // Native bars size themselves around the safe area; the web one is too short for the labels
