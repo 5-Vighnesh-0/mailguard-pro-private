@@ -26,7 +26,9 @@ COPY --from=frontend /frontend/dist ./frontend/dist
 RUN useradd --create-home mailguard && mkdir -p logs instance && chown -R mailguard /app
 USER mailguard
 
+# Port and worker count come from PORT / WEB_CONCURRENCY (gunicorn.conf.py); hosts override PORT
+ENV PORT=5000
 EXPOSE 5000
-HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health')"
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os, urllib.request; urllib.request.urlopen(f\"http://127.0.0.1:{os.environ['PORT']}/api/health\")"
 
-CMD ["gunicorn", "-w", "4", "--threads", "2", "--timeout", "120", "-b", "0.0.0.0:5000", "wsgi:app"]
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "wsgi:app"]

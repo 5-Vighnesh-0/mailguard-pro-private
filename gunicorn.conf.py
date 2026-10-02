@@ -1,6 +1,9 @@
 
-bind = "0.0.0.0:5002"
-workers = 4
+import os
+
+# Hosts like Render set PORT and size memory per plan; WEB_CONCURRENCY trims workers to fit
+bind = f"0.0.0.0:{os.getenv('PORT', '5002')}"
+workers = int(os.getenv("WEB_CONCURRENCY", "4"))
 worker_class = "sync"
 threads = 2
 timeout = 120

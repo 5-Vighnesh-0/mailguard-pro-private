@@ -1,0 +1,43 @@
+name: Monitor watched domains
+
+# Re-checks every watched domain and emails owners about changes. Render's free plan
+# has no cron jobs, so this runs on GitHub Actions against the same Neon database.
+# Needs repository secrets: DATABASE_URL, PUBLIC_BASE_URL, SMTP_HOST, SMTP_USER,
+# SMTP_PASSWORD, SMTP_FROM (Settings -> Secrets and variables -> Actions).
+
+on:
+  schedule:
+    - cron: "17 */3 * * *" # every 3 hours (each watch is re-checked once its interval has passed)
+  workflow_dispatch: {} # "Run workflow" button for a manual run
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor-run:
+    if: github.ref == 'refs/heads/app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Check due domains and send alerts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}
+          MAIL_BACKEND: smtp
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: "587"
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          DNS_RESOLVERS: system
+        run: flask --app wsgi monitor-run

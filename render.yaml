@@ -1,0 +1,57 @@
+# Render Blueprint: the MailGuard server (website + the mobile app's backend).
+# Render dashboard -> New -> Blueprint -> pick this repo and the `app` branch.
+# Values marked `sync: false` are asked for once when the Blueprint is created.
+# The database is Neon (free, no expiry), not Render Postgres (free tier is deleted after 30 days).
+services:
+  - type: web
+    name: mailguard
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: app
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # 512 MB on the free plan: two workers (x2 threads) fit comfortably
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL # Neon connection string (postgresql://...?sslmode=require)
+        sync: false
+      - key: PUBLIC_BASE_URL # this service's https address, e.g. https://mailguard-xxxx.onrender.com
+        sync: false
+      - key: TRUSTED_PROXY_COUNT # Render's load balancer sits in front; trust its X-Forwarded-For
+        value: "1"
+      - key: DNS_RESOLVERS
+        value: system
+      # Email for sign-up codes, password resets and alerts (e.g. Brevo or Resend SMTP)
+      - key: MAIL_BACKEND
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM # e.g. MailGuard <no-reply@yourdomain.com>
+        sync: false
+      # Mobile app sign-in
+      - key: APP_REDIRECT_PREFIXES # exp:// lets Expo Go sign in while testing; remove for store-only
+        value: mailguard://,exp://
+      - key: APPLE_AUDIENCES
+        value: com.mailguard.app,host.exp.Exponent
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # Error tracking (optional; leave empty to skip)
+      - key: SENTRY_DSN
+        sync: false
