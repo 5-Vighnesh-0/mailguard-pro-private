@@ -1,3 +1,4 @@
+import json
 import re
 from urllib.parse import parse_qs, urlsplit
 
@@ -73,3 +74,29 @@ def test_verified_account_keeps_its_password_when_a_provider_links(client, monke
     client.get("/api/auth/oauth/github/callback", query_string={"code": "c", "state": state})
     assert client.get("/api/auth/me", headers=auth(r["token"])).status_code == 200
     assert client.post("/api/auth/login", json={"email": "k@example.com", "password": "my password"}).status_code == 200
+
+
+def test_brevo_backend_posts_the_message(monkeypatch):
+    sent = {}
+
+    class Resp:
+        status = 201
+        data = b'{"messageId":"<x@relay>"}'
+
+    def fake_request(method, url, body=None, headers=None):
+        sent.update(method=method, url=url, body=json.loads(body), headers=headers)
+        return Resp()
+
+    monkeypatch.setenv("MAIL_BACKEND", "brevo")
+    monkeypatch.setenv("BREVO_API_KEY", "xkeysib-test")
+    monkeypatch.setenv("SMTP_FROM", "MailGuard <alerts@example.com>")
+    monkeypatch.setattr(mailer._http, "request", fake_request)
+    assert mailer.send_mail("user@example.com", "Hello\nInjected: header", "Your code is 123456.") is True
+    assert sent["url"] == "https://api.brevo.com/v3/smtp/email" and sent["headers"]["api-key"] == "xkeysib-test"
+    assert sent["body"]["sender"] == {"email": "alerts@example.com", "name": "MailGuard"}
+    assert sent["body"]["to"] == [{"email": "user@example.com"}]
+    assert sent["body"]["subject"] == "Hello Injected: header"  # header-injection guard still applies
+    assert sent["body"]["textContent"] == "Your code is 123456."
+
+    Resp.status = 400
+    assert mailer.send_mail("user@example.com", "Hi", "x") is False

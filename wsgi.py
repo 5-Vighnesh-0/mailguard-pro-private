@@ -17,8 +17,10 @@ def production_warnings() -> list:
     warnings = []
     if db.is_sqlite():
         warnings.append("DATABASE_URL is not set: using SQLite. Use Postgres when running more than one server or container.")
-    if os.getenv("MAIL_BACKEND", "console").lower() != "smtp":
-        warnings.append("MAIL_BACKEND is not 'smtp': sign-up codes, password resets and alerts are only printed to the log, never emailed.")
+    if os.getenv("MAIL_BACKEND", "console").lower() not in ("smtp", "brevo"):
+        warnings.append("MAIL_BACKEND is not 'smtp' or 'brevo': sign-up codes, password resets and alerts are only printed to the log, never emailed.")
+    elif os.getenv("MAIL_BACKEND", "").lower() == "brevo" and not os.getenv("BREVO_API_KEY"):
+        warnings.append("MAIL_BACKEND is 'brevo' but BREVO_API_KEY is empty: no email will be sent.")
     if "127.0.0.1" in os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1") or "localhost" in os.getenv("PUBLIC_BASE_URL", ""):
         warnings.append("PUBLIC_BASE_URL points at this machine: links in emails and sign-in callbacks won't work for anyone else.")
     if not os.getenv("SENTRY_DSN"):

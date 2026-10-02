@@ -26,18 +26,13 @@ services:
         value: "1"
       - key: DNS_RESOLVERS
         value: system
-      # Email for sign-up codes, password resets and alerts (e.g. Brevo or Resend SMTP)
+      # Email for sign-up codes, password resets and alerts. Brevo's HTTPS API, because
+      # Render's free plan blocks outbound SMTP ports (25, 465, 587).
       - key: MAIL_BACKEND
-        value: smtp
-      - key: SMTP_HOST
+        value: brevo
+      - key: BREVO_API_KEY # Brevo -> SMTP & API -> API Keys
         sync: false
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
-      - key: SMTP_FROM # e.g. MailGuard <no-reply@yourdomain.com>
+      - key: SMTP_FROM # the sender you verified in Brevo, e.g. MailGuard <you@gmail.com>
         sync: false
       # Mobile app sign-in
       - key: APP_REDIRECT_PREFIXES # exp:// lets Expo Go sign in while testing; remove for store-only
