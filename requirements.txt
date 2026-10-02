@@ -12,7 +12,7 @@ dnspython==2.8.0           # >=2.6.1 for CVE-2023-29483 (TuDoor); 2.8.0 closes i
 publicsuffixlist==1.0.2.20260925
 
 # HTTPS (MTA-STS policy fetch)
-urllib3==2.7.0
+urllib3==2.8.0            # 2.8.0 fixes PYSEC-2026-4175, -4176 and -4177
 certifi==2026.7.22
 
 # Database: SQLite by default, Postgres when DATABASE_URL is set
