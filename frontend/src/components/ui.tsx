@@ -114,8 +114,9 @@ export function Reveal({
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, filter: "blur(8px)", ...offset }}
-      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+      // No filter: a filter on an ancestor turns off its glass cards' backdrop blur
+      initial={reduce ? false : { opacity: 0, ...offset }}
+      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
       viewport={{ once: true, amount }}
       transition={{
         type: "spring",
@@ -124,7 +125,6 @@ export function Reveal({
         mass: 0.9,
         delay,
         opacity: { duration: 0.6, delay, ease: EASE },
-        filter: { duration: 0.6, delay, ease: EASE },
       }}
     >
       {children}

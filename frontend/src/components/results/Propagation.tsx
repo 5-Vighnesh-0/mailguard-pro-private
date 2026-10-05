@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Globe2, RefreshCw, ServerCog, XCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import type { PropagationResult, ResolverAnswer } from "../../lib/types";
 import { Badge, Card, Reveal, SplitReveal } from "../ui";
@@ -43,14 +43,17 @@ export default function Propagation({ domain, selector }: { domain: string; sele
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const seq = useRef(0);
+
   const run = useCallback(() => {
+    const id = ++seq.current; // a slower answer for a previous tab must not land
     setLoading(true);
     setError(null);
     api
       .propagation(domain, record, record === "dkim" ? selector ?? "" : "")
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Check failed"))
-      .finally(() => setLoading(false));
+      .then((d) => id === seq.current && setData(d))
+      .catch((e) => id === seq.current && setError(e instanceof ApiError ? e.message : "Check failed"))
+      .finally(() => id === seq.current && setLoading(false));
   }, [domain, record, selector]);
 
   useEffect(() => {

@@ -119,7 +119,7 @@ export default function Verdict() {
 
   if (!v) return <Navigate to="/message" replace />;
 
-  const meta = VERDICTS[v.verdict];
+  const meta = VERDICTS[v.verdict] ?? VERDICTS.CAUTION; // a verdict the backend adds later
   const risk = Math.round(v.spam_score);
   const p = v.parsed;
   const ad = v.auth_details;

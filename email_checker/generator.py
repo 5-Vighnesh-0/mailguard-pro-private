@@ -142,8 +142,11 @@ def _dmarc_record(domain: str, results: dict) -> dict | None:
 
     tags = dict(a.get("tags", {}))
     policy = a.get("policy", "none")
-    nxt = {"none": "quarantine", "quarantine": "reject"}.get(policy, "reject")
     notes = []
+    if any(i.get("type") == "multiple_dmarc_records" for i in dmarc.get("issues", [])):
+        policy = tags.get("p", "none").lower()  # effective policy is "none" while duplicates exist; don't plan from that
+        notes.append("Delete the other DMARC record(s); only one may exist.")
+    nxt = {"none": "quarantine", "quarantine": "reject"}.get(policy, "reject")
     if policy != "reject":
         notes.append(f"Next rollout stage: p={policy} → p={nxt}. Only apply once reports show all legitimate mail passing.")
     tags["p"] = nxt

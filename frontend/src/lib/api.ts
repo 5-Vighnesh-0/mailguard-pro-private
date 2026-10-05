@@ -28,6 +28,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const msg = (body as { error?: string } | null)?.error ?? `Request failed (${res.status})`;
     throw new ApiError(msg, res.status);
   }
+  if (body === null || typeof body !== "object") {
+    throw new ApiError("The server sent an unexpected response. Please try again.", res.status);
+  }
   return body as T;
 }
 

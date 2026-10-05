@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { BellRing, CheckCircle2, Loader2, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { api, ApiError } from "../../lib/api";
 import { useLenis } from "../SmoothScroll";
 
@@ -41,7 +42,9 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
     }
   };
 
-  return (
+  // Portal to <body>: rendered inside the glass header, Firefox confines a
+  // position:fixed overlay to the card's box (backdrop-filter makes it the containing block)
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/55 px-4 pt-[16vh] backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
@@ -104,6 +107,7 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

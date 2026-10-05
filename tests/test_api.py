@@ -78,3 +78,28 @@ def test_keyed_api_disabled_without_keys(client, monkeypatch):
 
     monkeypatch.setattr(auth, "API_KEYS", "")
     assert client.get("/api/check/example.com", headers={"X-API-Key": "a", "X-API-Secret": "b"}).status_code == 401
+
+
+def test_cold_benchmark_does_not_block(client, monkeypatch):
+    import threading
+
+    gate = threading.Event()
+
+    def slow_build():
+        gate.wait(5)
+        return {"generated_at": 1, "elapsed_seconds": 0, "domains": []}
+
+    monkeypatch.setattr(app_module, "_run_benchmark", slow_build)
+    monkeypatch.setattr(app_module, "_last_benchmark", None, raising=False)
+    app_module.benchmark_cache.clear()
+    t = time.monotonic()
+    r = client.get("/api/benchmark")
+    assert time.monotonic() - t < 1 and r.status_code == 503 and r.headers["Retry-After"] == "60"
+    gate.set()
+    for _ in range(50):
+        r = client.get("/api/benchmark")
+        if r.status_code == 200:
+            break
+        time.sleep(0.05)
+    assert r.status_code == 200 and r.get_json()["domains"] == []
+    app_module.benchmark_cache.clear()  # don't leak the stub into later tests

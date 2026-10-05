@@ -98,9 +98,6 @@ app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # 1 MB request bodies
 # Initialize rate limiter
 limiter.init_app(app)
 
-# Thread pool for concurrent analysis
-executor = ThreadPoolExecutor(max_workers=10)
-
 # Separate pool for benchmark fan-out so it never starves request analyzers
 benchmark_executor = ThreadPoolExecutor(max_workers=6)
 
@@ -168,10 +165,10 @@ def add_security_headers(response):
 # ============================================
 
 
-async def _run_in_thread(func, *args):
+async def _run_in_thread(pool, func, *args):
     """Run a synchronous function in a thread pool."""
     loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(executor, func, *args)
+    return await loop.run_in_executor(pool, func, *args)
 
 
 async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
@@ -190,7 +187,18 @@ async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
         "ptr": lambda: analyze_ptr(domain),
     }
     started = time.monotonic()
-    tasks = {name: asyncio.create_task(_run_in_thread(run)) for name, run in runners.items()}
+    # Fresh threads per scan: an analyzer that blows the deadline keeps its
+    # thread until its own I/O times out, and in a shared pool a few slow
+    # (or hostile) domains would starve every other scan.
+    pool = ThreadPoolExecutor(max_workers=len(runners))
+    try:
+        return await _scan_with(pool, runners, domain, started)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+async def _scan_with(pool, runners: dict, domain: str, started: float) -> dict:
+    tasks = {name: asyncio.create_task(_run_in_thread(pool, run)) for name, run in runners.items()}
 
     # One slow analyzer (an unresponsive MTA-STS host, a DNS server that
     # drops packets) must not hold the whole report hostage
@@ -203,7 +211,7 @@ async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
     retry = [n for n, r in results.items() if r["analysis"].get("error") and not r["analysis"].get("timed_out")]
     remaining = SCAN_DEADLINE - (time.monotonic() - started)
     if retry and remaining > 1:
-        again = {name: asyncio.create_task(_run_in_thread(runners[name])) for name in retry}
+        again = {name: asyncio.create_task(_run_in_thread(pool, runners[name])) for name in retry}
         await asyncio.wait(again.values(), timeout=remaining)
         for name, task in again.items():
             second = _task_result(name, task, domain)
@@ -604,18 +612,36 @@ def _safe_benchmark_row(domain: str):
         return None
 
 
+_last_benchmark = None  # last good copy, served while a refresh runs
+
+
+def _build_benchmark():
+    global _last_benchmark
+    try:
+        data = _run_benchmark()
+        benchmark_cache.set("latest", data)
+        _last_benchmark = data
+    finally:
+        _benchmark_lock.release()
+
+
 @app.route("/api/benchmark")
 @limiter.limit("30 per minute")
 def api_benchmark():
-    """Live benchmark of well-known domains (cached for 6 hours)."""
+    """Live benchmark of well-known domains (cached for 6 hours, rebuilt in the background)."""
     data = benchmark_cache.get("latest")
-    if data is None:
-        with _benchmark_lock:
-            data = benchmark_cache.get("latest")  # another thread may have built it
-            if data is None:
-                data = _run_benchmark()
-                benchmark_cache.set("latest", data)
-    return jsonify(data)
+    if data is not None:
+        return jsonify(data)
+    # One background build at a time; requests never wait the ~80s it takes
+    if _benchmark_lock.acquire(blocking=False):
+        try:
+            threading.Thread(target=_build_benchmark, daemon=True).start()
+        except BaseException:
+            _benchmark_lock.release()
+            raise
+    if _last_benchmark is not None:
+        return jsonify(_last_benchmark)
+    return (*_json_error("The benchmark is being built. Try again in a minute.", 503), {"Retry-After": "60"})
 
 
 # Records the propagation check may look up, relative to the domain

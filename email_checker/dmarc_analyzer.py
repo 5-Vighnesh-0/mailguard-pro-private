@@ -305,6 +305,9 @@ def analyze_dmarc(domain: str) -> dict:
             }
         )
 
+    if len(dmarc_records) > 1:
+        effective_policy = "none"  # RFC 7489 §6.6.3: receivers then apply no policy
+
     result["analysis"] = {
         "policy": effective_policy,
         "policy_domain": policy_domain,

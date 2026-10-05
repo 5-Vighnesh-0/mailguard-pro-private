@@ -1440,7 +1440,7 @@ export default function Results() {
   if (!data) return <Scanning domain={d} />;
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-8 sm:px-6 lg:px-12">
+    <div key={data.domain} className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-8 sm:px-6 lg:px-12">
       <Header report={data} onRescan={rescan} rescanning={loading} />
       {error && <p className="mt-3 text-center text-[13px] text-fail-ink">Rescan failed: {error.message}</p>}
 

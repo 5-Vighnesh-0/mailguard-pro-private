@@ -14,6 +14,7 @@ a second DNS answer can't redirect it. Redirects are never followed
 import ipaddress
 import logging
 import socket
+import time
 
 import certifi
 import urllib3
@@ -23,6 +24,21 @@ logger = logging.getLogger(__name__)
 
 MAX_POLICY_BYTES = 64 * 1024
 FETCH_TIMEOUT = 5.0
+
+
+def read_capped(resp, limit: int, seconds: float) -> bytes:
+    """Read up to limit+1 bytes within `seconds` in total. urllib3's read timeout
+    is per socket read, so a host dribbling a byte at a time would otherwise
+    hold the thread for hours."""
+    deadline = time.monotonic() + seconds
+    buf = bytearray()
+    while chunk := resp.read1(8192, decode_content=True):  # read1 returns what's there, no blocking to fill 8192
+        buf += chunk
+        if len(buf) > limit:
+            break
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"body not received within {seconds:g}s")
+    return bytes(buf)
 POLICY_PATH = "/.well-known/mta-sts.txt"
 
 
@@ -129,7 +145,10 @@ def fetch_policy(domain: str):
         if resp.status != 200:
             return None, "policy_fetch_failed", f"https://{host}{POLICY_PATH} returned HTTP {resp.status}."
         ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        body = resp.read(MAX_POLICY_BYTES + 1, decode_content=True)
+        try:
+            body = read_capped(resp, MAX_POLICY_BYTES, FETCH_TIMEOUT * 2)
+        except Exception as e:
+            return None, "policy_fetch_failed", f"Couldn't fetch https://{host}{POLICY_PATH}: {e}"
         if len(body) > MAX_POLICY_BYTES:
             return None, "policy_too_large", "Policy file is larger than 64 KB."
         if ctype != "text/plain":

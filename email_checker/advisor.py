@@ -122,7 +122,10 @@ def generate_fix_advice(issue: dict) -> str:
 
 
 def generate_rollout_plan(dmarc_result: dict) -> list:
-    policy = dmarc_result.get("analysis", {}).get("policy", "none")
+    analysis = dmarc_result.get("analysis", {})
+    policy = analysis.get("policy", "none")
+    if any(i.get("type") == "multiple_dmarc_records" for i in dmarc_result.get("issues", [])):
+        policy = analysis.get("tags", {}).get("p", "none").lower()  # declared, not the effective "none" from duplicates
 
     plan = []
 
