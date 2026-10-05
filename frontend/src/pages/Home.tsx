@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DomainSearch from "../components/DomainSearch";
 import { HeroLayerStack, LAYERS, LayerStack } from "../components/LayerStack";
-import { Badge, Card, CopyButton, CountUp, Reveal, SplitReveal } from "../components/ui";
+import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, SplitReveal, Tilt } from "../components/ui";
 import { SNAPSHOT, SNAPSHOT_DATE, SNAPSHOT_MEDIAN_MS } from "../data/scanSnapshot";
 import { api } from "../lib/api";
 import { gradeTone, toneHex, toneText, type Tone } from "../lib/format";
@@ -103,6 +103,7 @@ function InspectionDemo() {
   const [active, setActive] = useState(0);
   const d = DEMOS[active];
   return (
+    <Tilt max={4}>
     <Card className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:p-8">
       <div className="flex flex-col gap-1" role="tablist" aria-label="Protocols">
         {DEMOS.map((demo, i) => {
@@ -180,6 +181,7 @@ function InspectionDemo() {
         </AnimatePresence>
       </div>
     </Card>
+    </Tilt>
   );
 }
 
@@ -418,15 +420,17 @@ export default function Home() {
       {/* Hero */}
       <motion.section ref={hero.ref} style={hero.style} className="relative grid origin-top items-center gap-4 pb-16 pt-14 text-center will-change-transform sm:pt-20 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:gap-8 lg:pb-24 lg:pt-10 lg:text-left">
         <div>
-        <motion.h1
-          className="mx-auto max-w-4xl text-balance font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[60px] lg:mx-0 lg:text-[72px] xl:text-[84px]"
-          initial={{ opacity: 0, y: 18, filter: "blur(8px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <span className="text-white">Is your domain </span>
-          <span className="text-violet-soft">actually protected?</span>
-        </motion.h1>
+        {/* Letters flip up in 3D; .split-flip adds the glint on the violet phrase (index.css) */}
+        <h1 className="split-flip mx-auto max-w-4xl text-balance font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[60px] lg:mx-0 lg:text-[72px] xl:text-[84px]">
+          <RiseText
+            by="char"
+            flip
+            parts={[
+              ["Is your domain ", "text-white"],
+              ["actually protected?", "text-violet-soft"],
+            ]}
+          />
+        </h1>
 
         <motion.p
           className="mx-auto mt-6 max-w-2xl text-[16px] leading-relaxed text-ink-muted sm:text-[17px] lg:mx-0 lg:max-w-xl"
@@ -443,7 +447,7 @@ export default function Home() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
         >
-          <DomainSearch autoFocus />
+          <DomainSearch autoFocus magnetic />
         </motion.div>
 
         <motion.p
@@ -491,6 +495,7 @@ export default function Home() {
       {/* API strip */}
       <section className="mt-10">
         <Reveal>
+          <Tilt>
           <Card className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-4">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-violet-soft">
@@ -508,6 +513,7 @@ export default function Home() {
               <CopyButton text={apiExample} label="Copy curl" className="shrink-0 border border-white/10" />
             </div>
           </Card>
+          </Tilt>
         </Reveal>
       </section>
 

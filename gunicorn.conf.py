@@ -5,7 +5,7 @@ import os
 bind = f"0.0.0.0:{os.getenv('PORT', '5002')}"
 workers = int(os.getenv("WEB_CONCURRENCY", "4"))
 worker_class = "sync"
-threads = 2
+threads = 8  # I/O-bound: scans mostly wait on DNS, so more threads cost little memory
 timeout = 120
 graceful_timeout = 30
 # stdout/stderr: the platform (Docker, Render, Fly...) collects and rotates them.

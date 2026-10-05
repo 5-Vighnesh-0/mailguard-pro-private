@@ -3,7 +3,7 @@
 /* Tokens from the Stitch "Modern Dark Glassmorphic Security" design system */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-void: #0a0a0f;
@@ -240,6 +240,42 @@
   }
 
   .scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }
+
+  /* RiseText (components/ui): on the home hero the violet phrase gets a glint
+     that sweeps across its letters every few seconds (--i is the letter's
+     place in the headline) */
+  .split-flip .text-violet-soft .rise-piece {
+    animation: char-glint 5s ease-in-out calc(1.8s + var(--i) * 45ms) infinite;
+  }
+  /* Gradient text (background-clip) doesn't paint through the words' own
+     boxes, so each word (and letter) carries the gradient itself */
+  :is(.text-gradient, .text-hero) :is(.rise-word, .rise-piece) {
+    background: inherit;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  /* StringTune writes --magnetic-x/y in px; `translate` composes with .btn's
+     hover/press transform. The glow grows as the cursor closes in. */
+  .btn-magnetic {
+    translate: calc(var(--magnetic-x, 0) * 1px) calc(var(--magnetic-y, 0) * 1px);
+    box-shadow: 0 0 calc(20px + (var(--magnetic-x, 0) * var(--magnetic-x, 0) + var(--magnetic-y, 0) * var(--magnetic-y, 0)) * 0.12px) rgb(108 99 255 / 0.55);
+  }
+  /* Inside the search capsule the button is clamped to its padding (it clips);
+     its label travels further inside it instead. */
+  .search-inner .btn-magnetic {
+    translate: clamp(-14px, calc(var(--magnetic-x, 0) * 1px), 5px) clamp(-5px, calc(var(--magnetic-y, 0) * 1px), 5px);
+  }
+  .btn-magnetic-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    translate: calc(var(--magnetic-x, 0) * 0.5px) calc(var(--magnetic-y, 0) * 0.5px);
+  }
+}
+
+@keyframes char-glint {
+  0%, 10%, 100% { color: inherit; text-shadow: none; }
+  5% { color: #fff; text-shadow: 0 0 18px rgb(196 192 255 / 0.9), 0 0 2px #fff; }
 }
 
 @media (prefers-reduced-motion: reduce) {

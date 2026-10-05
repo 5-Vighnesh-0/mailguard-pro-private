@@ -12,7 +12,14 @@ import Home from "./pages/Home";
 // Reload once to pick up the new build instead of showing a blank page.
 function lazyPage<T extends ComponentType>(load: () => Promise<{ default: T }>) {
   return lazy(() =>
-    load().catch((err) => {
+    load().then((m) => {
+      try {
+        sessionStorage.removeItem("mg-chunk-reload");
+      } catch {
+        /* storage blocked */
+      }
+      return m;
+    }).catch((err) => {
       try {
         if (!sessionStorage.getItem("mg-chunk-reload")) {
           sessionStorage.setItem("mg-chunk-reload", "1");
@@ -96,13 +103,6 @@ function PageFallback() {
 export default function App() {
   const location = useLocation();
   usePrefetchPages();
-  useEffect(() => {
-    try {
-      sessionStorage.removeItem("mg-chunk-reload");
-    } catch {
-      /* storage blocked */
-    }
-  }, [location.pathname]);
   // Results for different domains share one page instance key so rescans don't remount.
   const key = location.pathname.split("/")[1] || "home";
 

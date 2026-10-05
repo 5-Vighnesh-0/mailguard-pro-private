@@ -2,11 +2,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowRight, BookOpen, CheckSquare, ExternalLink, Info, Play, Search, ShieldCheck, Square, Terminal, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Badge, Card, CopyButton, Reveal, SplitReveal } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal } from "../components/ui";
 import { PROTOCOLS, type Protocol, type TokenKind } from "../data/protocols";
 import { toneText, type Tone } from "../lib/format";
 import { lintDmarc, lintSpf, type Lint } from "../lib/recordLint";
 import { scrollToY, useLenis } from "../components/SmoothScroll";
+import { magnetic } from "../lib/stringTune";
 import { usePageTitle } from "../lib/usePageTitle";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -80,7 +81,7 @@ function Playground({ protocol }: { protocol: Protocol }) {
         }}
       >
         <input value={value} onChange={(e) => setValue(e.target.value)} spellCheck={false} className="input h-11 px-3 font-mono text-[13px]" aria-label={`${protocol.short} record`} />
-        <button className="btn btn-primary h-11 px-5 text-[13px]">
+        <button {...magnetic} className="btn btn-primary btn-magnetic h-11 px-5 text-[13px]">
           <Play className="h-4 w-4" /> Check
         </button>
       </form>
@@ -136,16 +137,9 @@ export default function Learn() {
       </div>
       <section className="mt-5 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <motion.h1
-            initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.7, ease: EASE }}
-            className="font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]"
-          >
-            <span className="text-hero">Email authentication</span>
-            <br />
-            <span className="text-gradient">reference</span>
-          </motion.h1>
+          <h1 className="split-rise font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]">
+            <RiseText parts={[["Email authentication \n", "text-hero"], ["reference", "text-gradient"]]} />
+          </h1>
           <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Plain-English explanations, record syntax, common mistakes and rollout checklists for every protocol MailGuard checks.</p>
         </div>
         <div className="glass flex items-center gap-3 rounded-2xl px-4 py-3">

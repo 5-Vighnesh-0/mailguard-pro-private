@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowRight, ArrowUpDown, BarChart3, Braces, Download, FlaskConical, KeyRound, Lock, Search, ServerCog, ShieldCheck, Stamp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, Skeleton, SplitReveal, stagger } from "../components/ui";
+import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, stagger } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { dmarcTone, downloadFile, gradeTone, initials, scoreTone, timeAgo, toCsv, toneText } from "../lib/format";
 import type { BenchmarkData, BenchmarkRow, Grade } from "../lib/types";
@@ -155,16 +155,9 @@ export default function Benchmark() {
             </span>
             <span className="label-tech text-ink-dim">RFC 7208 / 7489 / 8460</span>
           </div>
-          <motion.h1
-            initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
-          >
-            <span className="text-hero">How the </span>
-            <span className="text-gradient">top 20 domains</span>
-            <span className="text-hero"> score</span>
-          </motion.h1>
+          <h1 className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
+            <RiseText parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
+          </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Live results from the same engine that scans your domain: SPF lookup depth, DMARC enforcement, DKIM key strength, DNSSEC and more. Refreshed every 6 hours.
           </p>

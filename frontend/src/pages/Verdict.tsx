@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { AlertTriangle, Braces, ChevronRight, Copy, FileSearch, FileWarning, Globe, Link2Off, PlusCircle, ShieldAlert, ShieldCheck, Terminal, UserX } from "lucide-react";
 import { useMemo } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Badge, Card, CopyButton, CountUp, Reveal, ScoreRing, stagger, useToast } from "../components/ui";
+import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, ScoreRing, stagger, useToast } from "../components/ui";
 import { looksLikeDomain } from "../lib/api";
 import { copyText, downloadFile, severityTone, toneText, type Tone } from "../lib/format";
 import type { EmailVerdict, Severity } from "../lib/types";
@@ -119,7 +119,7 @@ export default function Verdict() {
 
   if (!v) return <Navigate to="/message" replace />;
 
-  const meta = VERDICTS[v.verdict];
+  const meta = VERDICTS[v.verdict] ?? VERDICTS.CAUTION; // a verdict the backend adds later
   const risk = Math.round(v.spam_score);
   const p = v.parsed;
   const ad = v.auth_details;
@@ -197,7 +197,9 @@ export default function Verdict() {
                 </Badge>
                 <Badge tone="neutral">Score {risk}/100</Badge>
               </div>
-              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight text-white sm:text-[40px] sm:leading-[1.1]">{meta.title}</h1>
+              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight text-white sm:text-[40px] sm:leading-[1.1]">
+                <RiseText text={meta.title} />
+              </h1>
               <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">{meta.blurb}</p>
               <div className="mt-6 inline-flex max-w-full items-start gap-2 rounded-xl border border-white/[0.06] bg-black/30 px-4 py-3 text-[13.5px]">
                 <ShieldCheck className={`mt-0.5 h-4 w-4 shrink-0 ${toneText[meta.tone]}`} />

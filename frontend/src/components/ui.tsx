@@ -1,6 +1,6 @@
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { animate, motion, useInView, useMotionTemplate, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { Check, Copy } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { copyText, toneClasses, toneHex, type Tone } from "../lib/format";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -33,6 +33,49 @@ export function Badge({
 
 export function Card({ children, className = "", hover = false }: { children: ReactNode; className?: string; hover?: boolean }) {
   return <div className={`glass rounded-3xl ${hover ? "glass-hover" : ""} ${className}`}>{children}</div>;
+}
+
+/* ---------- Tilt ---------- */
+
+/**
+ * Leans its child toward a mouse cursor in 3D, with a soft glare that follows
+ * it. Mouse only (touch and pen scroll the page instead); off for reduced motion.
+ */
+export function Tilt({ children, max = 6, className = "" }: { children: ReactNode; max?: number; className?: string }) {
+  const reduce = useReducedMotion();
+  const spring = { stiffness: 160, damping: 18, mass: 0.6 };
+  const rotateX = useSpring(0, spring);
+  const rotateY = useSpring(0, spring);
+  const gx = useMotionValue(50);
+  const gy = useMotionValue(50);
+  const glareOpacity = useSpring(0, spring);
+  const glare = useMotionTemplate`radial-gradient(520px circle at ${gx}% ${gy}%, rgb(196 192 255 / 0.13), transparent 60%)`;
+  if (reduce) return <div className={className}>{children}</div>;
+  return (
+    <motion.div
+      className={`relative ${className}`}
+      style={{ rotateX, rotateY, transformPerspective: 1400 }}
+      onPointerMove={(e) => {
+        if (e.pointerType !== "mouse") return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width;
+        const py = (e.clientY - r.top) / r.height;
+        rotateY.set((px - 0.5) * 2 * max);
+        rotateX.set((0.5 - py) * 2 * max);
+        gx.set(px * 100);
+        gy.set(py * 100);
+        glareOpacity.set(1);
+      }}
+      onPointerLeave={() => {
+        rotateX.set(0);
+        rotateY.set(0);
+        glareOpacity.set(0);
+      }}
+    >
+      {children}
+      <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ background: glare, opacity: glareOpacity, borderRadius: "1.5rem" }} />
+    </motion.div>
+  );
 }
 
 /* ---------- Reveal on scroll ---------- */
@@ -71,8 +114,9 @@ export function Reveal({
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, filter: "blur(8px)", ...offset }}
-      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+      // No filter: a filter on an ancestor turns off its glass cards' backdrop blur
+      initial={reduce ? false : { opacity: 0, ...offset }}
+      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
       viewport={{ once: true, amount }}
       transition={{
         type: "spring",
@@ -81,7 +125,6 @@ export function Reveal({
         mass: 0.9,
         delay,
         opacity: { duration: 0.6, delay, ease: EASE },
-        filter: { duration: 0.6, delay, ease: EASE },
       }}
     >
       {children}
@@ -117,6 +160,76 @@ export function SplitReveal({ text, className = "", wordClassName = "", delay = 
         </span>
       ))}
     </motion.span>
+  );
+}
+
+type RisePart = string | [text: string, className: string];
+
+const RISE = {
+  hidden: { opacity: 0, y: "0.9em", rotate: 8, scale: 0.9 },
+  shown: { opacity: 1, y: 0, rotate: 0, scale: 1 },
+  ease: [0.34, 1.45, 0.64, 1] as const,
+  duration: 1.1,
+};
+const FLIP = {
+  hidden: { opacity: 0, y: "0.25em", rotateX: -100 },
+  shown: { opacity: 1, y: 0, rotateX: 0 },
+  ease: [0.2, 1.5, 0.4, 1] as const,
+  duration: 0.9,
+};
+
+/**
+ * Headline reveal: words (or letters) spring up one after another. Pass
+ * `parts` for multi-colour headings, e.g. [["Is your ", "text-white"],
+ * ["domain", "text-gradient"]]; "\n" in the text is a line break. by="char"
+ * staggers letters (flip turns them up out of the baseline in 3D). Spaces stay
+ * real text, so lines wrap normally at any width, and new text replays it.
+ */
+export function RiseText({ text, parts, by = "word", flip = false }: { text?: string; parts?: RisePart[]; by?: "word" | "char"; flip?: boolean }) {
+  const segs = (parts ?? [text ?? ""]).map((p) => (typeof p === "string" ? ([p, ""] as const) : p));
+  const full = segs.map(([t]) => t).join("");
+  const v = flip ? FLIP : RISE;
+  // Every word, letter and gap advances the clock, so each new word adds a beat.
+  const step = by === "char" ? 0.032 : 0.06;
+  let n = 0;
+  const piece = (content: string, key: number) => {
+    const i = n++;
+    return (
+      <motion.span
+        key={key}
+        className="rise-piece inline-block"
+        style={{ "--i": i, transformOrigin: flip ? "50% 100%" : "0 100%", transformPerspective: flip ? 600 : undefined } as CSSProperties}
+        initial={v.hidden}
+        animate={v.shown}
+        transition={{ duration: v.duration, delay: 0.12 + i * step, ease: v.ease, opacity: { duration: 0.45, delay: 0.12 + i * step } }}
+      >
+        {content}
+      </motion.span>
+    );
+  };
+  return (
+    <span key={full}>
+      <span className="sr-only">{full.replace(/\n/g, " ")}</span>
+      <span aria-hidden>
+        {segs.map(([t, cls], si) => (
+          <span key={si} className={cls}>
+            {t.split(/(\n|\s+)/).filter(Boolean).map((tok, ti) => {
+              if (tok === "\n") return <br key={ti} />;
+              if (/^\s+$/.test(tok)) {
+                n++;
+                return tok;
+              }
+              if (by === "word") return piece(tok, ti);
+              return (
+                <span key={ti} className="rise-word inline-block whitespace-nowrap">
+                  {[...tok].map((c, ci) => piece(c, ci))}
+                </span>
+              );
+            })}
+          </span>
+        ))}
+      </span>
+    </span>
   );
 }
 
