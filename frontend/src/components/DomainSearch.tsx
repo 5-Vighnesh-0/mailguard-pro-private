@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { looksLikeDomain, normalizeDomain } from "../lib/api";
+import { magnetic as magneticAttrs } from "../lib/stringTune";
 
 export const SAMPLE_DOMAINS = ["github.com", "stripe.com", "paypal.com", "amazon.com"];
 
@@ -30,11 +31,14 @@ export default function DomainSearch({
   onSubmitted,
   size = "lg",
   showSamples = true,
+  magnetic = false,
 }: {
   autoFocus?: boolean;
   onSubmitted?: () => void;
   size?: "lg" | "md";
   showSamples?: boolean;
+  /** Button drifts toward a nearby cursor (StringTune). */
+  magnetic?: boolean;
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +129,17 @@ export default function DomainSearch({
               <X className="h-4 w-4" />
             </button>
           )}
-          <button type="submit" disabled={busy} className="btn btn-primary h-full shrink-0 rounded-xl px-4 text-[15px] sm:px-6">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Analyze<span className="hidden sm:inline"> domain</span>
-            <ArrowRight className="h-4 w-4" />
+          <button
+            type="submit"
+            disabled={busy}
+            {...(magnetic && magneticAttrs)}
+            className="btn btn-primary btn-magnetic h-full shrink-0 rounded-xl px-4 text-[15px] sm:px-6"
+          >
+            <span className="btn-magnetic-label">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Analyze<span className="hidden sm:inline"> domain</span>
+              <ArrowRight className="h-4 w-4" />
+            </span>
           </button>
         </div>
       </form>

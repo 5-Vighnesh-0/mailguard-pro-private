@@ -75,15 +75,14 @@ export default function Docs() {
       <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
         <span className="h-1.5 w-1.5 rounded-full bg-violet" /> REST · JSON
       </span>
-      <motion.h1
-        initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className="mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
+      <h1
+        string="split"
+        string-split="word"
+        className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
       >
         <span className="text-hero">MailGuard </span>
         <span className="text-gradient">API</span>
-      </motion.h1>
+      </h1>
       <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Run the same assessment as the web app from scripts, CI pipelines or monitoring. Every response is JSON.</p>
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">

@@ -418,15 +418,15 @@ export default function Home() {
       {/* Hero */}
       <motion.section ref={hero.ref} style={hero.style} className="relative grid origin-top items-center gap-4 pb-16 pt-14 text-center will-change-transform sm:pt-20 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:gap-8 lg:pb-24 lg:pt-10 lg:text-left">
         <div>
-        <motion.h1
-          className="mx-auto max-w-4xl text-balance font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[60px] lg:mx-0 lg:text-[72px] xl:text-[84px]"
-          initial={{ opacity: 0, y: 18, filter: "blur(8px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+        {/* StringTune splits this into words; .split-rise staggers them in (index.css) */}
+        <h1
+          string="split"
+          string-split="word"
+          className="split-rise mx-auto max-w-4xl text-balance font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[60px] lg:mx-0 lg:text-[72px] xl:text-[84px]"
         >
           <span className="text-white">Is your domain </span>
           <span className="text-violet-soft">actually protected?</span>
-        </motion.h1>
+        </h1>
 
         <motion.p
           className="mx-auto mt-6 max-w-2xl text-[16px] leading-relaxed text-ink-muted sm:text-[17px] lg:mx-0 lg:max-w-xl"
@@ -443,7 +443,7 @@ export default function Home() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
         >
-          <DomainSearch autoFocus />
+          <DomainSearch autoFocus magnetic />
         </motion.div>
 
         <motion.p

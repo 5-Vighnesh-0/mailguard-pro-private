@@ -120,6 +120,34 @@ export function SplitReveal({ text, className = "", wordClassName = "", delay = 
   );
 }
 
+/**
+ * Motion twin of the CSS .split-rise headline reveal, for headings whose text
+ * comes from data (StringTune rewrites the DOM, which fights React updates).
+ * by="char" suits single tokens like domain names. New text replays it.
+ */
+export function RiseText({ text, by = "word" }: { text: string; by?: "word" | "char" }) {
+  const parts = by === "char" ? [...text] : text.split(" ");
+  const step = by === "char" ? 0.035 : 0.12;
+  return (
+    <span key={text}>
+      <span className="sr-only">{text}</span>
+      {parts.map((p, i) => (
+        <span key={i} aria-hidden>
+          <motion.span
+            className="inline-block origin-bottom-left"
+            initial={{ opacity: 0, y: "0.9em", rotate: 8, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+            transition={{ duration: 1.1, delay: 0.12 + i * step, ease: [0.34, 1.45, 0.64, 1], opacity: { duration: 0.45, delay: 0.12 + i * step } }}
+          >
+            {p}
+          </motion.span>
+          {by === "word" && i < parts.length - 1 && " "}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Moves content at a different speed than the page while it crosses the viewport. */
 export function Parallax({ children, speed = 0.15, className = "" }: { children: ReactNode; speed?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);

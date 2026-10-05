@@ -21,7 +21,7 @@ import LookupTree from "../components/results/LookupTree";
 import MonitorDialog from "../components/results/MonitorDialog";
 import Propagation from "../components/results/Propagation";
 import SuggestedRecords from "../components/results/SuggestedRecords";
-import { Badge, Bar, Card, CopyButton, CountUp, ErrorPanel, Reveal, ScoreRing, SplitReveal, useToast } from "../components/ui";
+import { Badge, Bar, Card, CopyButton, CountUp, ErrorPanel, Reveal, RiseText, ScoreRing, SplitReveal, useToast } from "../components/ui";
 import {
   copyText,
   dmarcTone,
@@ -78,7 +78,9 @@ function Scanning({ domain }: { domain: string }) {
             <RefreshCw className="h-7 w-7 animate-spin text-violet-soft [animation-duration:2s]" />
           </div>
           <p className="label-tech text-ink-dim">Querying authoritative DNS</p>
-          <h1 className="mt-2 break-all font-mono text-2xl text-white sm:text-3xl">{domain}</h1>
+          <h1 className="mt-2 break-all font-mono text-2xl text-white sm:text-3xl">
+            <RiseText text={domain} by="char" />
+          </h1>
         </div>
         <ul className="relative mt-8 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {SCAN_STEPS.map((s, i) => {
@@ -173,7 +175,9 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5">
           <ShieldCheck className="h-5 w-5 shrink-0 text-violet-soft" />
-          <h1 className="truncate font-mono text-xl text-white sm:text-[28px]">{report.domain}</h1>
+          <h1 className="truncate font-mono text-xl text-white sm:text-[28px]">
+            <RiseText text={report.domain} by="char" />
+          </h1>
         </div>
         <Badge tone="pink" dot>
           Public DNS audit

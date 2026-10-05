@@ -222,7 +222,18 @@ After changing anything in `frontend/src`, repeat step 3.
 
 ### Frontend development (hot reload)
 
-Run the API and the Vite dev server in two terminals:
+On macOS / Linux, one command starts the API and the Vite dev server together
+(run in `mailguard-pro/`, after steps 2 and 3):
+
+```bash
+./dev.sh
+```
+
+Open **http://localhost:5173**. Ctrl+C stops both. It picks the first free
+port from 5002 for the API and points Vite's `/api` proxy at it, and runs
+`npm install` in `frontend/` if `node_modules` is missing.
+
+On Windows, or to run them separately, use two terminals:
 
 ```bash
 python app.py                     # terminal 1, in mailguard-pro/: API on :5002

@@ -3,8 +3,9 @@ import { ArrowRight, ChevronDown, ClipboardPaste, Eraser, FileUp, HelpCircle, Lo
 import { useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, Reveal } from "../components/ui";
-import { HEADER_HELP, SAMPLE_PHISH } from "../data/samples";
+import { HEADER_HELP, SAMPLE_PHISH, SAMPLES } from "../data/samples";
 import { api, ApiError } from "../lib/api";
+import { magnetic } from "../lib/stringTune";
 import { usePageTitle } from "../lib/usePageTitle";
 
 const MAX_BYTES = 256 * 1024;
@@ -16,6 +17,9 @@ export default function MessageCheck() {
   const [error, setError] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // Each click loads the next sample, so repeated clicks show different verdicts
+  const [sampleIdx, setSampleIdx] = useState(0);
+  const nextSample = SAMPLES[sampleIdx];
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const navigate = useNavigate();
@@ -78,22 +82,29 @@ export default function MessageCheck() {
           >
             <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Not stored · Header heuristics · Instant verdict
           </motion.span>
-          <motion.h1
-            initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.7, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
+          <h1
+            string="split"
+            string-split="word"
+            className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
           >
             <span className="text-hero">Check a </span>
             <span className="text-gradient">suspicious message</span>
-          </motion.h1>
+          </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Paste the full raw source, including headers. The message is analyzed in memory and thrown away. We don't store or log it.
           </motion.p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={() => setRaw(SAMPLE_PHISH)}>
-            <Zap className="h-4 w-4 text-pink-soft" /> Load sample phishing message
+          <button
+            className="btn btn-glass h-10 px-4 text-[13px]"
+            title={nextSample.hint}
+            onClick={() => {
+              setRaw(nextSample.raw);
+              setError(null);
+              setSampleIdx((i) => (i + 1) % SAMPLES.length);
+            }}
+          >
+            <Zap className="h-4 w-4 text-pink-soft" /> Load sample: {nextSample.label}
           </button>
           <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
             <HelpCircle className="h-4 w-4 text-violet-soft" /> How do I get raw headers?
@@ -204,7 +215,7 @@ export default function MessageCheck() {
                 e.target.value = "";
               }}
             />
-            <button onClick={analyze} disabled={busy} className="btn h-[52px] px-7 text-[15px] font-semibold text-white shadow-[0_0_28px_rgb(108_99_255_/_0.45)] [background:linear-gradient(120deg,#6c63ff,#8781ff_45%,#f472b6)] hover:brightness-110">
+            <button onClick={analyze} disabled={busy} {...magnetic} className="btn btn-magnetic h-[52px] px-7 text-[15px] font-semibold text-white shadow-[0_0_28px_rgb(108_99_255_/_0.45)] [background:linear-gradient(120deg,#6c63ff,#8781ff_45%,#f472b6)] hover:brightness-110">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
               {busy ? "Analyzing…" : "Analyze message"}
               {!busy && <ArrowRight className="h-4 w-4" />}
