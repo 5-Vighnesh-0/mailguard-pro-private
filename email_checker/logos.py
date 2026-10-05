@@ -8,13 +8,14 @@ the connection pinned to that IP with TLS verifying the hostname. Only
 https, capped sizes, and the image bytes must really be an image.
 """
 
+import time
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 import certifi
 import urllib3
 
-from email_checker.mtasts_analyzer import resolve_public_ip
+from email_checker.mtasts_analyzer import read_capped, resolve_public_ip
 
 TIMEOUT = 4.0
 MAX_HTML = 256 * 1024  # icon links live in <head>; the rest of the page is cut off
@@ -64,7 +65,7 @@ def _get_once(url: str, limit: int, truncate: bool = False):
     try:
         if resp.status in (301, 302, 303, 307, 308):
             return resp.status, urljoin(url, resp.headers.get("Location", "")), b""
-        body = resp.read(limit + 1, decode_content=True)
+        body = read_capped(resp, limit, TIMEOUT * 2)
         if len(body) > limit and not truncate:
             return None
         return resp.status, None, body[:limit]
@@ -122,6 +123,7 @@ def icon_candidates(page_url: str, html: str) -> list:
 
 def find_logo(domain: str):
     """Return (bytes, mime) for the domain's best icon, or None."""
+    deadline = time.monotonic() + 15  # whole lookup; it runs on a request thread
     tried = set()
     candidates = []
     page = fetch(f"https://{domain}/", MAX_HTML, truncate=True)
@@ -132,6 +134,8 @@ def find_logo(domain: str):
         candidates += [f"{root}/apple-touch-icon.png", f"{root}/favicon.ico"]
     candidates += [f"https://{domain}/apple-touch-icon.png", f"https://{domain}/favicon.ico"]
     for url in candidates[:6]:
+        if time.monotonic() > deadline:
+            break
         if url in tried:
             continue
         tried.add(url)

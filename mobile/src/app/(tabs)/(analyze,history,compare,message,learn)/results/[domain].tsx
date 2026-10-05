@@ -14,7 +14,7 @@ import { OffscreenShareCard, useShareReport } from "../../../../components/Share
 import { WatchCard } from "../../../../components/WatchCard";
 import { Card, Heading, PrimaryButton, Tap } from "../../../../components/ui";
 import { useAccount } from "../../../../lib/account";
-import { api, ApiError } from "../../../../lib/api";
+import { api, ApiError, cleanDomain } from "../../../../lib/api";
 import { buildRows, SCAN_STEPS, timeAgo, type CheckRow } from "../../../../lib/checks";
 import { FREE_SCANS, claimScan } from "../../../../lib/gate";
 import { openLearn } from "../../../../lib/nav";
@@ -40,6 +40,7 @@ export default function Results() {
       api.scan(domain, fresh).then(
         (r) => {
           setReport(r);
+          claimScan(r.domain);
           if (!isWeb) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           pushRecent({ domain: r.domain, grade: r.overall.grade, score: r.overall.overall_score, at: r.scanned_at });
           api.history(r.domain).then((h) => setHistory(h.scans)).catch(() => {});
@@ -54,8 +55,9 @@ export default function Results() {
   useEffect(() => {
     if (started.current === domain) return;
     let cancelled = false;
-    claimScan(domain).then((ok) => {
+    claimScan(domain, false).then((ok) => {
       if (cancelled) return;
+      if (!cleanDomain(domain)) return setError("That doesn't look like a domain. Try something like example.com.");
       setLocked(!ok);
       if (ok) {
         started.current = domain;

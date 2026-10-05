@@ -5,11 +5,12 @@ import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { useSyncExternalStore } from "react";
-import { API_URL, api, ApiError, type Account } from "./api";
+import { API_URL, api, ApiError, setOnUnauthorized, type Account } from "./api";
 import { isWeb } from "./theme";
 
 // The session token lives in the Keychain / Keystore; the web build has no secure store.
 const KEY = "mailguard.session";
+const USER_KEY = "mailguard.user"; // last known profile, so offline launches stay signed in
 const store = {
   get: () => (isWeb ? AsyncStorage.getItem(KEY) : SecureStore.getItemAsync(KEY)),
   set: (v: string) => (isWeb ? AsyncStorage.setItem(KEY, v) : SecureStore.setItemAsync(KEY, v)),
@@ -24,6 +25,15 @@ const set = (next: State) => {
   listeners.forEach((l) => l());
 };
 
+const rememberUser = (user: Account) => AsyncStorage.setItem(USER_KEY, JSON.stringify(user)).catch(() => {});
+
+/** Apply a fetched profile unless the user signed out or switched while it was in flight. */
+function applyUser(token: string, user: Account) {
+  if (state.token !== token) return;
+  rememberUser(user);
+  set({ ...state, user });
+}
+
 export const session = () => state;
 
 export function useAccount() {
@@ -37,9 +47,11 @@ export function useAccount() {
 export async function restoreSession() {
   const token = await store.get().catch(() => null);
   if (!token) return set({ ready: true, token: null, user: null });
-  set({ ready: true, token, user: state.user });
+  const cached = await AsyncStorage.getItem(USER_KEY).then((s) => (s ? (JSON.parse(s) as Account) : null)).catch(() => null);
+  set({ ready: true, token, user: state.user ?? cached });
   try {
     const { user } = await api.me(token);
+    rememberUser(user);
     set({ ready: true, token, user });
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) await forget();
@@ -48,6 +60,7 @@ export async function restoreSession() {
 
 async function start(token: string, user: Account) {
   await store.set(token);
+  rememberUser(user);
   set({ ready: true, token, user });
   // Lazy import: recent.ts reads the session, so avoid a cycle at load time
   (await import("./recent")).syncRecent().catch(() => {});
@@ -72,36 +85,46 @@ export async function resetPassword(email: string, code: string, password: strin
 
 export async function verifyEmail(code: string) {
   if (!state.token) return;
-  const { user } = await api.verifyEmail(state.token, code.trim());
-  set({ ...state, user });
+  const token = state.token;
+  const { user } = await api.verifyEmail(token, code.trim());
+  applyUser(token, user);
 }
 
 /** Re-read the account (name, stats, sign-in methods) when the account screen opens. */
 export async function refreshUser() {
   if (!state.token) return;
-  const { user } = await api.me(state.token);
-  set({ ...state, user });
+  const token = state.token;
+  const { user } = await api.me(token);
+  applyUser(token, user);
 }
 
 export async function updateName(name: string) {
   if (!state.token) return;
-  const { user } = await api.updateProfile(state.token, name);
-  set({ ...state, user });
+  const token = state.token;
+  const { user } = await api.updateProfile(token, name);
+  applyUser(token, user);
 }
 
 /** Change, or set for Google/GitHub/Apple-only accounts; other devices are signed out. */
 export async function changePassword(current: string, next: string) {
   if (!state.token) return;
-  const { user } = await api.changePassword(state.token, current, next);
-  set({ ...state, user });
+  const token = state.token;
+  const { user } = await api.changePassword(token, current, next);
+  applyUser(token, user);
 }
 
 export const resendVerification = () => (state.token ? api.sendVerification(state.token) : Promise.resolve());
 
 async function forget() {
   await store.clear().catch(() => {});
+  // History is the signed-in user's; don't hand it to whoever signs in next
+  await AsyncStorage.multiRemove(["mailguard.recent.v2", USER_KEY]).catch(() => {});
   set({ ready: true, token: null, user: null });
 }
+// Only the current token's rejection signs out; a stale request from an old session must not
+setOnUnauthorized((authorization) => {
+  if (authorization === `Bearer ${state.token}`) void forget();
+});
 
 export async function signOut() {
   const token = state.token;

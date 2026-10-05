@@ -15,13 +15,13 @@ export async function freeUsed(): Promise<string[]> {
   }
 }
 
-/** True if this scan may run; signed-out scans of a new domain use up a free slot. */
-export async function claimScan(domain: string): Promise<boolean> {
+/** True if this scan may run. Pass record=false to check without using a slot; record after the scan succeeds. */
+export async function claimScan(domain: string, record = true): Promise<boolean> {
   if (session().user) return true;
   const d = domain.toLowerCase();
   const used = await freeUsed();
   if (used.includes(d)) return true;
   if (used.length >= FREE_SCANS) return false;
-  await AsyncStorage.setItem(KEY, JSON.stringify([...used, d])).catch(() => {});
+  if (record) await AsyncStorage.setItem(KEY, JSON.stringify([...used, d])).catch(() => {});
   return true;
 }

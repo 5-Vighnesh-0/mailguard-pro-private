@@ -100,3 +100,22 @@ def test_brevo_backend_posts_the_message(monkeypatch):
 
     Resp.status = 400
     assert mailer.send_mail("user@example.com", "Hi", "x") is False
+
+
+def test_new_codes_do_not_reset_the_guess_budget(client, monkeypatch):
+    client.post("/api/auth/signup", json={"email": "b@example.com", "password": "long enough"})
+    monkeypatch.setattr(accounts, "CODE_RESEND", 0)
+    client.post("/api/auth/forgot", json={"email": "b@example.com"})
+    wrong = f"{(int(last_code('b@example.com')) + 1) % 10**6:06d}"
+    for _ in range(5):
+        client.post("/api/auth/reset", json={"email": "b@example.com", "code": wrong, "password": "new password"})
+    sent = len([m for m in mailer.outbox if m["To"] == "b@example.com"])
+    client.post("/api/auth/forgot", json={"email": "b@example.com"})  # locked: no dead code gets mailed
+    assert len([m for m in mailer.outbox if m["To"] == "b@example.com"]) == sent
+    r = client.post("/api/auth/reset", json={"email": "b@example.com", "code": last_code("b@example.com"), "password": "new password"})
+    assert r.status_code == 400
+    # positive control: an unlocked account resets fine with a correct code
+    client.post("/api/auth/signup", json={"email": "c@example.com", "password": "long enough"})
+    client.post("/api/auth/forgot", json={"email": "c@example.com"})
+    r = client.post("/api/auth/reset", json={"email": "c@example.com", "code": last_code("c@example.com"), "password": "new password"})
+    assert r.status_code == 200

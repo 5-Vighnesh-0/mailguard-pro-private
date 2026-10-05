@@ -12,6 +12,10 @@ export class ApiError extends Error {
   }
 }
 
+// account.ts registers this so a 401 on a signed-in call signs the app out
+let onUnauthorized: ((authorization: string) => void) | null = null;
+export const setOnUnauthorized = (fn: (authorization: string) => void) => (onUnauthorized = fn);
+
 async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 45000): Promise<T> {
   if (!API_URL) throw new ApiError("This build has no server address. Set EXPO_PUBLIC_API_URL for the build.", 0);
   const controller = new AbortController();
@@ -29,7 +33,10 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 4500
     clearTimeout(timer);
   }
   const body = await res.json().catch(() => null);
+  const authorization = new Headers(init.headers).get("Authorization");
+  if (res.status === 401 && authorization) onUnauthorized?.(authorization);
   if (!res.ok) throw new ApiError(body?.error ?? `Request failed (${res.status}).`, res.status);
+  if (body === null || typeof body !== "object") throw new ApiError("The server sent an unexpected response. Please try again.", res.status);
   return body as T;
 }
 

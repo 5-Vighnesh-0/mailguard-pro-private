@@ -11,6 +11,9 @@ import { color } from "../lib/theme";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
+// expo-router renders this when a route throws
+export { ErrorBoundary } from "expo-router";
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     JetBrainsMono_400Regular,

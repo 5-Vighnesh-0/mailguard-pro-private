@@ -247,13 +247,19 @@ def send_code(email: str, purpose: str) -> None:
     now = int(time.time())
     code = f"{secrets.randbelow(10**6):06d}"
     with connect() as conn:
-        row = conn.execute("SELECT created_at FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose)).fetchone()
+        row = conn.execute("SELECT created_at, attempts FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose)).fetchone()
         if row and now - row["created_at"] < CODE_RESEND:
             return
+        if row and row["attempts"] >= CODE_ATTEMPTS and now - row["created_at"] < 24 * 3600:
+            return  # locked out for the day: don't mail a code that can't work or renew the lock
+        # Wrong guesses carry over to the new code for a day, so asking for
+        # fresh codes doesn't buy an attacker more guesses.
+        # ponytail: one counter, 5 wrong guesses per 24h per email; split per-code/daily budgets if users get locked out
+        attempts = row["attempts"] if row and now - row["created_at"] < 24 * 3600 else 0
         conn.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose))
         conn.execute(
-            "INSERT INTO email_codes (email, purpose, code_hash, created_at, expires_at, attempts) VALUES (?, ?, ?, ?, ?, 0)",
-            (email, purpose, _code_hash(email, purpose, code), now, now + CODE_TTL),
+            "INSERT INTO email_codes (email, purpose, code_hash, created_at, expires_at, attempts) VALUES (?, ?, ?, ?, ?, ?)",
+            (email, purpose, _code_hash(email, purpose, code), now, now + CODE_TTL, attempts),
         )
     subject, body = _SUBJECTS[purpose]
     send_mail(email, subject, body.format(code=code))
