@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Bar, Card, CopyButton, Reveal, Skeleton, useToast } from "../components/ui";
+import { Badge, Bar, Card, CopyButton, Reveal, RiseText, Skeleton, useToast } from "../components/ui";
 import { ApiError, looksLikeDomain, normalizeDomain } from "../lib/api";
 import { copyText, dmarcTone, downloadFile, gradeTone, initials, toCsv, toneText, type Tone } from "../lib/format";
 import type { ScanReport } from "../lib/types";
@@ -206,13 +206,8 @@ export default function Compare() {
           <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
             <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Vendor risk · Side-by-side audit
           </span>
-          <h1
-            string="split"
-            string-split="word"
-            className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
-          >
-            <span className="text-hero">Compare domain </span>
-            <span className="text-gradient">security side by side</span>
+          <h1 className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
+            <RiseText parts={[["Compare domain ", "text-hero"], ["security side by side", "text-gradient"]]} />
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">Compare vendors, benchmark yourself against peers, or check every protocol in one matrix before you approve an integration.</p>
         </div>

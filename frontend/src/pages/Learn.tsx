@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowRight, BookOpen, CheckSquare, ExternalLink, Info, Play, Search, ShieldCheck, Square, Terminal, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Badge, Card, CopyButton, Reveal, SplitReveal } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal } from "../components/ui";
 import { PROTOCOLS, type Protocol, type TokenKind } from "../data/protocols";
 import { toneText, type Tone } from "../lib/format";
 import { lintDmarc, lintSpf, type Lint } from "../lib/recordLint";
@@ -137,14 +137,8 @@ export default function Learn() {
       </div>
       <section className="mt-5 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1
-            string="split"
-            string-split="word"
-            className="split-rise font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]"
-          >
-            <span className="text-hero">Email authentication </span>
-            <br />
-            <span className="text-gradient">reference</span>
+          <h1 className="split-rise font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]">
+            <RiseText parts={[["Email authentication \n", "text-hero"], ["reference", "text-gradient"]]} />
           </h1>
           <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Plain-English explanations, record syntax, common mistakes and rollout checklists for every protocol MailGuard checks.</p>
         </div>

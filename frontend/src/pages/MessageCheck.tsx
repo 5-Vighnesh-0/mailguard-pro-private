@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronDown, ClipboardPaste, Eraser, FileUp, HelpCircle, Loader2, Lock, ShieldCheck, ShieldOff, Zap } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, Reveal } from "../components/ui";
+import { Card, Reveal, RiseText } from "../components/ui";
 import { HEADER_HELP, SAMPLE_PHISH, SAMPLES } from "../data/samples";
 import { api, ApiError } from "../lib/api";
 import { magnetic } from "../lib/stringTune";
@@ -82,13 +82,8 @@ export default function MessageCheck() {
           >
             <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Not stored · Header heuristics · Instant verdict
           </motion.span>
-          <h1
-            string="split"
-            string-split="word"
-            className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
-          >
-            <span className="text-hero">Check a </span>
-            <span className="text-gradient">suspicious message</span>
+          <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
+            <RiseText parts={[["Check a ", "text-hero"], ["suspicious message", "text-gradient"]]} />
           </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Paste the full raw source, including headers. The message is analyzed in memory and thrown away. We don't store or log it.

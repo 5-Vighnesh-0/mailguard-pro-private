@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { KeyRound, Timer } from "lucide-react";
 import { useState } from "react";
-import { Badge, Card, CopyButton, Reveal } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText } from "../components/ui";
 import { usePageTitle } from "../lib/usePageTitle";
 
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://your-host";
@@ -75,13 +75,8 @@ export default function Docs() {
       <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
         <span className="h-1.5 w-1.5 rounded-full bg-violet" /> REST · JSON
       </span>
-      <h1
-        string="split"
-        string-split="word"
-        className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]"
-      >
-        <span className="text-hero">MailGuard </span>
-        <span className="text-gradient">API</span>
+      <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
+        <RiseText parts={[["MailGuard ", "text-hero"], ["API", "text-gradient"]]} />
       </h1>
       <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Run the same assessment as the web app from scripts, CI pipelines or monitoring. Every response is JSON.</p>
 
