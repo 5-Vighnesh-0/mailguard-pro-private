@@ -328,8 +328,8 @@ export function Bar({ pct, tone, className = "h-1.5", delay = 0 }: { pct: number
     <div className={`w-full overflow-hidden rounded-full bg-white/[0.06] ${className}`}>
       {/* Same units on both ends: animating 0 (px) → "0%" can jump to full width */}
       <motion.div
-        className="h-full rounded-full"
-        style={{ background: `linear-gradient(90deg, ${toneHex[tone]}bb, ${toneHex[tone]})`, boxShadow: pct > 0 ? `0 0 12px ${toneHex[tone]}55` : "none" }}
+        className="h-full rounded-full print:!w-(--pct)"
+        style={{ "--pct": `${Math.max(0, Math.min(100, pct))}%`, background: `linear-gradient(90deg, ${toneHex[tone]}bb, ${toneHex[tone]})`, boxShadow: pct > 0 ? `0 0 12px ${toneHex[tone]}55` : "none" } as CSSProperties}
         initial={{ width: "0%" }}
         whileInView={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
         viewport={{ once: true }}
@@ -376,7 +376,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex flex-col items-center gap-2 px-4" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex flex-col items-center gap-2 px-4 print:hidden" aria-live="polite">
         {items.map((t) => (
           <motion.div
             key={t.id}
@@ -411,7 +411,7 @@ export function CopyButton({ text, label = "Copy", toast, className = "" }: { te
           setTimeout(() => setDone(false), 1500);
         }
       }}
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 label-tech text-ink-muted transition-colors hover:bg-white/5 hover:text-white ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 label-tech text-ink-muted transition-colors hover:bg-white/5 hover:text-white print:hidden ${className}`}
     >
       {done ? <Check className="h-3.5 w-3.5 text-pass" /> : <Copy className="h-3.5 w-3.5" />}
       {label}

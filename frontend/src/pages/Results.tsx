@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   Route,
   Share2,
   ShieldCheck,
+  GripHorizontal,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -21,7 +22,8 @@ import LookupTree from "../components/results/LookupTree";
 import MonitorDialog from "../components/results/MonitorDialog";
 import Propagation from "../components/results/Propagation";
 import SuggestedRecords from "../components/results/SuggestedRecords";
-import { Badge, Bar, Card, CopyButton, CountUp, ErrorPanel, Reveal, RiseText, ScoreRing, SplitReveal, useToast } from "../components/ui";
+import { useSectionOrder } from "../lib/sectionOrder";
+import { Badge, Bar, Card, CopyButton, CountUp, ErrorPanel, Reveal, RiseText, ScoreRing, SplitReveal, Tilt, useToast } from "../components/ui";
 import {
   copyText,
   dmarcTone,
@@ -160,6 +162,16 @@ function ExportMenu({ report }: { report: ScanReport }) {
             >
               Fix list (CSV)
             </button>
+            <button
+              role="menuitem"
+              className="w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
+              onClick={() => {
+                setOpen(false);
+                setTimeout(() => window.print(), 50); // let the menu close first
+              }}
+            >
+              PDF report (print)
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -167,11 +179,109 @@ function ExportMenu({ report }: { report: ScanReport }) {
   );
 }
 
+const scannedOn = (r: ScanReport) =>
+  `${new Date(r.scanned_at * 1000).toLocaleString()} via ${r.resolver?.mode === "public" ? r.resolver.providers.join(", ") || "public resolvers" : "the server's DNS resolver"}`;
+
+/** PDF report page 1 (print only): what this is, when it was taken, and what matters most. */
+function PrintSummary({ report }: { report: ScanReport }) {
+  const o = report.overall;
+  const posture = postureLabel(o.grade);
+  const sev = report.severity_counts;
+  const top = report.recommendations.slice(0, 3);
+  return (
+    <div className="hidden print:block print:break-after-page">
+      <p className="label-tech">MailGuard Pro · Email authentication report</p>
+      <p className="mt-2 font-display text-[28px] font-bold">
+        {report.domain} · {o.overall_score}/100 ({o.grade})
+      </p>
+      <p className="text-[12px]">Scanned {scannedOn(report)}</p>
+
+      <h2 className="mt-10 font-display text-[20px] font-semibold">Executive summary</h2>
+      <p className="mt-2 text-[14px] leading-relaxed">
+        <b>{posture.label}.</b> {posture.blurb}
+      </p>
+      <p className="mt-2 text-[13px]">
+        {sev.critical} critical · {sev.high} high · {sev.medium} medium · {sev.low} low-severity issues in the 11 checks.
+      </p>
+      {o.caps.length > 0 && (
+        <p className="mt-2 text-[13px]">
+          The grade is capped at {Math.min(...o.caps.map((c) => c.max))}: {o.caps.map((c) => c.reason).join(" ")}
+        </p>
+      )}
+
+      <h3 className="mt-8 label-tech">Top risks</h3>
+      {top.length ? (
+        <ol data-testid="print-top-risks" className="mt-2 list-decimal space-y-2 pl-5 text-[13.5px]">
+          {top.map((r, i) => (
+            <li key={i}>
+              {r.description} <span className="text-ink-dim">({r.severity}, {r.effort} to fix)</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-2 text-[13.5px]">No issues found. This domain passes every check MailGuard runs.</p>
+      )}
+      <p className="mt-8 text-[12px] text-ink-dim">
+        The pages that follow cover the score breakdown, every fix with the exact DNS record to publish, a DMARC rollout plan, suggested records,
+        protocol-by-protocol detail, and how the score is calculated.
+      </p>
+    </div>
+  );
+}
+
+/** PDF report appendix (print only): how to read the score. */
+function PrintAppendix({ report }: { report: ScanReport }) {
+  const o = report.overall;
+  return (
+    <section className="hidden print:block print:break-before-page">
+      <h2 className="font-display text-[22px] font-semibold">How the score works</h2>
+      <p className="mt-2 text-[13px] leading-relaxed">
+        Each check earns points up to its weight. A check that couldn't be completed is left out and its weight is shared across the others, so a
+        network error never lowers the grade. Some serious gaps cap the grade whatever the points add up to.
+      </p>
+      <table className="mt-4 w-full text-left text-[12.5px]">
+        <thead>
+          <tr className="label-tech">
+            <th className="py-1">Check</th>
+            <th className="py-1">Points</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(o.components).map(([k, c]) => (
+            <tr key={k} className="border-t border-white/[0.08]">
+              <td className="py-1 font-mono uppercase">{k}</td>
+              <td className="py-1 font-mono">
+                {c.score} / {c.max_score}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-4 text-[13px]">Grades: A 90–100 · B 80–89 · C 70–79 · D 60–69 · F below 60</p>
+      {o.caps.length > 0 && (
+        <ul className="mt-2 list-disc pl-5 text-[13px]">
+          {o.caps.map((c) => (
+            <li key={c.id}>
+              Capped at {c.max}: {c.reason}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-6 text-[12px]">
+        Generated from public DNS on {scannedOn(report)}. DNS changes after this date aren't reflected. MailGuard reads public records only; it has no
+        access to mailboxes or mail flow.
+      </p>
+    </section>
+  );
+}
+
 function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan: () => void; rescanning: boolean }) {
   const push = useToast();
   const [monitorOpen, setMonitorOpen] = useState(false);
   return (
-    <Card className="flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+    // relative z-20: the glass header is its own stacking context, so without a z-index the
+    // cards below paint over its Export dropdown
+    <Card className="relative z-20 flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between print:hidden">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5">
           <ShieldCheck className="h-5 w-5 shrink-0 text-violet-soft" />
@@ -191,7 +301,7 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
           </Badge>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
         <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={onRescan} disabled={rescanning}>
           <RefreshCw className={`h-4 w-4 ${rescanning ? "animate-spin" : ""}`} /> {rescanning ? "Rescanning…" : "Rescan"}
         </button>
@@ -239,7 +349,9 @@ function ScorePanel({ report }: { report: ScanReport }) {
   const limit = spf.lookup_limit ?? 10;
 
   return (
-    <Card className="flex h-full flex-col p-6 sm:p-9">
+    // print:block: Chromium won't split a stretched flex column across pages, so on paper this
+    // card jumped to page 2 and left page 1 blank
+    <Card className="flex h-full flex-col p-6 sm:p-9 print:block">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="label-tech text-ink-dim">Overall domain score</p>
@@ -598,7 +710,7 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
       viewport={{ once: true, margin: "-30px" }}
       transition={{ duration: 0.5, ease: EASE, delay: Math.min(index, 4) * 0.05 }}
     >
-      <Card hover className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:p-6">
+      <Card hover className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:p-6 print:break-inside-avoid">
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-display text-lg font-semibold ${numberCls}`}>{rec.priority}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -622,7 +734,6 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
 function Fixes({ report }: { report: ScanReport }) {
   const [showAll, setShowAll] = useState(false);
   const recs = report.recommendations;
-  const visible = showAll ? recs : recs.slice(0, 5);
   const target = report.overall.grade === "A" ? null : "A";
 
   return (
@@ -645,12 +756,15 @@ function Fixes({ report }: { report: ScanReport }) {
         </div>
       </Reveal>
       <div className="flex flex-col gap-3">
-        {visible.map((rec, i) => (
-          <FixCard key={`${rec.source}-${rec.issue_type}-${i}`} rec={rec} index={i} />
+        {/* All fixes are rendered so the PDF report has every one; past 5 they're print-only until "Show all" */}
+        {recs.map((rec, i) => (
+          <div key={`${rec.source}-${rec.issue_type}-${i}`} className={i >= 5 && !showAll ? "hidden print:block" : undefined}>
+            <FixCard rec={rec} index={i} />
+          </div>
         ))}
       </div>
       {recs.length > 5 && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-4 flex justify-center print:hidden">
           <button className="btn btn-glass h-10 px-5 text-[13px]" onClick={() => setShowAll((v) => !v)}>
             {showAll ? "Show fewer" : `Show all ${recs.length} fixes`}
             <ChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
@@ -691,7 +805,7 @@ function Rollout({ report }: { report: ScanReport }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1, duration: 0.5, ease: EASE }}
-              className={`relative rounded-2xl border p-5 ${i === 0 ? "border-pink/25 bg-white/[0.04]" : "border-white/[0.06] bg-black/25"}`}
+              className={`relative rounded-2xl border p-5 print:break-inside-avoid ${i === 0 ? "border-pink/25 bg-white/[0.04]" : "border-white/[0.06] bg-black/25"}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <Badge tone={i === 0 ? "pink" : i === plan.length - 1 ? "violet" : "neutral"}>{i === 0 ? "Current phase" : i === plan.length - 1 ? "Target phase" : "Next phase"}</Badge>
@@ -867,7 +981,7 @@ function SelectorForm({ report }: { report: ScanReport }) {
   const [value, setValue] = useState(report.dkim_selectors?.join(", ") ?? "");
   return (
     <form
-      className="rounded-xl border border-white/[0.06] bg-black/25 p-4"
+      className="rounded-xl border border-white/[0.06] bg-black/25 p-4 print:hidden"
       onSubmit={(e) => {
         e.preventDefault();
         const list = value
@@ -1327,7 +1441,7 @@ function Inspection({ report }: { report: ScanReport }) {
             <p className="mt-1 text-[14px] text-ink-muted">Parsed records, SPF mechanism tree, DKIM keys and mail server health.</p>
           </div>
           <button
-            className="text-[13px] font-medium text-violet-soft hover:text-white"
+            className="text-[13px] font-medium text-violet-soft hover:text-white print:hidden"
             onClick={() => setOpen(allOpen ? new Set() : new Set(sections.map((s) => s.key)))}
           >
             {allOpen ? "Collapse all" : "Expand all"}
@@ -1363,7 +1477,7 @@ function Inspection({ report }: { report: ScanReport }) {
                     <span className="mt-1 block truncate text-[12.5px] text-ink-dim">{s.sub}</span>
                   </span>
                   {s.score !== null && <span className={`hidden font-mono text-lg sm:block ${scoreCls}`}>{s.score}/100</span>}
-                  <ChevronDown className={`h-5 w-5 shrink-0 text-ink-muted transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} />
+                  <ChevronDown className={`h-5 w-5 shrink-0 text-ink-muted transition-transform duration-300 print:hidden ${isOpen ? "rotate-180" : ""}`} />
                 </button>
                 <AnimatePresence initial={false}>
                   {isOpen && (
@@ -1374,10 +1488,18 @@ function Inspection({ report }: { report: ScanReport }) {
                       transition={{ duration: 0.4, ease: EASE }}
                       className="overflow-hidden"
                     >
-                      <div className="border-t border-white/[0.05] bg-black/20 px-5 py-6 sm:px-7">{s.body}</div>
+                      <div data-inspect-body className="border-t border-white/[0.05] bg-black/20 px-5 py-6 sm:px-7">
+                        {s.body}
+                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
+                {/* Collapsed on screen, but the PDF report shows every protocol's detail */}
+                {!isOpen && (
+                  <div data-inspect-body className="hidden border-t border-white/[0.05] bg-black/20 px-5 py-6 sm:px-7 print:block">
+                    {s.body}
+                  </div>
+                )}
               </div>
             </Reveal>
           );
@@ -1390,6 +1512,47 @@ function Inspection({ report }: { report: ScanReport }) {
 /* ------------------------------------------------------------------ */
 /* Page                                                               */
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Movable sections                                                   */
+/* ------------------------------------------------------------------ */
+
+const SECTIONS = {
+  overview: "Score and breakdown",
+  severity: "Issue summary",
+  fixes: "Priority fixes",
+  rollout: "DMARC rollout",
+  records: "Suggested records",
+  inspection: "Protocol inspection",
+  live: "Live DNS check",
+} as const;
+type SectionId = keyof typeof SECTIONS;
+const SECTION_IDS = Object.keys(SECTIONS) as SectionId[];
+
+/** A report section the reader can drag by its handle, or move with ↑/↓ on the focused handle. */
+function SectionItem({ id, onMove, className = "", children }: { id: SectionId; onMove: (by: number) => void; className?: string; children: ReactNode }) {
+  const controls = useDragControls();
+  return (
+    // flow-root keeps the section's top margin inside the item, which is where the handle sits
+    <Reorder.Item as="div" value={id} dragListener={false} dragControls={controls} data-section={id} className={`relative flow-root ${className}`}>
+      <button
+        type="button"
+        aria-label={`Move ${SECTIONS[id]}`}
+        title="Drag to move, or focus and press ↑ / ↓"
+        onPointerDown={(e) => controls.start(e)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          onMove(e.key === "ArrowUp" ? -1 : 1);
+        }}
+        className="absolute right-0 top-0 z-10 grid h-6 w-9 cursor-grab touch-none place-items-center rounded-md text-ink-dim transition-colors hover:bg-white/5 hover:text-white active:cursor-grabbing print:hidden"
+      >
+        <GripHorizontal className="h-4 w-4" />
+      </button>
+      {children}
+    </Reorder.Item>
+  );
+}
 
 export default function Results() {
   const { domain = "" } = useParams();
@@ -1407,6 +1570,12 @@ export default function Results() {
   const navigate = useNavigate();
   const push = useToast();
   const wasLoading = useRef(false);
+  const layout = useSectionOrder(SECTION_IDS);
+  const moveSection = (id: SectionId, by: number) => {
+    layout.move(id, by);
+    // Reordering moves the DOM node, which drops focus; keep it on the handle for the next key press
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-section="${id}"] > button`)?.focus());
+  };
   usePageTitle(data ? `${data.domain} — ${data.overall.overall_score}/100` : d);
 
   useEffect(() => {
@@ -1441,27 +1610,88 @@ export default function Results() {
 
   return (
     <div key={data.domain} className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-8 sm:px-6 lg:px-12">
+      <PrintSummary report={data} />
       <Header report={data} onRescan={rescan} rescanning={loading} />
       {error && <p className="mt-3 text-center text-[13px] text-fail-ink">Rescan failed: {error.message}</p>}
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
-          <ScorePanel report={data} />
-        </motion.div>
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.08 }}>
-          <Breakdown report={data} />
-        </motion.div>
-      </div>
+      {layout.customised && (
+        <div className="mt-3 flex print:hidden">
+          {/* Left side: the top section's drag handle sits on the right */}
+          <button type="button" onClick={layout.reset} className="label-tech text-ink-dim hover:text-white">
+            Reset layout
+          </button>
+        </div>
+      )}
 
-      <motion.div className="mt-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>
-        <SeverityStrip report={data} />
-      </motion.div>
-
-      <Fixes report={data} />
-      <Rollout report={data} />
-      <SuggestedRecords records={data.generated_records ?? []} domain={data.domain} />
-      <Inspection report={data} />
-      <Propagation domain={data.domain} selector={data.results.dkim.analysis.strongest_selector ?? selectors[0]} />
+      <Reorder.Group as="div" axis="y" values={layout.order} onReorder={layout.setOrder}>
+        {layout.order.map((id) => {
+          const move = (by: number) => moveSection(id as SectionId, by);
+          switch (id as SectionId) {
+            case "overview":
+              return (
+                <SectionItem key={id} id="overview" onMove={move}>
+                  <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
+                      <Tilt max={4} className="h-full">
+                        <ScorePanel report={data} />
+                      </Tilt>
+                    </motion.div>
+                    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.08 }}>
+                      <Tilt max={3} className="h-full">
+                        <Breakdown report={data} />
+                      </Tilt>
+                    </motion.div>
+                  </div>
+                </SectionItem>
+              );
+            case "severity":
+              return (
+                <SectionItem key={id} id="severity" onMove={move}>
+                  <motion.div className="mt-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>
+                    <SeverityStrip report={data} />
+                  </motion.div>
+                </SectionItem>
+              );
+            case "fixes":
+              return (
+                <SectionItem key={id} id="fixes" onMove={move}>
+                  <Tilt max={1}>
+                    <Fixes report={data} />
+                  </Tilt>
+                </SectionItem>
+              );
+            case "rollout":
+              return (
+                <SectionItem key={id} id="rollout" onMove={move}>
+                  <Tilt max={2}>
+                    <Rollout report={data} />
+                  </Tilt>
+                </SectionItem>
+              );
+            case "records":
+              return (
+                <SectionItem key={id} id="records" onMove={move}>
+                  <Tilt max={2}>
+                    <SuggestedRecords records={data.generated_records ?? []} domain={data.domain} />
+                  </Tilt>
+                </SectionItem>
+              );
+            case "inspection":
+              return (
+                <SectionItem key={id} id="inspection" onMove={move}>
+                  <Inspection report={data} />
+                </SectionItem>
+              );
+            case "live":
+              return (
+                <SectionItem key={id} id="live" onMove={move} className="print:hidden">
+                  <Propagation domain={data.domain} selector={data.results.dkim.analysis.strongest_selector ?? selectors[0]} />
+                </SectionItem>
+              );
+          }
+        })}
+      </Reorder.Group>
+      <PrintAppendix report={data} />
     </div>
   );
 }

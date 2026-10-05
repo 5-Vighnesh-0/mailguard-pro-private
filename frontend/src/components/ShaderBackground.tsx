@@ -180,7 +180,7 @@ export default function ShaderBackground({ accent = 0 }: { accent?: number }) {
   }, []);
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-void">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-void print:hidden">
       {fallback ? (
         <>
           <div className="absolute -left-[10%] -top-[15%] h-[600px] w-[600px] rounded-full bg-violet/20 blur-[120px] animate-float" />

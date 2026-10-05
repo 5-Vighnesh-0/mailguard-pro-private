@@ -48,7 +48,7 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
           const text = r.type === "FILE" || format === "value" ? r.value : zoneLine(r, domain);
           return (
             <Reveal key={r.id} delay={Math.min(i, 3) * 0.05} from="scale">
-              <Card hover className="flex h-full flex-col rounded-2xl p-5">
+              <Card hover className="flex h-full flex-col rounded-2xl p-5 print:break-inside-avoid">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="flex items-center gap-2 font-display text-[16px] font-semibold text-white">
                     {r.type === "FILE" && <FileCode2 className="h-4 w-4 text-sky-soft" />}
