@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowRight, BookOpen, CheckSquare, ExternalLink, Info, Play, Search, ShieldCheck, Square, Terminal, Wrench } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal, Tilt } from "../components/ui";
 import { PROTOCOLS, type Protocol, type TokenKind } from "../data/protocols";
 import { toneText, type Tone } from "../lib/format";
 import { lintDmarc, lintSpf, type Lint } from "../lib/recordLint";
@@ -17,6 +17,21 @@ const tokenStyle: Record<TokenKind, string> = {
   mechanism: "bg-sky/15 text-sky-soft",
   qualifier: "bg-pink/15 text-pink-soft",
   tag: "bg-white/[0.07] text-ink",
+};
+
+// Glow each token flashes as it lights up, by kind
+const tokenGlow: Record<TokenKind, string> = {
+  prefix: "139 92 246",
+  mechanism: "56 189 248",
+  qualifier: "244 114 182",
+  tag: "255 255 255",
+};
+
+// The detail panel turns on its vertical axis; dir follows the index order
+const panelTurn = {
+  enter: (d: number) => ({ opacity: 0, rotateY: d * 80 }),
+  show: { opacity: 1, rotateY: 0 },
+  leave: (d: number) => ({ opacity: 0, rotateY: d * -80 }),
 };
 
 const levelTone: Record<string, Tone> = { critical: "fail", high: "fail", medium: "warn" };
@@ -120,6 +135,17 @@ export default function Learn() {
   const protocol = PROTOCOLS.find((p) => p.id === pid) ?? PROTOCOLS[0];
   const [done, toggle] = useChecklist(protocol.id, protocol.checklist.length);
   usePageTitle(`Learn ${protocol.short}`);
+  const reduce = useReducedMotion();
+  const idx = PROTOCOLS.indexOf(protocol);
+  const prevIdx = useRef(idx);
+  const dirRef = useRef(1);
+  if (idx !== prevIdx.current) dirRef.current = idx > prevIdx.current ? 1 : -1;
+  useEffect(() => {
+    prevIdx.current = idx;
+  }, [idx]);
+  const doneCount = done.filter(Boolean).length;
+  const allDone = protocol.checklist.length > 0 && doneCount === protocol.checklist.length;
+  const R = 17;
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -138,7 +164,7 @@ export default function Learn() {
       <section className="mt-5 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="split-rise font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]">
-            <RiseText parts={[["Email authentication \n", "text-hero"], ["reference", "text-gradient"]]} />
+            <RiseText by="char" flip parts={[["Email authentication \n", "text-hero"], ["reference", "text-gradient"]]} />
           </h1>
           <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Plain-English explanations, record syntax, common mistakes and rollout checklists for every protocol MailGuard checks.</p>
         </div>
@@ -183,8 +209,9 @@ export default function Learn() {
               {list.map((p) => {
                 const on = p.id === protocol.id;
                 return (
-                  <button key={p.id} onClick={() => select(p.id)} className={`relative flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ${on ? "" : "hover:bg-white/[0.03]"}`}>
-                    {on && <motion.span layoutId="learn-index" className="absolute inset-0 rounded-xl border border-violet/30 bg-violet/10" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                  <Tilt key={p.id} max={4}>
+                  <button onClick={() => select(p.id)} className={`relative flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ${on ? "" : "hover:bg-white/[0.03]"}`}>
+                    {on && <motion.span layoutId="learn-index" className="absolute inset-0 rounded-xl border border-violet/30 bg-violet/10" transition={{ type: "spring", stiffness: 420, damping: 27 }} />}
                     {on && <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-violet-soft" />}
                     <span className="relative min-w-0">
                       <span className="block font-display text-[15px] font-semibold text-white">{p.short}</span>
@@ -192,6 +219,7 @@ export default function Learn() {
                     </span>
                     <span className="relative shrink-0 font-mono text-[10px] text-ink-dim">{p.rfc.replace("RFC ", "")}</span>
                   </button>
+                  </Tilt>
                 );
               })}
               {list.length === 0 && <p className="px-3 py-4 text-[12.5px] text-ink-dim">No matches.</p>}
@@ -209,8 +237,18 @@ export default function Learn() {
         </aside>
 
         {/* Content */}
-        <AnimatePresence mode="wait">
-          <motion.div key={protocol.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE }} className="flex min-w-0 flex-col gap-6">
+        <AnimatePresence mode="wait" custom={dirRef.current}>
+          <motion.div
+            key={protocol.id}
+            custom={dirRef.current}
+            variants={panelTurn}
+            initial="enter"
+            animate="show"
+            exit="leave"
+            transition={{ duration: reduce ? 0.01 : 0.42, ease: EASE }}
+            style={{ transformPerspective: 1600 }}
+            className="flex min-w-0 flex-col gap-6"
+          >
             <Card className="rounded-2xl p-5 sm:p-8">
               <div className="flex flex-wrap gap-2">
                 <Badge tone="violet">{protocol.rfc}</Badge>
@@ -246,10 +284,16 @@ export default function Learn() {
                 <CopyButton text={protocol.example} label="Copy example" className="border border-white/10" />
               </div>
               <div className="code-shell mt-5 flex flex-wrap gap-2 p-4">
-                {protocol.tokens.map((t) => (
-                  <span key={t.text} className={`rounded-md px-2.5 py-1.5 font-mono text-[15px] ${tokenStyle[t.kind]}`}>
+                {protocol.tokens.map((t, i) => (
+                  <motion.span
+                    key={t.text}
+                    initial={reduce ? false : { opacity: 0, scale: 0.6, y: 10, boxShadow: `0 0 0 0 rgb(${tokenGlow[t.kind]} / 0)` }}
+                    animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0, boxShadow: [`0 0 0 0 rgb(${tokenGlow[t.kind]} / 0)`, `0 0 22px 3px rgb(${tokenGlow[t.kind]} / 0.55)`, `0 0 0 0 rgb(${tokenGlow[t.kind]} / 0)`] }}
+                    transition={{ delay: 0.3 + i * 0.05, duration: 0.7, ease: EASE, scale: { type: "spring", stiffness: 380, damping: 16, delay: 0.3 + i * 0.05 } }}
+                    className={`rounded-md px-2.5 py-1.5 font-mono text-[15px] ${tokenStyle[t.kind]}`}
+                  >
                     {t.text}
-                  </span>
+                  </motion.span>
                 ))}
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -362,15 +406,28 @@ export default function Learn() {
           <Card className="rounded-2xl p-5">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-[16px] font-semibold text-white">Rollout checklist</h3>
-              <span className={`font-mono text-[11px] ${toneText[done.filter(Boolean).length === protocol.checklist.length ? "pass" : "violet"]}`}>
-                {done.filter(Boolean).length}/{protocol.checklist.length} done
+              <span className={`flex items-center gap-2 font-mono text-[11px] ${toneText[allDone ? "pass" : "violet"]}`}>
+                <span data-testid="checklist-ring" className="relative grid h-11 w-11 place-items-center">
+                  <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden>
+                    <circle cx="20" cy="20" r={R} fill="none" strokeWidth="3" className="stroke-white/10" />
+                    <motion.circle cx="20" cy="20" r={R} fill="none" strokeWidth="3" strokeLinecap="round" className={allDone ? "stroke-pass" : "stroke-violet-soft"} initial={false} animate={{ pathLength: doneCount / Math.max(1, protocol.checklist.length) }} transition={{ type: "spring", stiffness: 120, damping: 18 }} />
+                  </svg>
+                  <span className="relative text-[10px] text-white">{doneCount} / {protocol.checklist.length}</span>
+                  {allDone && !reduce && <motion.span key="flash" aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-pass/40" initial={{ scale: 0.6, opacity: 0.9 }} animate={{ scale: 1.9, opacity: 0 }} transition={{ duration: 0.9, ease: EASE }} />}
+                </span>
+                done
               </span>
             </div>
-            <ul className="mt-3 flex flex-col gap-1">
+            <ul className="relative mt-3 flex flex-col gap-1 overflow-hidden rounded-lg">
+              {allDone && !reduce && <motion.span key="glint" aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" initial={{ left: "-35%" }} animate={{ left: "110%" }} transition={{ duration: 1, ease: EASE }} />}
               {protocol.checklist.map((item, i) => (
                 <li key={item}>
                   <button onClick={() => toggle(i)} className="flex w-full items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-[12.5px] hover:bg-white/[0.03]">
-                    {done[i] ? <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-violet-soft" /> : <Square className="mt-0.5 h-4 w-4 shrink-0 text-ink-dim" />}
+                    {done[i] ? (
+                      <motion.span key="tick" className="mt-0.5 shrink-0" initial={{ scale: 0.3, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 11 }}>
+                        <CheckSquare className="h-4 w-4 text-violet-soft" />
+                      </motion.span>
+                    ) : <Square className="mt-0.5 h-4 w-4 shrink-0 text-ink-dim" />}
                     <span className={done[i] ? "text-ink-dim line-through" : "text-ink"}>{item}</span>
                   </button>
                 </li>

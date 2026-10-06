@@ -207,6 +207,7 @@
   }
   .search-shell:focus-within { box-shadow: 0 12px 50px -10px rgb(108 99 255 / 0.7); }
   .search-shell:focus-within::before { opacity: 1; animation-duration: 3s; }
+  .search-shell.is-typing::before { animation-duration: 0.9s; }
   .search-shell.is-error::before { background: conic-gradient(from 0deg, transparent 0 62%, var(--color-fail) 85%, transparent 100%); }
   .search-inner {
     display: flex;

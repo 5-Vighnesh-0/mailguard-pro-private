@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Globe2, RefreshCw, ServerCog, XCircle } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "../../lib/api";
 import type { PropagationResult, ResolverAnswer } from "../../lib/types";
 import { Badge, Card, Reveal, SplitReveal } from "../ui";
@@ -22,6 +22,15 @@ const STATUS_LABEL: Record<ResolverAnswer["status"], string> = {
   timeout: "Timed out",
   error: "Error",
 };
+
+/** Icon that bounces in just after its row; print shows it at rest. */
+function Pop({ i, className, children }: { i: number; className?: string; children: ReactNode }) {
+  return (
+    <motion.span className={`${className ?? "inline-flex"} print:!transform-none`} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 14, delay: i * 0.06 + 0.15 }}>
+      {children}
+    </motion.span>
+  );
+}
 
 function AnswerCell({ a }: { a: ResolverAnswer }) {
   if (a.status !== "ok") return <span className="text-ink-dim">{STATUS_LABEL[a.status]}</span>;
@@ -98,10 +107,15 @@ function ResultTable({ data }: { data: PropagationResult }) {
                 <td className="px-4 py-3 text-ink-muted">{r.ms} ms</td>
                 <td className="px-5 py-3 text-right">
                   {r.matches === true ? (
-                    <CheckCircle2 className="ml-auto h-4 w-4 text-pass" />
+                    <Pop i={i} className="ml-auto flex w-4">
+                      <CheckCircle2 className="h-4 w-4 text-pass" />
+                    </Pop>
                   ) : r.matches === false ? (
                     <span className="inline-flex items-center gap-1 text-warn">
-                      <XCircle className="h-4 w-4" /> cached old value
+                      <Pop i={i}>
+                        <XCircle className="h-4 w-4" />
+                      </Pop>{" "}
+                      cached old value
                     </span>
                   ) : (
                     <span className="text-ink-dim">—</span>

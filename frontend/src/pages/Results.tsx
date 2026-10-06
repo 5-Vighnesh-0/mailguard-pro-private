@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
+import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -23,7 +23,7 @@ import MonitorDialog from "../components/results/MonitorDialog";
 import Propagation from "../components/results/Propagation";
 import SuggestedRecords from "../components/results/SuggestedRecords";
 import { useSectionOrder } from "../lib/sectionOrder";
-import { Badge, Bar, Card, CopyButton, CountUp, ErrorPanel, Reveal, RiseText, ScoreRing, SplitReveal, Tilt, useToast } from "../components/ui";
+import { Badge, Bar, Card, CopyButton, ErrorPanel, Reveal, RiseText, ScoreRing, ScrambleNumber, SplitReveal, Tilt, useToast } from "../components/ui";
 import {
   copyText,
   dmarcTone,
@@ -367,7 +367,7 @@ function ScorePanel({ report }: { report: ScanReport }) {
         <ScoreRing score={overall_score} tone={tone} size={216}>
           <div>
             <div className="flex items-baseline justify-center">
-              <CountUp value={overall_score} className="font-display text-6xl font-bold tracking-tight text-white" />
+              <ScrambleNumber value={overall_score} duration={1.2} className="font-display text-6xl font-bold tracking-tight text-white" />
               <span className="ml-1 font-mono text-sm text-ink-dim">/100</span>
             </div>
             <div className={`font-mono text-2xl font-bold ${toneText[tone]}`}>{grade}</div>
@@ -579,7 +579,10 @@ function LayerRow({ row, i, onClick }: { row: Row; i: number; onClick: (e: React
           <span className="shrink-0 font-mono font-semibold text-white">{row.name}</span>
           <span className="truncate text-ink-dim">· {row.state ? <span className={row.state.cls}>{row.state.text}</span> : row.desc}</span>
         </span>
-        <span className={`shrink-0 font-mono ${row.pct > 0 ? toneText[row.tone] : "text-ink-dim"}`}>{row.value}</span>
+        <span className={`shrink-0 font-mono ${row.pct > 0 ? toneText[row.tone] : "text-ink-dim"}`}>
+          {/* each row lands a little after the one above, so the points tick down the list */}
+          <ScrambleNumber value={row.value} duration={0.5 + 0.12 * i} />
+        </span>
       </div>
       <Bar pct={row.pct} tone={row.tone} delay={0.05 * i} />
     </a>
@@ -705,9 +708,12 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
   const sevTone = severityTone[rec.severity];
   const numberCls =
     sevTone === "fail" ? "border-fail/40 bg-fail/10 text-fail-ink" : sevTone === "warn" ? "border-warn/30 bg-warn/10 text-warn" : "border-sky/30 bg-sky/10 text-sky";
+  const reduce = useReducedMotion();
+  const pulse = sevTone === "fail" ? "border-fail shadow-[0_0_28px_var(--color-fail)]" : sevTone === "warn" ? "border-warn shadow-[0_0_28px_var(--color-warn)]" : "border-sky shadow-[0_0_28px_var(--color-sky)]";
   return (
     <motion.div
       layout
+      className="relative"
       initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-30px" }}
@@ -730,6 +736,17 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
           Effort: {rec.effort}
         </Badge>
       </Card>
+      {/* brief flash in the severity colour as the card arrives; opacity isn't a transform, so skip it for reduced motion */}
+      {!reduce && (
+        <motion.span
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 rounded-2xl border-2 print:hidden ${pulse}`}
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: [0, 1, 0] }}
+          viewport={{ once: true, margin: "-30px" }}
+          transition={{ duration: 1.1, delay: Math.min(index, 4) * 0.05 + 0.2, times: [0, 0.3, 1] }}
+        />
+      )}
     </motion.div>
   );
 }
@@ -1482,14 +1499,17 @@ function Inspection({ report }: { report: ScanReport }) {
                   {s.score !== null && <span className={`hidden font-mono text-lg sm:block ${scoreCls}`}>{s.score}/100</span>}
                   <ChevronDown className={`h-5 w-5 shrink-0 text-ink-muted transition-transform duration-300 print:hidden ${isOpen ? "rotate-180" : ""}`} />
                 </button>
+                {/* perspective lives on the parent so the settled panel carries no transform */}
+                <div className="[perspective:900px] print:![perspective:none]">
                 <AnimatePresence initial={false}>
                   {isOpen && (
                     <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.4, ease: EASE }}
-                      className="overflow-hidden"
+                      initial={{ height: 0, opacity: 0, rotateX: -15 }}
+                      animate={{ height: "auto", opacity: 1, rotateX: 0 }}
+                      exit={{ height: 0, opacity: 0, rotateX: -15 }}
+                      transition={{ duration: 0.5, ease: EASE }}
+                      style={{ transformOrigin: "top" }}
+                      className="overflow-hidden print:!transform-none"
                     >
                       <div data-inspect-body className="border-t border-white/[0.05] bg-black/20 px-5 py-6 sm:px-7">
                         {s.body}
@@ -1497,6 +1517,7 @@ function Inspection({ report }: { report: ScanReport }) {
                     </motion.div>
                   )}
                 </AnimatePresence>
+                </div>
                 {/* Collapsed on screen, but the PDF report shows every protocol's detail */}
                 {!isOpen && (
                   <div data-inspect-body className="hidden border-t border-white/[0.05] bg-black/20 px-5 py-6 sm:px-7 print:block">

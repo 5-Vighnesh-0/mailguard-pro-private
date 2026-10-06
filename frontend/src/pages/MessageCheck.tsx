@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ChevronDown, ClipboardPaste, Eraser, FileUp, HelpCircle, Loader2, Lock, ShieldCheck, ShieldOff, Zap } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, Reveal, RiseText } from "../components/ui";
+import { Card, Reveal, RiseText, Tilt } from "../components/ui";
 import { HEADER_HELP, SAMPLE_PHISH, SAMPLES } from "../data/samples";
 import { api, ApiError } from "../lib/api";
 import { magnetic } from "../lib/stringTune";
@@ -23,6 +23,7 @@ export default function MessageCheck() {
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
 
   const lines = raw ? raw.split("\n").length : 0;
   const bytes = new Blob([raw]).size;
@@ -83,7 +84,7 @@ export default function MessageCheck() {
             <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Not stored · Header heuristics · Instant verdict
           </motion.span>
           <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-            <RiseText parts={[["Check a ", "text-hero"], ["suspicious message", "text-gradient"]]} />
+            <RiseText by="char" flip parts={[["Check a ", "text-hero"], ["suspicious message", "text-gradient"]]} />
           </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Paste the full raw source, including headers. The message is analyzed in memory and thrown away. We don't store or log it.
@@ -130,6 +131,7 @@ export default function MessageCheck() {
       </AnimatePresence>
 
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}>
+        <Tilt max={2}>
         <Card className="mt-8 p-4 sm:p-8">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -161,7 +163,7 @@ export default function MessageCheck() {
           </div>
 
           <div
-            className={`relative rounded-xl transition-shadow ${dragging ? "shadow-[0_0_0_2px_#6c63ff]" : ""}`}
+            className={`relative overflow-hidden rounded-xl transition-shadow ${dragging ? "shadow-[0_0_0_2px_#6c63ff]" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
@@ -184,6 +186,16 @@ export default function MessageCheck() {
               placeholder={SAMPLE_PHISH.split("\n").slice(0, 14).join("\n")}
               className="input scrollbar-thin min-h-[340px] resize-y rounded-xl bg-black/50 p-4 font-mono text-[13px] leading-[21px] placeholder:text-ink-dim/35"
             />
+            {busy && !reduce && (
+              <motion.div
+                data-testid="scan-line"
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-violet-soft to-transparent shadow-[0_0_18px_4px_rgb(108_99_255_/_0.6)] print:hidden"
+                initial={{ top: "0%" }}
+                animate={{ top: "100%" }}
+                transition={{ duration: 1.1, ease: "easeInOut", repeat: Infinity }}
+              />
+            )}
           </div>
 
           {error && (
@@ -218,6 +230,7 @@ export default function MessageCheck() {
           </div>
           <p className="mt-2 text-right font-mono text-[11px] text-ink-dim">Ctrl/⌘ + Enter</p>
         </Card>
+        </Tilt>
       </motion.div>
 
       <section className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">

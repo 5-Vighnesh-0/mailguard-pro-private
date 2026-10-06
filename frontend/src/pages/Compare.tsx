@@ -1,9 +1,10 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
+  Crown,
   Download,
   Info,
   Plus,
@@ -17,9 +18,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Bar, Card, CopyButton, Reveal, RiseText, Skeleton, useToast } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, Skeleton, Tilt, useToast } from "../components/ui";
 import { ApiError, looksLikeDomain, normalizeDomain } from "../lib/api";
-import { copyText, dmarcTone, downloadFile, gradeTone, initials, toCsv, toneText, type Tone } from "../lib/format";
+import { copyText, dmarcTone, downloadFile, gradeTone, initials, toCsv, toneHex, toneText, type Tone } from "../lib/format";
 import type { ScanReport } from "../lib/types";
 import { usePageTitle } from "../lib/usePageTitle";
 import { fetchScan, peekScan } from "../lib/useScan";
@@ -102,6 +103,26 @@ function procurement(score: number): { label: string; tone: Tone; icon: typeof C
   return { label: "Action required", tone: "fail", icon: XCircle, text: "Core protections are missing or unenforced." };
 }
 
+// Score bar for the race: all start together, each with its own speed; ends at the exact value
+function RaceBar({ pct, tone, lane }: { pct: number; tone: Tone; lane: number }) {
+  const reduce = useReducedMotion();
+  const w = `${Math.max(0, Math.min(100, pct))}%`;
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+      <motion.div
+        className="h-full rounded-full print:!w-(--pct)"
+        style={{ "--pct": w, background: `linear-gradient(90deg, ${toneHex[tone]}bb, ${toneHex[tone]})`, boxShadow: pct > 0 ? `0 0 12px ${toneHex[tone]}55` : "none" } as React.CSSProperties}
+        initial={{ width: "0%" }}
+        whileInView={{ width: w }}
+        viewport={{ once: true }}
+        transition={reduce ? { duration: 0 } : { duration: 0.9 + lane * 0.35, delay: 0.25 + lane * 0.08, ease: [0.45, 0, 0.2, 1] }}
+      />
+    </div>
+  );
+}
+
+const NoTilt = ({ className, children }: { className?: string; children: React.ReactNode }) => <div className={className}>{children}</div>;
+
 function AddDomain({ onAdd, disabled }: { onAdd: (d: string) => void; disabled: boolean }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState("");
@@ -145,6 +166,7 @@ function AddDomain({ onAdd, disabled }: { onAdd: (d: string) => void; disabled: 
 
 export default function Compare() {
   usePageTitle("Compare domains");
+  const reduce = useReducedMotion();
   const [params, setParams] = useSearchParams();
   const push = useToast();
   const domains = useMemo(
@@ -232,7 +254,7 @@ export default function Compare() {
             const e = entries[d];
             const r = e?.data;
             return (
-              <motion.div key={d} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3, ease: EASE }}>
+              <motion.div key={d} layout initial={{ opacity: 0, scale: 0.4, rotate: -14, y: -24 }} animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }} exit={{ opacity: 0, scale: 0.5, rotate: 10 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
                 <div className="glass flex min-h-[84px] items-center gap-3 rounded-2xl p-3">
                   <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg font-mono text-[11px] font-bold ${r ? `bg-white/[0.06] ${toneText[gradeTone(r.overall.grade)]}` : "bg-white/[0.04] text-ink-dim"}`}>{initials(d)}</span>
                   <div className="min-w-0 flex-1">
@@ -307,10 +329,12 @@ export default function Compare() {
             const tone = gradeTone(r.overall.grade);
             const c = rows(r);
             const isBest = r === best && loaded.length > 1;
+            const Lean = isBest ? Tilt : NoTilt;
             const top = r.recommendations[0];
             const serious = r.severity_counts.critical + r.severity_counts.high;
             return (
               <motion.div key={d} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: EASE, delay: i * 0.06 }}>
+                <Lean className="h-full">
                 <Card hover className={`relative flex h-full flex-col overflow-hidden p-6 ${isBest ? "border-sky/30" : ""}`}>
                   {isBest && <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky to-transparent" />}
                   <div className="flex items-start justify-between gap-3">
@@ -322,6 +346,18 @@ export default function Compare() {
                       <h3 className="mt-1.5 truncate font-display text-xl font-semibold text-white">{r.domain}</h3>
                     </div>
                     <div className="text-right">
+                      {isBest && (
+                        <motion.span
+                          data-testid="crown"
+                          aria-hidden
+                          className="mb-1.5 ml-auto grid h-7 w-7 place-items-center rounded-full bg-sky/15 text-sky-soft"
+                          initial={{ scale: 0, rotate: -30 }}
+                          animate={reduce ? { scale: 1, rotate: 0 } : { scale: 1, rotate: 0, boxShadow: ["0 0 6px #7dd3fc55", "0 0 18px #7dd3fcaa", "0 0 6px #7dd3fc55"] }}
+                          transition={reduce ? { duration: 0 } : { scale: { type: "spring", delay: 0.5 }, rotate: { type: "spring", delay: 0.5 }, boxShadow: { duration: 2.4, repeat: Infinity, ease: "easeInOut" } }}
+                        >
+                          <Crown className="h-4 w-4" />
+                        </motion.span>
+                      )}
                       <Badge tone={tone} className="!h-7 !text-[12px]">
                         Grade {r.overall.grade}
                       </Badge>
@@ -329,7 +365,7 @@ export default function Compare() {
                     </div>
                   </div>
                   <div className="mt-4">
-                    <Bar pct={r.overall.overall_score} tone={tone} className="h-1.5" />
+                    <RaceBar pct={r.overall.overall_score} tone={tone} lane={i} />
                   </div>
                   <dl className="mt-5 flex flex-col divide-y divide-white/[0.05]">
                     {(["spf", "dmarc", "dnssec", "mtasts"] as const).map((k) => (
@@ -360,6 +396,7 @@ export default function Compare() {
                     </Link>
                   </div>
                 </Card>
+                </Lean>
               </motion.div>
             );
           })}
@@ -406,8 +443,9 @@ export default function Compare() {
                   </tr>
                 </thead>
                 <tbody>
-                  <AnimatePresence initial={false}>
-                    {matrix.map((m) => {
+                  {/* initial must stay on: initial={false} would also skip the cells' wave */}
+                  <AnimatePresence>
+                    {matrix.map((m, ri) => {
                       const cells = loaded.map((r) => cellMap[r.domain][m.key]);
                       const same = new Set(cells.map((c) => c.text)).size === 1;
                       const anyFail = cells.some((c) => c.ok === false);
@@ -419,10 +457,19 @@ export default function Compare() {
                           </td>
                           {cells.map((c, i) => (
                             <td key={i} className="px-4 py-5">
-                              <span className="inline-flex items-center gap-2">
+                              {/* heatmap wave: delay grows along the row+column diagonal */}
+                              <motion.span
+                                data-testid="matrix-cell"
+                                data-delay={(ri + i) * 0.06}
+                                className="inline-flex items-center gap-2"
+                                initial={reduce ? false : { opacity: 0, scale: 0.5 }}
+                                whileInView={{ opacity: 1, scale: 1 }}
+                                viewport={{ once: true }}
+                                transition={{ duration: 0.4, ease: EASE, delay: (ri + i) * 0.06 }}
+                              >
                                 <Badge tone={c.tone} keepCase>{c.text}</Badge>
                                 {c.ok === true ? <CheckCircle2 className="h-4 w-4 text-sky" /> : c.ok === false ? <XCircle className={`h-4 w-4 ${c.tone === "fail" ? "text-fail-ink" : "text-ink-dim"}`} /> : null}
-                              </span>
+                              </motion.span>
                               {c.note && <p className="mt-2 max-w-[260px] break-all font-mono text-[11px] leading-relaxed text-ink-dim">{c.note}</p>}
                             </td>
                           ))}

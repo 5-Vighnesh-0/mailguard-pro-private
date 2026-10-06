@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DomainSearch from "../components/DomainSearch";
 import { HeroLayerStack, LAYERS, LayerStack } from "../components/LayerStack";
-import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, SplitReveal, Tilt } from "../components/ui";
+import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, ScrambleNumber, SplitReveal, Tilt } from "../components/ui";
 import { SNAPSHOT, SNAPSHOT_DATE, SNAPSHOT_MEDIAN_MS } from "../data/scanSnapshot";
 import { api } from "../lib/api";
 import { gradeTone, toneHex, toneText, type Tone } from "../lib/format";
@@ -141,14 +141,15 @@ function InspectionDemo() {
         })}
       </div>
 
-      <div className="code-shell relative min-h-[360px] overflow-hidden rounded-2xl p-5 sm:p-6">
+      <div className="code-shell relative min-h-[360px] overflow-hidden rounded-2xl p-5 sm:p-6" style={{ perspective: 1100 }}>
         <AnimatePresence mode="wait">
           <motion.div
             key={d.key}
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, rotateY: 55 }}
+            animate={{ opacity: 1, rotateY: 0 }}
+            exit={{ opacity: 0, rotateY: -55 }}
+            style={{ transformOrigin: "left center" }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className={`flex items-center gap-2 font-display text-[17px] font-semibold ${toneText[d.titleTone]}`}>
@@ -275,7 +276,9 @@ function Scoreboard() {
                       />
                     </span>
                   </span>
-                  <span className="w-7 text-right font-mono text-[12px] tabular-nums text-ink-muted">{r.score}</span>
+                  <span className="w-7 text-right font-mono text-[12px] tabular-nums text-ink-muted">
+                    <ScrambleNumber value={r.score} />
+                  </span>
                   <span className={`w-6 text-center font-display text-xl font-bold ${toneText[tone]}`}>{r.grade}</span>
                 </Link>
               </motion.li>

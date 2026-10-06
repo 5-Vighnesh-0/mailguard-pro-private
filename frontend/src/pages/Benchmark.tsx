@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowRight, ArrowUpDown, BarChart3, Braces, Download, FlaskConical, KeyRound, Lock, Search, ServerCog, ShieldCheck, Stamp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, stagger } from "../components/ui";
+import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, Tilt, stagger } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { dmarcTone, downloadFile, gradeTone, initials, scoreTone, timeAgo, toCsv, toneText } from "../lib/format";
 import type { BenchmarkData, BenchmarkRow, Grade } from "../lib/types";
@@ -42,6 +42,7 @@ function Loading() {
 
 export default function Benchmark() {
   usePageTitle("Benchmark");
+  const reduce = useReducedMotion();
   const [data, setData] = useState<BenchmarkData | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [q, setQ] = useState("");
@@ -156,7 +157,7 @@ export default function Benchmark() {
             <span className="label-tech text-ink-dim">RFC 7208 / 7489 / 8460</span>
           </div>
           <h1 className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-            <RiseText parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
+            <RiseText by="char" flip parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Live results from the same engine that scans your domain: SPF lookup depth, DMARC enforcement, DKIM key strength, DNSSEC and more. Refreshed every 6 hours.
@@ -280,8 +281,29 @@ export default function Benchmark() {
             </Reveal>
           </section>
 
+          {/* Podium: the three best scorers */}
+          {n > 0 && <section aria-hidden data-testid="podium" className="mt-10 grid gap-4 sm:grid-cols-3">
+            {rows.slice(0, 3).map((r, i) => (
+              <Reveal key={r.domain} delay={i * 0.08}>
+                <Tilt max={8}>
+                  <Card hover className="flex items-center gap-4 p-5">
+                    <span className="font-display text-3xl font-bold text-gradient">#{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-mono text-[13.5px] text-white">{r.domain}</div>
+                      <div className="text-[11.5px] text-ink-dim">{rowNote(r)}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-display text-2xl font-semibold text-white">{r.score}</div>
+                      <span className={`font-mono text-[12px] font-bold ${toneText[gradeTone(r.grade)]}`}>Grade {r.grade}</span>
+                    </div>
+                  </Card>
+                </Tilt>
+              </Reveal>
+            ))}
+          </section>}
+
           {/* Filters */}
-          <Reveal className="mt-10">
+          <Reveal className="mt-6">
             <Card className="flex flex-col gap-3 rounded-2xl p-3 xl:flex-row xl:items-center">
               <label className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-dim" />
@@ -343,8 +365,8 @@ export default function Benchmark() {
                     </tr>
                   </thead>
                   <tbody>
-                    <AnimatePresence initial={false}>
-                      {filtered.map((r) => {
+                    <AnimatePresence>
+                      {filtered.map((r, idx) => {
                         const rank = rows.indexOf(r) + 1;
                         const atCeiling = r.spf_lookups !== null && r.spf_lookups >= r.spf_limit;
                         const issues = r.severity_counts.critical + r.severity_counts.high + r.severity_counts.medium + r.severity_counts.low;
@@ -353,10 +375,10 @@ export default function Benchmark() {
                           <motion.tr
                             key={r.domain}
                             layout
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.25 }}
+                            initial={{ opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}
+                            transition={{ duration: 0.35, delay: Math.min(idx, 12) * 0.05, layout: { type: "spring", stiffness: 400, damping: 38 } }}
                             className="group border-t border-white/[0.04] transition-colors hover:bg-white/[0.025]"
                           >
                             <td className="px-5 py-3.5">
@@ -371,7 +393,7 @@ export default function Benchmark() {
                             </td>
                             <td className="px-4 py-3.5">
                               <div className="flex items-center gap-3">
-                                <span className="w-7 font-display text-lg font-semibold text-white">{r.score}</span>
+                                <span className="w-8 font-display text-lg font-semibold text-white">{reduce ? r.score : (<><CountUp value={r.score} className="print:hidden" /><span className="hidden print:inline">{r.score}</span></>)}</span>
                                 <div className="w-16">
                                   <Bar pct={r.score} tone={scoreTone(r.score)} />
                                 </div>
