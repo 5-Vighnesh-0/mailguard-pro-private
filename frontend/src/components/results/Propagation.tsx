@@ -37,6 +37,88 @@ function AnswerCell({ a }: { a: ResolverAnswer }) {
   );
 }
 
+/** One record's answers: authoritative server first, then each public resolver. */
+function ResultTable({ data }: { data: PropagationResult }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <code className="font-mono text-[12.5px] text-sky-soft">
+          {data.type} {data.name}
+        </code>
+        {data.consistent ? (
+          <Badge tone="pass" dot>
+            All resolvers agree
+          </Badge>
+        ) : data.stale.length ? (
+          <Badge tone="warn" dot>
+            {data.stale.length} still showing an old answer
+          </Badge>
+        ) : (
+          <Badge tone="neutral">Authoritative server didn't answer</Badge>
+        )}
+      </div>
+      <div className="scrollbar-thin overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left print:min-w-0">
+          <thead className="bg-white/[0.03]">
+            <tr className="label-tech text-ink-dim">
+              <th className="px-5 py-3 font-medium">Resolver</th>
+              <th className="px-4 py-3 font-medium">Answer</th>
+              <th className="px-4 py-3 font-medium">TTL</th>
+              <th className="px-4 py-3 font-medium">Time</th>
+              <th className="px-5 py-3 text-right font-medium">Matches source</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/[0.04] font-mono text-[12px]">
+            {data.authoritative && (
+              <tr className="bg-violet/[0.06]">
+                <td className="px-5 py-3">
+                  <span className="flex items-center gap-2 text-white">
+                    <ServerCog className="h-4 w-4 text-violet-soft" /> Authoritative
+                  </span>
+                  <span className="text-[11px] text-ink-dim">{data.authoritative.server ?? "—"}</span>
+                </td>
+                <td className="px-4 py-3 text-ink">
+                  <AnswerCell a={data.authoritative} />
+                </td>
+                <td className="px-4 py-3 text-ink-muted">{data.authoritative.ttl ?? "—"}</td>
+                <td className="px-4 py-3 text-ink-muted">{data.authoritative.ms} ms</td>
+                <td className="px-5 py-3 text-right text-violet-soft">source of truth</td>
+              </tr>
+            )}
+            {data.resolvers.map((r, i) => (
+              <motion.tr key={r.key} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}>
+                <td className="px-5 py-3">
+                  <span className="text-white">{r.provider}</span>
+                  <span className="block text-[11px] text-ink-dim">{r.server}</span>
+                </td>
+                <td className="px-4 py-3 text-ink-muted">
+                  <AnswerCell a={r} />
+                </td>
+                <td className="px-4 py-3 text-ink-muted">{r.ttl ?? "—"}</td>
+                <td className="px-4 py-3 text-ink-muted">{r.ms} ms</td>
+                <td className="px-5 py-3 text-right">
+                  {r.matches === true ? (
+                    <CheckCircle2 className="ml-auto h-4 w-4 text-pass" />
+                  ) : r.matches === false ? (
+                    <span className="inline-flex items-center gap-1 text-warn">
+                      <XCircle className="h-4 w-4" /> cached old value
+                    </span>
+                  ) : (
+                    <span className="text-ink-dim">—</span>
+                  )}
+                </td>
+              </motion.tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-white/[0.05] px-5 py-3 text-[11.5px] text-ink-dim">
+        A resolver keeps an old answer until its TTL runs out. "Cached old value" rows fix themselves within that many seconds.
+      </p>
+    </>
+  );
+}
+
 export default function Propagation({ domain, selector }: { domain: string; selector?: string }) {
   const [record, setRecord] = useState<string>("spf");
   const [data, setData] = useState<PropagationResult | null>(null);
@@ -44,6 +126,20 @@ export default function Propagation({ domain, selector }: { domain: string; sele
   const [loading, setLoading] = useState(false);
 
   const seq = useRef(0);
+  // Filled when the PDF report is requested, so the printout has every record, not just this tab
+  const [all, setAll] = useState<PropagationResult[]>([]);
+
+  useEffect(() => {
+    const onPrint = (e: Event) => {
+      const keys = RECORDS.map((r) => r.key).filter((k) => k !== "dkim" || selector);
+      const job = Promise.allSettled(keys.map((k) => api.propagation(domain, k, k === "dkim" ? selector ?? "" : ""))).then((rs) =>
+        setAll(rs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))),
+      );
+      (e as CustomEvent<{ waitFor: Promise<unknown>[] }>).detail.waitFor.push(job);
+    };
+    window.addEventListener("mg:print-request", onPrint);
+    return () => window.removeEventListener("mg:print-request", onPrint);
+  }, [domain, selector]);
 
   const run = useCallback(() => {
     const id = ++seq.current; // a slower answer for a previous tab must not land
@@ -65,8 +161,6 @@ export default function Propagation({ domain, selector }: { domain: string; sele
     run();
   }, [run, record, selector]);
 
-  const auth = data?.authoritative;
-
   return (
     <section className="mt-14">
       <Reveal>
@@ -86,7 +180,7 @@ export default function Propagation({ domain, selector }: { domain: string; sele
         </div>
       </Reveal>
 
-      <Reveal>
+      <Reveal className={all.length ? "print:hidden" : undefined}>
         <Card className="overflow-hidden rounded-2xl">
           <div className="scrollbar-thin flex gap-1 overflow-x-auto border-b border-white/[0.05] p-2">
             {RECORDS.map((r) => (
@@ -107,82 +201,7 @@ export default function Propagation({ domain, selector }: { domain: string; sele
             <AnimatePresence mode="wait">
               <motion.div key={`${record}-${data?.checked_at ?? "loading"}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
                 {data && data.record === record ? (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                      <code className="font-mono text-[12.5px] text-sky-soft">
-                        {data.type} {data.name}
-                      </code>
-                      {data.consistent ? (
-                        <Badge tone="pass" dot>
-                          All resolvers agree
-                        </Badge>
-                      ) : data.stale.length ? (
-                        <Badge tone="warn" dot>
-                          {data.stale.length} still showing an old answer
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral">Authoritative server didn't answer</Badge>
-                      )}
-                    </div>
-                    <div className="scrollbar-thin overflow-x-auto">
-                      <table className="w-full min-w-[720px] text-left">
-                        <thead className="bg-white/[0.03]">
-                          <tr className="label-tech text-ink-dim">
-                            <th className="px-5 py-3 font-medium">Resolver</th>
-                            <th className="px-4 py-3 font-medium">Answer</th>
-                            <th className="px-4 py-3 font-medium">TTL</th>
-                            <th className="px-4 py-3 font-medium">Time</th>
-                            <th className="px-5 py-3 text-right font-medium">Matches source</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.04] font-mono text-[12px]">
-                          {auth && (
-                            <tr className="bg-violet/[0.06]">
-                              <td className="px-5 py-3">
-                                <span className="flex items-center gap-2 text-white">
-                                  <ServerCog className="h-4 w-4 text-violet-soft" /> Authoritative
-                                </span>
-                                <span className="text-[11px] text-ink-dim">{auth.server ?? "—"}</span>
-                              </td>
-                              <td className="px-4 py-3 text-ink">
-                                <AnswerCell a={auth} />
-                              </td>
-                              <td className="px-4 py-3 text-ink-muted">{auth.ttl ?? "—"}</td>
-                              <td className="px-4 py-3 text-ink-muted">{auth.ms} ms</td>
-                              <td className="px-5 py-3 text-right text-violet-soft">source of truth</td>
-                            </tr>
-                          )}
-                          {data.resolvers.map((r, i) => (
-                            <motion.tr key={r.key} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}>
-                              <td className="px-5 py-3">
-                                <span className="text-white">{r.provider}</span>
-                                <span className="block text-[11px] text-ink-dim">{r.server}</span>
-                              </td>
-                              <td className="px-4 py-3 text-ink-muted">
-                                <AnswerCell a={r} />
-                              </td>
-                              <td className="px-4 py-3 text-ink-muted">{r.ttl ?? "—"}</td>
-                              <td className="px-4 py-3 text-ink-muted">{r.ms} ms</td>
-                              <td className="px-5 py-3 text-right">
-                                {r.matches === true ? (
-                                  <CheckCircle2 className="ml-auto h-4 w-4 text-pass" />
-                                ) : r.matches === false ? (
-                                  <span className="inline-flex items-center gap-1 text-warn">
-                                    <XCircle className="h-4 w-4" /> cached old value
-                                  </span>
-                                ) : (
-                                  <span className="text-ink-dim">—</span>
-                                )}
-                              </td>
-                            </motion.tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <p className="border-t border-white/[0.05] px-5 py-3 text-[11.5px] text-ink-dim">
-                      A resolver keeps an old answer until its TTL runs out. "Cached old value" rows fix themselves within that many seconds.
-                    </p>
-                  </>
+                  <ResultTable data={data} />
                 ) : (
                   <div className="flex flex-col gap-2 p-5">
                     {[0, 1, 2, 3, 4].map((i) => (
@@ -195,6 +214,16 @@ export default function Propagation({ domain, selector }: { domain: string; sele
           )}
         </Card>
       </Reveal>
+      {all.length > 0 && (
+        <div className="hidden flex-col gap-4 print:flex">
+          {all.map((d) => (
+            <Card key={d.record} className="overflow-hidden rounded-2xl">
+              <p className="label-tech px-5 pt-4">{RECORDS.find((r) => r.key === d.record)?.label ?? d.record}</p>
+              <ResultTable data={d} />
+            </Card>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

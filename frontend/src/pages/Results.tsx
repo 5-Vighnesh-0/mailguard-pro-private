@@ -167,7 +167,10 @@ function ExportMenu({ report }: { report: ScanReport }) {
               className="w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
               onClick={() => {
                 setOpen(false);
-                setTimeout(() => window.print(), 50); // let the menu close first
+                // Sections that load data on demand (Live DNS) fetch everything first; never wait over 10s
+                const waitFor: Promise<unknown>[] = [];
+                window.dispatchEvent(new CustomEvent("mg:print-request", { detail: { waitFor } }));
+                Promise.race([Promise.allSettled(waitFor), new Promise((r) => setTimeout(r, 10_000))]).then(() => setTimeout(() => window.print(), 50));
               }}
             >
               PDF report (print)
@@ -281,7 +284,7 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
   return (
     // relative z-20: the glass header is its own stacking context, so without a z-index the
     // cards below paint over its Export dropdown
-    <Card className="relative z-20 flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between print:hidden">
+    <Card className="relative z-20 flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5">
           <ShieldCheck className="h-5 w-5 shrink-0 text-violet-soft" />
@@ -1630,7 +1633,8 @@ export default function Results() {
             case "overview":
               return (
                 <SectionItem key={id} id="overview" onMove={move}>
-                  <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                  {/* print:block: Firefox moves a whole grid to the next page instead of splitting it */}
+                  <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] print:block print:space-y-6">
                     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
                       <Tilt max={4} className="h-full">
                         <ScorePanel report={data} />
@@ -1684,7 +1688,7 @@ export default function Results() {
               );
             case "live":
               return (
-                <SectionItem key={id} id="live" onMove={move} className="print:hidden">
+                <SectionItem key={id} id="live" onMove={move}>
                   <Propagation domain={data.domain} selector={data.results.dkim.analysis.strongest_selector ?? selectors[0]} />
                 </SectionItem>
               );

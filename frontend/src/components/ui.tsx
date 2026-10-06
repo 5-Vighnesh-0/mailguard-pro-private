@@ -73,7 +73,8 @@ export function Tilt({ children, max = 6, className = "" }: { children: ReactNod
       }}
     >
       {children}
-      <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ background: glare, opacity: glareOpacity, borderRadius: "1.5rem" }} />
+      {/* print:hidden: in Firefox's print copy this overlay hid the card's content */}
+      <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] print:hidden" style={{ background: glare, opacity: glareOpacity, borderRadius: "1.5rem" }} />
     </motion.div>
   );
 }

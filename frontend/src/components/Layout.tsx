@@ -250,7 +250,8 @@ function Footer() {
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    // print:block: Firefox ignores forced page breaks (the PDF report's) inside a flex layout
+    <div className="flex min-h-dvh flex-col print:block">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-violet focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>

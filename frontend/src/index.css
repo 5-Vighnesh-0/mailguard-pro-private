@@ -282,7 +282,10 @@
    text on white paper. Tokens are remapped so every text-white / text-ink-*
    utility follows. */
 @media print {
-  @page { margin: 14mm; }
+  /* No top/bottom page margin: that's where browsers print their own header and footer
+     (page title, URL, page number, date). #main repeats the spacing on every page instead. */
+  @page { margin: 0 14mm; }
+  #main { padding-block: 12mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   :root {
     color-scheme: light;
     --color-white: #14131c;
@@ -298,6 +301,8 @@
     --color-black: #b9b7c8; /* bg-black/NN code boxes and rows become light grey */
   }
   html, body { background: #fff !important; }
+  /* Keep score bars, status dots and badges: Firefox drops backgrounds when printing unless asked */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .code-shell { background: #f3f2f8 !important; }
   /* Scroll reveals never fired below the fold, so force everything visible and still */
   /* No `translate: none` here: Lightning CSS merges it with this into `transform: translate(0)`,
