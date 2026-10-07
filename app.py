@@ -30,29 +30,22 @@ configure_from_env()
 from email_checker.advisor import generate_rollout_plan
 from email_checker.audit import log_audit_event
 from email_checker.auth import require_api_key
-from email_checker.bimi_analyzer import analyze_bimi, apply_dmarc_requirement
-from email_checker.blacklist_analyzer import analyze_blacklists
 from email_checker.store import SharedCache
-from email_checker.dane_analyzer import analyze_dane
 from email_checker.dkim_analyzer import analyze_dkim
 from email_checker.dmarc_analyzer import analyze_dmarc
-from email_checker.dnssec_analyzer import analyze_dnssec
 from email_checker.domain_limiter import domain_limiter
 from email_checker.domains import registrable_domain
 from email_checker.errors import DNSLookupError, DomainValidationError
 from email_checker.generator import generate_records
 from email_checker import history, monitor
 from email_checker import metrics
-from email_checker.mtasts_analyzer import analyze_mtasts
 from email_checker.mx_analyzer import analyze_mx
-from email_checker.ptr_analyzer import analyze_ptr
 # Rate limiting
 from email_checker.rate_limiter import get_client_ip, limiter
 # Scoring
-from email_checker.scoring import calculate_overall_score
+from email_checker.scoring import ACTIVE_CHECKS, calculate_overall_score
 # Analyzers
 from email_checker.spf_analyzer import analyze_spf
-from email_checker.tlsrpt_analyzer import analyze_tlsrpt
 # Validators and errors
 from email_checker.validators import sanitize_selector, validate_domain_safe
 from flask import Flask, jsonify, request, send_from_directory
@@ -172,20 +165,14 @@ async def _run_in_thread(pool, func, *args):
 
 
 async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
-    """Run all analyzers concurrently, retrying once any check that failed."""
+    """Run the active analyzers concurrently, retrying once any check that failed."""
     runners = {
         "spf": lambda: analyze_spf(domain),
         "dkim": lambda: analyze_dkim(domain, extra_selectors=dkim_selectors),
         "dmarc": lambda: analyze_dmarc(domain),
         "mx": lambda: analyze_mx(domain),
-        "dnssec": lambda: analyze_dnssec(domain),
-        "tlsrpt": lambda: analyze_tlsrpt(domain),
-        "bimi": lambda: analyze_bimi(domain),
-        "mtasts": lambda: analyze_mtasts(domain),
-        "dane": lambda: analyze_dane(domain),
-        "blacklist": lambda: analyze_blacklists(domain),
-        "ptr": lambda: analyze_ptr(domain),
     }
+    runners = {k: runners[k] for k in ACTIVE_CHECKS}
     started = time.monotonic()
     # Fresh threads per scan: an analyzer that blows the deadline keeps its
     # thread until its own I/O times out, and in a shared pool a few slow
@@ -200,8 +187,8 @@ async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
 async def _scan_with(pool, runners: dict, domain: str, started: float) -> dict:
     tasks = {name: asyncio.create_task(_run_in_thread(pool, run)) for name, run in runners.items()}
 
-    # One slow analyzer (an unresponsive MTA-STS host, a DNS server that
-    # drops packets) must not hold the whole report hostage
+    # One slow analyzer (a DNS server that drops packets) must not hold
+    # the whole report hostage
     await asyncio.wait(tasks.values(), timeout=SCAN_DEADLINE)
     results = {name: _task_result(name, task, domain) for name, task in tasks.items()}
 
@@ -302,34 +289,19 @@ def _get_fix_advice(issue: dict) -> str:
         "no_dmarc_record": "Publish DMARC with p=none",
         "monitoring_only": "Move to p=quarantine",
         "weak_policy": "Move to p=reject",
-        "no_dnssec": "Enable DNSSEC at your registrar and DNS host",
-        "no_tlsrpt": "Publish _smtp._tls TXT: v=TLSRPTv1; rua=mailto:tls@yourdomain",
-        "no_bimi": "Publish default._bimi TXT with your SVG logo (needs DMARC enforcement)",
-        "no_mtasts": "Publish _mta-sts TXT + https://mta-sts.<domain>/.well-known/mta-sts.txt (start in mode: testing)",
-        "mtasts_testing": "Switch the policy to mode: enforce once TLS-RPT reports are clean",
-        "mtasts_mx_mismatch": "Add every MX host (or a *.suffix pattern) as an mx: line in the policy",
-        "policy_fetch_failed": "Serve the policy at https://mta-sts.<domain>/.well-known/mta-sts.txt (HTTP 200, text/plain)",
-        "policy_tls_invalid": "Install a valid certificate for mta-sts.<domain>",
-        "dnssec_bogus": "Fix or remove the DS record at your registrar immediately; validating resolvers can't reach the domain",
-        "dnssec_no_ds": "Publish the DS record for your signed zone at your registrar",
         "too_many_void_lookups": "Remove include:/a/mx terms that point at names with no DNS records",
         "include_without_spf": "Remove the include (or fix the target); an include of a domain without SPF is a PermError",
-        "dane_unsigned": "Sign the zone with DNSSEC, or remove the TLSA records",
-        "dane_partial": "Publish TLSA records for every MX host",
         "single_mx": "Add a second MX host at a higher preference value",
-        "no_ptr": "Ask the IP's owner (your mail host or ISP) to set a PTR record for each MX IP",
-        "ptr_mismatch": "Point the PTR at a hostname whose A record resolves back to the same IP",
         "unauthorized_external_rua": "Ask the report provider to publish <yourdomain>._report._dmarc.<their domain> TXT \"v=DMARC1\"",
         "only_revoked_dkim": "Enter your active DKIM selector (s= in a sent message's DKIM-Signature) to verify it",
         "dkim_selector_unknown": "Enter your DKIM selector (s= in a sent message's DKIM-Signature) to verify it",
-        "blacklisted": "Request removal from blacklist",
     }
     return fixes.get(issue.get("type", ""), "Review this issue per RFC standards.")
 
 
 def _get_effort(issue_type: str) -> str:
     """Estimate effort."""
-    easy = {"softfail_all", "no_reporting", "testing_mode", "weak_policy", "no_tlsrpt"}
+    easy = {"softfail_all", "no_reporting", "testing_mode", "weak_policy"}
     medium = {"no_spf_record", "no_dkim_record", "no_dmarc_record", "single_mx"}
     return (
         "easy" if issue_type in easy else "medium" if issue_type in medium else "hard"
@@ -353,15 +325,6 @@ def parse_selectors(raw) -> list:
     return cleaned[:MAX_CUSTOM_SELECTORS]
 
 
-def _better_transport(results: dict) -> dict:
-    """MTA-STS and DANE both secure inbound TLS; score whichever is stronger."""
-    def pct(r):
-        return (r or {}).get("score", 0) / max((r or {}).get("max_score", 1), 1)
-
-    mts, dane = results.get("mtasts"), results.get("dane")
-    return dane if pct(dane) > pct(mts) else mts
-
-
 def _assess(domain: str, selectors: list = None) -> dict:
     """Run every analyzer for an already-validated domain and build the report."""
     start_time = time.time()
@@ -373,20 +336,21 @@ def _assess(domain: str, selectors: list = None) -> dict:
     if all(results[k]["analysis"].get("error") for k in ("spf", "dmarc", "mx")):
         raise DNSLookupError(f"DNS lookups for {domain} didn't answer. Please try again in a minute.")
 
-    # BIMI only counts once DMARC is enforced
-    apply_dmarc_requirement(results["bimi"], results["dmarc"])
+    report = build_report(domain, results, analysis_time)
+    try:
+        history.record(report)
+    except Exception as e:  # history is a nice-to-have; never fail the scan over it
+        logger.warning(f"Could not record scan history for {domain}: {e}")
+    return report
 
+
+def build_report(domain: str, results: dict, analysis_time: float = 0.0) -> dict:
+    """Score analyzer results and assemble the report (no network)."""
     overall = calculate_overall_score(
         spf_result=results.get("spf"),
         dkim_result=results.get("dkim"),
         dmarc_result=results.get("dmarc"),
         mx_result=results.get("mx"),
-        dnssec_result=results.get("dnssec"),
-        tlsrpt_result=results.get("tlsrpt"),
-        bimi_result=results.get("bimi"),
-        mtasts_result=results.get("mtasts"),
-        blacklist_result=results.get("blacklist"),
-        transport_result=_better_transport(results),
     )
 
     recommendations = _build_recommendations(_collect_all_issues(results))
@@ -396,7 +360,7 @@ def _assess(domain: str, selectors: list = None) -> dict:
         if rec["severity"] in severity_counts:
             severity_counts[rec["severity"]] += 1
 
-    report = {
+    return {
         "domain": domain,
         "analysis_time": analysis_time,
         "scanned_at": int(time.time()),
@@ -408,11 +372,6 @@ def _assess(domain: str, selectors: list = None) -> dict:
         "resolver": active_resolver_info(),
         "generated_records": generate_records(domain, results),
     }
-    try:
-        history.record(report)
-    except Exception as e:  # history is a nice-to-have; never fail the scan over it
-        logger.warning(f"Could not record scan history for {domain}: {e}")
-    return report
 
 
 class DomainRateLimited(Exception):
@@ -575,12 +534,6 @@ def _benchmark_row(domain: str) -> dict:
         else None,
         "dkim_exists": r["dkim"].get("exists", False),
         "dkim_key_bits": r["dkim"].get("analysis", {}).get("best_key_length"),
-        "dnssec": r["dnssec"].get("exists", False),
-        "tlsrpt": r["tlsrpt"].get("exists", False),
-        "bimi": r["bimi"].get("exists", False),
-        "mtasts_mode": r["mtasts"].get("analysis", {}).get("mode"),
-        "dane": r["dane"].get("score", 0) == r["dane"].get("max_score", 5),
-        "dnssec_validated": r["dnssec"].get("analysis", {}).get("validation") == "secure",
         "severity_counts": report["severity_counts"],
         "top_issue": report["recommendations"][0]["description"]
         if report["recommendations"]
@@ -650,9 +603,6 @@ PROPAGATION_RECORDS = {
     "spf": ("{d}", "TXT", "v=spf1"),
     "dmarc": ("_dmarc.{d}", "TXT", "v=dmarc1"),
     "mx": ("{d}", "MX", None),
-    "mtasts": ("_mta-sts.{d}", "TXT", "v=stsv1"),
-    "tlsrpt": ("_smtp._tls.{d}", "TXT", "v=tlsrptv1"),
-    "bimi": ("default._bimi.{d}", "TXT", "v=bimi1"),
     "dkim": ("{s}._domainkey.{d}", "TXT", None),
     "ns": ("{d}", "NS", None),
     "a": ("{d}", "A", None),

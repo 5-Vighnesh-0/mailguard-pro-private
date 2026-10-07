@@ -9,8 +9,6 @@ const RECORDS = [
   { key: "spf", label: "SPF" },
   { key: "dmarc", label: "DMARC" },
   { key: "mx", label: "MX" },
-  { key: "mtasts", label: "MTA-STS" },
-  { key: "tlsrpt", label: "TLS-RPT" },
   { key: "dkim", label: "DKIM" },
   { key: "ns", label: "NS" },
 ] as const;

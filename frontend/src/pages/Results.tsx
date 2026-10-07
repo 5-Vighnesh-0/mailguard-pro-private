@@ -49,13 +49,9 @@ const LAYERS: { key: ComponentKey; name: string; desc: string }[] = [
   { key: "dkim", name: "DKIM", desc: "Cryptographic signatures" },
   { key: "dmarc", name: "DMARC", desc: "Policy & reporting" },
   { key: "mx", name: "MX", desc: "Mail exchangers" },
-  { key: "dnssec", name: "DNSSEC", desc: "Signed DNS zone" },
-  { key: "tlsrpt", name: "TLS-RPT", desc: "SMTP TLS reporting" },
-  { key: "bimi", name: "BIMI", desc: "Brand indicators" },
-  { key: "mtasts", name: "MTA-STS / DANE", desc: "Enforced TLS for inbound mail" },
 ];
 
-const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "DNSSEC", "TLS-RPT", "BIMI", "MTA-STS", "DANE", "Reverse DNS (PTR)", "Blocklists"];
+const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX"];
 
 /* ------------------------------------------------------------------ */
 /* Loading                                                            */
@@ -84,7 +80,7 @@ function Scanning({ domain }: { domain: string }) {
             <RiseText text={domain} by="char" />
           </h1>
         </div>
-        <ul className="relative mt-8 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <ul className="relative mt-8 grid grid-cols-1 gap-2 sm:grid-cols-4">
           {SCAN_STEPS.map((s, i) => {
             const done = i < step;
             const active = i === step;
@@ -204,7 +200,7 @@ function PrintSummary({ report }: { report: ScanReport }) {
         <b>{posture.label}.</b> {posture.blurb}
       </p>
       <p className="mt-2 text-[13px]">
-        {sev.critical} critical · {sev.high} high · {sev.medium} medium · {sev.low} low-severity issues in the 11 checks.
+        {sev.critical} critical · {sev.high} high · {sev.medium} medium · {sev.low} low-severity issues in the 4 checks.
       </p>
       {o.caps.length > 0 && (
         <p className="mt-2 text-[13px]">
@@ -424,15 +420,9 @@ function ScorePanel({ report }: { report: ScanReport }) {
           </p>
         </div>
         <div>
-          <p className="label-tech text-ink-dim">DNSSEC</p>
-          <p className={`mt-1 font-mono text-[13px] sm:text-[15px] ${report.results.dnssec.analysis.validation === "bogus" ? "!text-fail-ink" : ""} ${report.results.dnssec.exists ? "text-pass" : "text-ink-dim"}`}>
-            {report.results.dnssec.analysis.validation === "bogus"
-              ? "BOGUS"
-              : report.results.dnssec.analysis.validation === "secure"
-                ? "Validated"
-                : report.results.dnssec.exists
-                  ? "Signed"
-                  : "Inactive"}
+          <p className="label-tech text-ink-dim">MX hosts</p>
+          <p className={`mt-1 font-mono text-[13px] sm:text-[15px] ${report.results.mx.exists ? "text-ink" : "text-ink-dim"}`}>
+            {report.results.mx.analysis.null_mx ? "null MX" : report.results.mx.exists ? report.results.mx.analysis.server_count ?? 0 : "none"}
           </p>
         </div>
       </div>
@@ -478,15 +468,12 @@ type Row = {
 const dotFor = (pct: number, tone: Tone) =>
   pct <= 0 ? "bg-ink-dim" : tone === "pass" ? "bg-pass" : tone === "info" ? "bg-sky" : "bg-warn";
 
-function buildRows(report: ScanReport): { scored: Row[]; health: Row[] } {
+function buildRows(report: ScanReport): Row[] {
   const comps = report.overall.components;
-  const res = report.results;
   const breakdown = report.overall.breakdown;
   const excluded = report.overall.excluded ?? [];
-  const pctOf = (r?: { score: number; max_score: number }) => (r && r.max_score ? (r.score / r.max_score) * 100 : 0);
 
-  const scored: Row[] = [];
-  for (const l of LAYERS) {
+  return LAYERS.map((l) => {
     const unverified = l.key === "dkim" && report.overall.dkim_unverified;
     const unavailable = !unverified && excluded.includes(l.key);
     const pts = unverified ? "Unverified" : unavailable ? "Unavailable" : breakdown ? `${breakdown[l.key].earned} / ${breakdown[l.key].weight} pts` : `${Math.round(comps[l.key].percentage)}%`;
@@ -495,75 +482,10 @@ function buildRows(report: ScanReport): { scored: Row[]; health: Row[] } {
       : unavailable
         ? { text: "Check didn't complete", cls: "text-warn-ink" }
         : { text: "Not configured", cls: "text-fail-ink/90" };
-
-    if (l.key !== "mtasts") {
-      const pct = comps[l.key].percentage;
-      const tone = scoreTone(pct);
-      scored.push({ key: l.key, name: l.name, desc: l.desc, pct, value: pts, state: pct > 0 ? undefined : state, dot: dotFor(pct, tone), tone, ok: pct > 0 });
-      continue;
-    }
-
-    // MTA-STS and DANE share one 5-point slot; the stronger one earns it
-    const mts = pctOf(res.mtasts);
-    const dane = pctOf(res.dane);
-    const winner = dane > mts ? "dane" : "mtasts";
-    for (const [key, name, desc, pct, rfc] of [
-      ["mtasts", "MTA-STS", "Enforced TLS via HTTPS policy", mts, "RFC 8461"],
-      ["dane", "DANE", "Enforced TLS via DNSSEC TLSA", dane, "RFC 7672"],
-    ] as const) {
-      const tone = scoreTone(pct);
-      const shared = key !== winner && comps.mtasts.percentage > 0;
-      scored.push({
-        key,
-        name,
-        desc: `${desc} · ${rfc}`,
-        pct,
-        value: unavailable ? "Unavailable" : key === winner ? pts : shared ? "slot via " + (winner === "dane" ? "DANE" : "MTA-STS") : `0 / ${breakdown?.mtasts.weight ?? 5} pts`,
-        state: pct > 0 ? undefined : unavailable ? state : { text: "Not configured", cls: shared ? "text-ink-dim" : "text-fail-ink/90" },
-        dot: dotFor(pct, tone),
-        tone,
-        ok: pct > 0,
-      });
-    }
-  }
-
-  const health: Row[] = [];
-  const bl = res.blacklist;
-  if (bl) {
-    const listed = bl.analysis.blacklisted?.length ?? 0;
-    const err = !!bl.analysis.error;
-    // A listing fills the bar in red: it's a finding, not an empty slot
-    const pct = err ? 0 : 100;
-    health.push({
-      key: "blacklist",
-      name: "Blocklists",
-      desc: `${bl.analysis.ips_checked ?? 0} MX IPs vs ${bl.analysis.lists_checked?.length ?? 4} DNSBLs`,
-      pct,
-      value: err ? "Unavailable" : listed ? `Listed (${listed}) · caps grade` : "Clean",
-      state: err ? { text: "Check didn't complete", cls: "text-warn-ink" } : listed ? { text: "Mail server on a blocklist", cls: "text-fail-ink" } : undefined,
-      dot: err ? "bg-ink-dim" : listed ? "bg-fail" : "bg-pass",
-      tone: listed ? "fail" : "pass",
-      ok: !err && !listed,
-    });
-  }
-  const ptr = res.ptr;
-  if (ptr) {
-    const err = !!ptr.analysis.error;
-    const pct = err || !ptr.exists ? 0 : pctOf(ptr);
+    const pct = comps[l.key].percentage;
     const tone = scoreTone(pct);
-    health.push({
-      key: "ptr",
-      name: "PTR",
-      desc: "Reverse DNS for mail servers",
-      pct,
-      value: err ? "Unavailable" : !ptr.exists ? "No MX IPs" : `${ptr.score} / ${ptr.max_score} confirmed`,
-      state: err ? { text: "Check didn't complete", cls: "text-warn-ink" } : !ptr.exists ? { text: "Not applicable", cls: "text-ink-dim" } : pct < 100 ? { text: "Reverse DNS doesn't match", cls: "text-warn-ink" } : undefined,
-      dot: dotFor(pct, tone),
-      tone,
-      ok: pct > 0,
-    });
-  }
-  return { scored, health };
+    return { key: l.key, name: l.name, desc: l.desc, pct, value: pts, state: pct > 0 ? undefined : state, dot: dotFor(pct, tone), tone, ok: pct > 0 };
+  });
 }
 
 function LayerRow({ row, i, onClick }: { row: Row; i: number; onClick: (e: React.MouseEvent) => void }) {
@@ -638,9 +560,8 @@ function PointsToGain({ report }: { report: ScanReport }) {
 
 function Breakdown({ report }: { report: ScanReport }) {
   const jump = useInspectJump();
-  const { scored, health } = useMemo(() => buildRows(report), [report]);
-  const all = [...scored, ...health];
-  const passing = all.filter((r) => r.ok).length;
+  const rows = useMemo(() => buildRows(report), [report]);
+  const passing = rows.filter((r) => r.ok).length;
   return (
     <Card className="h-full p-6 sm:p-9">
       <div className="flex items-start justify-between gap-3">
@@ -649,27 +570,14 @@ function Breakdown({ report }: { report: ScanReport }) {
           <h2 className="mt-1.5 font-display text-xl font-semibold text-white">Scored layers</h2>
         </div>
         <span className="label-tech text-violet-soft">
-          {passing} of {all.length} passing
+          {passing} of {rows.length} passing
         </span>
       </div>
       <div className="mt-6 flex flex-col gap-3">
-        {scored.map((row, i) => (
+        {rows.map((row, i) => (
           <LayerRow key={row.key} row={row} i={i} onClick={jump(row.key)} />
         ))}
       </div>
-      {health.length > 0 && (
-        <>
-          <div className="mt-7 flex items-baseline justify-between gap-3">
-            <h3 className="font-display text-[15px] font-semibold text-white">Health checks</h3>
-            <span className="label-tech text-ink-dim">Not weighted · a listing caps the grade</span>
-          </div>
-          <div className="mt-3 flex flex-col gap-3">
-            {health.map((row, i) => (
-              <LayerRow key={row.key} row={row} i={scored.length + i} onClick={jump(row.key)} />
-            ))}
-          </div>
-        </>
-      )}
     </Card>
   );
 }
@@ -696,7 +604,7 @@ function SeverityStrip({ report }: { report: ScanReport }) {
       </div>
       <p className="flex items-center gap-2 text-[13px] text-ink-muted">
         <Info className="h-4 w-4 text-ink-dim" />
-        {total === 0 ? "No issues found across 11 checks" : `${total} issue${total === 1 ? "" : "s"} found across 11 checks`}
+        {total === 0 ? "No issues found across 4 checks" : `${total} issue${total === 1 ? "" : "s"} found across 4 checks`}
       </p>
     </Card>
   );
@@ -1126,175 +1034,6 @@ function MxDetail({ report }: { report: ScanReport }) {
   );
 }
 
-function MtastsDetail({ report }: { report: ScanReport }) {
-  const d = report.results.mtasts;
-  const a = d.analysis;
-  return (
-    <div className="flex flex-col gap-6">
-      {d.exists && (
-        <KV
-          rows={[
-            ["Mode", <span className={a.mode === "enforce" ? "text-pass" : a.mode === "testing" ? "text-warn" : "text-fail-ink"}>{a.mode ?? "policy unreachable"}</span>],
-            ["Policy id", a.policy_id ?? "—"],
-            ["max_age", a.max_age ? `${a.max_age}s (${Math.round(a.max_age / 86400)} days)` : "—"],
-            ["MX coverage", a.mx_hosts ? (a.mx_uncovered?.length ? <span className="text-fail-ink">{a.mx_uncovered.length} host(s) not covered</span> : <span className="text-pass">all {a.mx_hosts.length} covered</span>) : "—"],
-          ]}
-        />
-      )}
-      {a.mx_patterns && a.mx_patterns.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {a.mx_patterns.map((m) => (
-            <span key={m} className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2 py-1 font-mono text-[12px] text-sky-soft">
-              mx: {m}
-            </span>
-          ))}
-        </div>
-      )}
-      {a.policy && <RawRecord label={`https://mta-sts.${report.domain}/.well-known/mta-sts.txt`} record={a.policy}><pre className="whitespace-pre-wrap font-mono text-[12.5px] text-ink">{a.policy}</pre></RawRecord>}
-      {!d.exists && (
-        <p className="text-[13px] text-ink-muted">
-          Without MTA-STS, an attacker on the network path can strip STARTTLS and read inbound mail in plain text. A starter policy for your MX hosts is in Suggested records above.
-        </p>
-      )}
-      <IssuesList issues={d.issues} />
-    </div>
-  );
-}
-
-function DaneDetail({ report }: { report: ScanReport }) {
-  const d = report.results.dane;
-  const hosts = d?.analysis?.hosts ?? [];
-  return (
-    <div className="flex flex-col gap-4">
-      {hosts.length > 0 ? (
-        <div className="scrollbar-thin overflow-x-auto rounded-xl border border-white/[0.06]">
-          <table className="w-full min-w-[520px] text-left">
-            <thead className="bg-white/[0.03]">
-              <tr className="label-tech text-ink-dim">
-                <th className="px-4 py-3 font-medium">MX host</th>
-                <th className="px-4 py-3 font-medium">TLSA (_25._tcp)</th>
-                <th className="px-4 py-3 font-medium">DNSSEC</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.04] font-mono text-[12.5px]">
-              {hosts.map((h) => (
-                <tr key={h.host} className="bg-black/20">
-                  <td className="px-4 py-2.5 text-white">{h.host}</td>
-                  <td className="max-w-[280px] truncate px-4 py-2.5 text-ink-muted">{h.tlsa[0] ?? "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={h.validated ? "pass" : h.tlsa.length ? "warn" : "neutral"} dot>
-                      {h.validated ? "validated" : h.tlsa.length ? "not validated" : "no TLSA"}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-[13px] text-ink-muted">No MX hosts to check.</p>
-      )}
-      <p className="text-[12.5px] text-ink-dim">
-        DANE (RFC 7672) pins each mail server's TLS certificate in DNSSEC-signed TLSA records. It's the DNSSEC-based alternative to MTA-STS: either one earns the transport-security points.
-      </p>
-      <IssuesList issues={d?.issues ?? []} />
-    </div>
-  );
-}
-
-function PtrDetail({ report }: { report: ScanReport }) {
-  const d = report.results.ptr;
-  const hosts = d?.analysis?.hosts ?? [];
-  const tone = { match: "pass", mismatch: "warn", missing: "fail" } as const;
-  const label = { match: "forward-confirmed", mismatch: "doesn't resolve back", missing: "no PTR" };
-  return (
-    <div className="flex flex-col gap-4">
-      {hosts.length > 0 ? (
-        <div className="scrollbar-thin overflow-x-auto rounded-xl border border-white/[0.06]">
-          <table className="w-full min-w-[520px] text-left">
-            <thead className="bg-white/[0.03]">
-              <tr className="label-tech text-ink-dim">
-                <th className="px-4 py-3 font-medium">MX host</th>
-                <th className="px-4 py-3 font-medium">IP</th>
-                <th className="px-4 py-3 font-medium">PTR</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.04] font-mono text-[12.5px]">
-              {hosts.map((h) => (
-                <tr key={h.ip} className="bg-black/20">
-                  <td className="px-4 py-2.5 text-white">{h.host}</td>
-                  <td className="px-4 py-2.5 tabular-nums text-ink-muted">{h.ip}</td>
-                  <td className="max-w-[240px] truncate px-4 py-2.5 text-ink-muted">{h.ptr ?? "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={tone[h.status]} dot>{label[h.status]}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-[13px] text-ink-muted">{d?.analysis?.error ? "The reverse DNS check didn't complete. Rescan to retry." : "No MX hosts to check."}</p>
-      )}
-      <p className="text-[12.5px] text-ink-dim">
-        Receivers look up the PTR of the connecting IP and check that the name resolves back to the same IP (forward-confirmed reverse DNS). It matters most for servers that also send mail. The IP's owner, usually your host or ISP, sets the PTR.
-      </p>
-      <IssuesList issues={d?.issues ?? []} />
-    </div>
-  );
-}
-
-function DnssecDetail({ report }: { report: ScanReport }) {
-  const d = report.results.dnssec;
-  const a = d.analysis;
-  const label = { secure: "Validated (AD flag set)", insecure: "Not validated", bogus: "BOGUS: fails validation", error: "Validator unreachable" }[a.validation ?? "error"];
-  return (
-    <div className="flex flex-col gap-6">
-      <KV
-        rows={[
-          ["Chain of trust", <span className={a.validation === "secure" ? "text-pass" : a.validation === "bogus" ? "text-fail-ink" : "text-ink-muted"}>{label}</span>],
-          ["Checked by", a.validator ?? "—"],
-          ["DNSKEY records", a.dnskey_count ?? 0],
-          ["DS at parent", d.exists && d.raw_record ? "present" : "none"],
-        ]}
-      />
-      {d.raw_record && <RawRecord label="DS record" record={d.raw_record} />}
-      <IssuesList issues={d.issues} />
-    </div>
-  );
-}
-
-function SimpleDetail({ report, k, missing }: { report: ScanReport; k: "dnssec" | "tlsrpt" | "bimi"; missing: string }) {
-  const d = report.results[k];
-  return (
-    <div className="flex flex-col gap-6">
-      {d.exists && d.raw_record ? <RawRecord label="Record" record={d.raw_record} /> : !d.exists && <p className="text-[13px] text-ink-muted">{missing}</p>}
-      <IssuesList issues={d.issues} />
-    </div>
-  );
-}
-
-function BlacklistDetail({ report }: { report: ScanReport }) {
-  const d = report.results.blacklist;
-  const a = d.analysis;
-  const ptr = report.results.ptr?.analysis;
-  return (
-    <div className="flex flex-col gap-6">
-      <KV
-        rows={[
-          ["Mail servers checked", a.servers_checked?.length ?? 0],
-          ["IP addresses checked", a.ips_checked ?? 0],
-          ["Listings found", <span className={a.blacklisted?.length ? "text-fail-ink" : "text-pass"}>{a.blacklisted?.length ?? 0}</span>],
-          ["Lists queried", a.lists_checked?.length ? a.lists_checked.map((l) => l.split(".").slice(-2, -1)[0]).join(", ") : "—"],
-          ["Reverse DNS (PTR)", !ptr || ptr.error ? "—" : ptr.hosts.every((h) => h.status === "match") ? <span className="text-pass">forward-confirmed</span> : <span className="text-warn">{ptr.hosts.filter((h) => h.status !== "match").length} issue(s), see PTR</span>],
-        ]}
-      />
-      <IssuesList issues={d.issues} />
-    </div>
-  );
-}
-
 type Section = {
   key: string;
   title: string;
@@ -1311,7 +1050,6 @@ function buildSections(r: ScanReport): Section[] {
   const statusFor = (exists: boolean, p: number, okText: string, missing = "Not detected"): Section["status"] =>
     !exists ? { tone: "neutral", text: missing } : p >= 85 ? { tone: "pass", text: okText } : p >= 60 ? { tone: "info", text: okText } : { tone: "warn", text: "Warning" };
 
-  const listed = res.blacklist.analysis.blacklisted?.length ?? 0;
   return [
     {
       key: "spf",
@@ -1350,83 +1088,6 @@ function buildSections(r: ScanReport): Section[] {
       status: statusFor(res.mx.exists, pct("mx"), "Healthy", "Missing"),
       body: <MxDetail report={r} />,
     },
-    {
-      key: "dnssec",
-      title: "DNSSEC — Signed DNS zone",
-      sub: res.dnssec.analysis.validation === "secure" ? "Chain of trust validates to the DNS root" : res.dnssec.exists ? "DS records present in the parent zone" : "No DS records published in the parent zone",
-      score: pct("dnssec"),
-      status:
-        res.dnssec.analysis.validation === "bogus"
-          ? { tone: "fail", text: "Bogus" }
-          : res.dnssec.analysis.validation === "secure"
-            ? { tone: "pass", text: "Validated" }
-            : res.dnssec.exists
-              ? { tone: "info", text: "Signed" }
-              : { tone: "fail", text: "Unsigned" },
-      body: <DnssecDetail report={r} />,
-    },
-    {
-      key: "tlsrpt",
-      title: "TLS-RPT — SMTP TLS Reporting",
-      sub: "RFC 8460 transport reporting policy",
-      score: pct("tlsrpt"),
-      status: res.tlsrpt.exists ? { tone: "pass", text: "Enabled" } : { tone: "neutral", text: "Not detected" },
-      body: <SimpleDetail report={r} k="tlsrpt" missing="Publish a TXT record at _smtp._tls to receive daily reports about failed TLS connections to your MX hosts." />,
-    },
-    {
-      key: "bimi",
-      title: "BIMI — Brand Indicators",
-      sub: "Logo display in supporting inboxes",
-      score: pct("bimi"),
-      status: res.bimi.exists ? { tone: "pass", text: "Published" } : { tone: "neutral", text: "Not detected" },
-      body: <SimpleDetail report={r} k="bimi" missing="BIMI lets Gmail, Apple Mail and Yahoo show your logo next to authenticated messages. It requires DMARC at quarantine or reject." />,
-    },
-    {
-      key: "mtasts",
-      title: "MTA-STS — Enforced inbound TLS",
-      sub: res.mtasts.exists ? `RFC 8461 · mode ${res.mtasts.analysis.mode ?? "unknown"}` : "RFC 8461 · no policy published",
-      score: pct("mtasts"),
-      status: !res.mtasts.exists
-        ? { tone: "neutral", text: "Not detected" }
-        : res.mtasts.analysis.mode === "enforce" && !res.mtasts.analysis.mx_uncovered?.length
-          ? { tone: "pass", text: "Enforced" }
-          : { tone: "warn", text: res.mtasts.analysis.mode ?? "Broken" },
-      body: <MtastsDetail report={r} />,
-    },
-    {
-      key: "dane",
-      title: "DANE — TLSA for mail servers",
-      sub: res.dane?.exists ? `RFC 7672 · ${res.dane.analysis.hosts.filter((h) => h.validated).length} of ${res.dane.analysis.hosts.length} MX hosts validated` : "RFC 7672 · no TLSA records",
-      score: res.dane ? Math.round((res.dane.score / Math.max(res.dane.max_score, 1)) * 100) : null,
-      status: !res.dane?.exists ? { tone: "neutral", text: "Not detected" } : res.dane.score === 5 ? { tone: "pass", text: "Enforced" } : { tone: "warn", text: "Partial" },
-      body: <DaneDetail report={r} />,
-    },
-    ...(res.ptr
-      ? [
-          {
-            key: "ptr",
-            title: "PTR — Reverse DNS for mail servers",
-            sub: res.ptr.exists ? `${res.ptr.score} of ${res.ptr.max_score} MX IPs forward-confirmed` : "No MX IPs to check",
-            score: null,
-            status: res.ptr.analysis.error
-              ? { tone: "neutral" as Tone, text: "Unavailable" }
-              : !res.ptr.exists
-                ? { tone: "neutral" as Tone, text: "Not applicable" }
-                : res.ptr.score === res.ptr.max_score
-                  ? { tone: "pass" as Tone, text: "Matches" }
-                  : { tone: "warn" as Tone, text: `${res.ptr.max_score - res.ptr.score} issue(s)` },
-            body: <PtrDetail report={r} />,
-          },
-        ]
-      : []),
-    {
-      key: "blacklist",
-      title: "Reputation & blocklists",
-      sub: `${res.blacklist.analysis.ips_checked ?? 0} MX IPs checked against DNS blocklists`,
-      score: null,
-      status: listed ? { tone: "fail", text: `Listed (${listed})` } : { tone: "info", text: "Clean" },
-      body: <BlacklistDetail report={r} />,
-    },
   ];
 }
 
@@ -1458,7 +1119,7 @@ function Inspection({ report }: { report: ScanReport }) {
             <h2 className="font-display text-[28px] font-semibold tracking-tight text-white">
               <SplitReveal text="Deep protocol inspection" />
             </h2>
-            <p className="mt-1 text-[14px] text-ink-muted">Parsed records, SPF mechanism tree, DKIM keys and mail server health.</p>
+            <p className="mt-1 text-[14px] text-ink-muted">Parsed records, SPF mechanism tree, DKIM keys and mail servers.</p>
           </div>
           <button
             className="text-[13px] font-medium text-violet-soft hover:text-white print:hidden"

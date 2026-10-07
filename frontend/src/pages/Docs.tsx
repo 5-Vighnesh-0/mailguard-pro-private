@@ -7,11 +7,11 @@ import { usePageTitle } from "../lib/usePageTitle";
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://your-host";
 
 const ENDPOINTS = [
-  { method: "GET", path: "/api/check/{domain}", auth: true, limit: "10 / min", desc: "Full 9-layer assessment for automation and CI. Requires an API key pair." },
+  { method: "GET", path: "/api/check/{domain}", auth: true, limit: "10 / min", desc: "Full SPF, DKIM, DMARC and MX assessment for automation and CI. Requires an API key pair." },
   { method: "POST", path: "/api/scan", auth: false, limit: "20 / min", desc: "Same assessment, used by the web app. Body: { \"domain\": \"example.com\", \"fresh\": false }." },
   { method: "POST", path: "/api/analyze-email", auth: false, limit: "20 / min", desc: "Rule-based triage of a raw RFC 5322 message (≤256 KB). Body: { \"raw_email\": \"…\" }. Not stored." },
   { method: "GET", path: "/api/benchmark", auth: false, limit: "30 / min", desc: "Live scores for the 20-domain benchmark cohort. Cached for 6 hours." },
-  { method: "GET", path: "/api/propagation", auth: false, limit: "20 / min", desc: "One record (?domain=&record=spf|dmarc|mx|mtasts|tlsrpt|bimi|dkim|ns) across Google, Cloudflare, Quad9, OpenDNS and the authoritative server." },
+  { method: "GET", path: "/api/propagation", auth: false, limit: "20 / min", desc: "One record (?domain=&record=spf|dmarc|mx|dkim|ns) across Google, Cloudflare, Quad9, OpenDNS and the authoritative server." },
   { method: "POST", path: "/api/monitor", auth: false, limit: "5 / min", desc: "Start monitoring: { \"domain\", \"email\" }. Sends a double-opt-in confirmation link." },
   { method: "GET", path: "/api/health", auth: false, limit: "—", desc: "Liveness probe, including which DNS resolvers are in use and any benched as unhealthy." },
   { method: "GET", path: "/api/ready", auth: false, limit: "—", desc: "Readiness: DNS, Redis (if configured) and the monitoring database. 503 when degraded." },
@@ -54,9 +54,7 @@ const RESPONSE = `{
   },
   "results": {
     "spf":   { "exists": true, "raw_record": "v=spf1 …", "analysis": { "lookup_count": 6 }, "issues": [], "score": 30, "max_score": 40 },
-    "dkim":  { "…": "…" }, "dmarc": { "…": "…" }, "mx": { "…": "…" },
-    "dnssec": { "…": "…" }, "tlsrpt": { "…": "…" }, "bimi": { "…": "…" },
-    "ptr": { "…": "…" }, "blacklist": { "…": "…" }
+    "dkim":  { "…": "…" }, "dmarc": { "…": "…" }, "mx": { "…": "…" }
   },
   "recommendations": [
     { "priority": 1, "severity": "medium", "source": "dmarc", "issue_type": "weak_policy",

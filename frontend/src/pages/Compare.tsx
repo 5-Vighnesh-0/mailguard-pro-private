@@ -43,7 +43,6 @@ function rows(r: ScanReport): Record<string, Cell> {
   const lookups = spf.lookup_count ?? 0;
   const limit = spf.lookup_limit ?? 10;
   const pol = res.dmarc.analysis.policy;
-  const listed = res.blacklist.analysis.blacklisted?.length ?? 0;
   return {
     spf: !res.spf.exists
       ? { text: "Missing", tone: "fail", ok: false, note: "No SPF record published." }
@@ -59,28 +58,9 @@ function rows(r: ScanReport): Record<string, Cell> {
     dkim: !res.dkim.exists
       ? { text: "Not found", tone: "neutral", ok: false, note: "No key on common selectors." }
       : { text: `${res.dkim.analysis.best_key_length ?? "?"}-bit ${(res.dkim.analysis.key_type ?? "").toUpperCase()}`, tone: (res.dkim.analysis.best_key_length ?? 0) >= 2048 ? "info" : "warn", ok: (res.dkim.analysis.best_key_length ?? 0) >= 2048, note: `selector: ${res.dkim.analysis.strongest_selector ?? "?"}` },
-    dnssec:
-      res.dnssec.analysis.validation === "bogus"
-        ? { text: "BOGUS", tone: "fail", ok: false, note: "Fails validation: unreachable for validating resolvers." }
-        : res.dnssec.analysis.validation === "secure"
-          ? { text: "Validated", tone: "info", ok: true, note: "Chain of trust validates to the root." }
-          : res.dnssec.exists
-            ? { text: "Signed", tone: "warn", ok: true, note: "DS present, validation not confirmed." }
-            : { text: "Unsigned", tone: "fail", ok: false, note: "Vulnerable to DNS spoofing." },
-    dane: res.dane?.exists
-      ? { text: res.dane.score === 5 ? "All MX" : "Partial", tone: res.dane.score === 5 ? "info" : "warn", ok: res.dane.score === 5, note: `${res.dane.analysis.hosts.filter((h) => h.validated).length}/${res.dane.analysis.hosts.length} hosts with validated TLSA` }
-      : { text: "None", tone: "neutral", ok: null, note: "Optional if MTA-STS is enforced." },
-    tlsrpt: res.tlsrpt.exists ? { text: "Enabled", tone: "info", ok: true } : { text: "Not set", tone: "neutral", ok: false, note: "No TLS failure reports." },
-    mtasts: !res.mtasts?.exists
-      ? { text: "Not set", tone: "neutral", ok: false, note: "Inbound TLS can be downgraded." }
-      : res.mtasts.analysis.mode === "enforce" && !res.mtasts.analysis.mx_uncovered?.length
-        ? { text: "enforce", tone: "info", ok: true, note: `${res.mtasts.analysis.mx_patterns?.length ?? 0} mx pattern(s)` }
-        : { text: res.mtasts.analysis.mode ?? "broken", tone: "warn", ok: false, note: res.mtasts.analysis.mx_uncovered?.length ? "MX not covered by policy" : undefined },
-    bimi: res.bimi.exists ? { text: "Published", tone: "info", ok: true } : { text: "No logo", tone: "neutral", ok: false },
     mx: !res.mx.exists
       ? { text: "No MX", tone: "fail", ok: false }
       : { text: `${res.mx.analysis.server_count ?? 0} host${res.mx.analysis.server_count === 1 ? "" : "s"}`, tone: res.mx.analysis.redundant ? "info" : "warn", ok: !!res.mx.analysis.redundant, note: res.mx.analysis.mx_servers?.[0]?.server },
-    blacklist: listed ? { text: `Listed (${listed})`, tone: "fail", ok: false } : { text: "Clean", tone: "info", ok: true, note: `${res.blacklist.analysis.ips_checked ?? 0} IPs checked` },
   };
 }
 
@@ -88,13 +68,7 @@ const MATRIX = [
   { key: "spf", name: "SPF lookups", rfc: "RFC 7208 · DNS recursion" },
   { key: "dmarc", name: "DMARC policy", rfc: "RFC 7489 · Enforcement" },
   { key: "dkim", name: "DKIM key", rfc: "RFC 6376 · Signatures" },
-  { key: "dnssec", name: "DNSSEC", rfc: "RFC 4033 · Zone integrity" },
-  { key: "tlsrpt", name: "TLS-RPT", rfc: "RFC 8460 · Transport reports" },
-  { key: "mtasts", name: "MTA-STS", rfc: "RFC 8461 · Enforced TLS" },
-  { key: "dane", name: "DANE", rfc: "RFC 7672 · TLSA pinning" },
-  { key: "bimi", name: "BIMI", rfc: "Brand indicators" },
   { key: "mx", name: "MX redundancy", rfc: "RFC 5321 · Inbound" },
-  { key: "blacklist", name: "Blocklists", rfc: "DNSBL reputation" },
 ] as const;
 
 function procurement(score: number): { label: string; tone: Tone; icon: typeof CheckCircle2; text: string } {
@@ -368,7 +342,7 @@ export default function Compare() {
                     <RaceBar pct={r.overall.overall_score} tone={tone} lane={i} />
                   </div>
                   <dl className="mt-5 flex flex-col divide-y divide-white/[0.05]">
-                    {(["spf", "dmarc", "dnssec", "mtasts"] as const).map((k) => (
+                    {(["spf", "dkim", "dmarc", "mx"] as const).map((k) => (
                       <div key={k} className="flex items-center justify-between gap-3 py-2.5">
                         <dt className="text-[13px] text-ink-muted">{MATRIX.find((m) => m.key === k)!.name}</dt>
                         <dd>

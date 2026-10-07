@@ -448,14 +448,14 @@ export default function Learn() {
                 <SplitReveal text="The email security stack" />
               </h2>
             </div>
-            <p className="label-tech text-ink-dim">Transport → Identity → Policy → Presentation</p>
+            <p className="label-tech text-ink-dim">Transport → Identity → Policy → Routing</p>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { id: "spf", c: "text-sky-soft", sub: "Transport perimeter", d: "Checks that the sending server's IP is authorized for the envelope domain.", scope: "RFC5321.MailFrom" },
               { id: "dkim", c: "text-sky-soft", sub: "Payload integrity", d: "Signs headers and body so receivers can verify origin and detect tampering.", scope: "Header signature" },
               { id: "dmarc", c: "text-pink-soft", sub: "Policy & alignment", d: "Binds SPF and DKIM to the visible From and tells receivers to reject failures.", scope: "RFC5322.From" },
-              { id: "mtasts", c: "text-white", sub: "TLS & brand", d: "MTA-STS and TLS-RPT secure transport; BIMI shows your logo once DMARC is enforced.", scope: "TLS + SVG" },
+              { id: "mx", c: "text-white", sub: "Inbound routing", d: "Tells senders which servers accept your mail; a second host keeps it flowing during outages.", scope: "MX records" },
             ].map((h, i) => {
               const p = PROTOCOLS.find((x) => x.id === h.id)!;
               return (
@@ -472,7 +472,7 @@ export default function Learn() {
                   className="glass glass-hover flex flex-col rounded-2xl p-5 text-left"
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`font-display text-lg font-semibold ${h.c}`}>{h.id === "mtasts" ? "MTA-STS + BIMI" : p.short}</span>
+                    <span className={`font-display text-lg font-semibold ${h.c}`}>{p.short}</span>
                     <span className="font-mono text-[10px] text-ink-dim">{p.rfc}</span>
                   </div>
                   <span className="text-[12.5px] text-ink-dim">{h.sub}</span>

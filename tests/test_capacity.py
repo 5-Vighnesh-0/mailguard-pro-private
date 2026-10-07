@@ -7,8 +7,7 @@ import app as A
 import urllib3
 from email_checker.mtasts_analyzer import read_capped
 
-ANALYZERS = ("analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx", "analyze_dnssec", "analyze_tlsrpt",
-             "analyze_bimi", "analyze_mtasts", "analyze_dane", "analyze_blacklists", "analyze_ptr")
+ANALYZERS = ("analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx")
 
 
 def test_slow_domains_do_not_starve_other_scans(monkeypatch):
@@ -22,7 +21,7 @@ def test_slow_domains_do_not_starve_other_scans(monkeypatch):
 
     for name in ANALYZERS:
         monkeypatch.setattr(A, name, fast)
-    monkeypatch.setattr(A, "analyze_mtasts", slow_for_attacker)
+    monkeypatch.setattr(A, "analyze_mx", slow_for_attacker)
     monkeypatch.setattr(A, "SCAN_DEADLINE", 0.2)
     for _ in range(12):  # more leftovers than the old shared pool had threads
         asyncio.run(A._run_all_analyzers("slow.test"))

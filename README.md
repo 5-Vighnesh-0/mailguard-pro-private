@@ -36,19 +36,12 @@ Every scan runs these checks concurrently against live DNS:
 | **DKIM** | RFC 6376 | Probes ~80 common selectors (plus your own), key type and length, testing mode (`t=y`), weak hashes, revoked keys. Uses the `_domainkey` zone to tell "no DKIM" apart from "keys under a selector we can't guess" |
 | **DMARC** | RFC 7489 | Policy (`p`, `sp`, `pct`), alignment, reporting addresses, organizational-domain fallback via the Public Suffix List, and whether external report addresses are authorized (§7.1) |
 | **MX** | RFC 5321 | Mail servers, redundancy, reachability, null MX |
-| **DNSSEC** | RFC 4033 | DS at the parent, DNSKEY, validation through a validating resolver (AD flag), bogus-chain detection |
-| **MTA-STS** | RFC 8461 | TXT record and HTTPS policy, mode, MX coverage (SSRF-hardened fetch) |
-| **DANE** | RFC 7672 | TLSA records on each MX host, DNSSEC-validated |
-| **TLS-RPT** | RFC 8460 | TLS failure reporting record |
-| **BIMI** | draft | Logo URL, VMC certificate, requires enforced DMARC |
-| **Reverse DNS (PTR)** | — | PTR and forward-confirmed reverse DNS for each MX IP |
-| **Blocklists** | DNSBL | MX IPs against Spamhaus ZEN, SpamCop, Barracuda and PSBL (Spamhaus PBL policy listings are not counted as spam listings) |
 
 On top of the checks, every report includes:
 
 - **Prioritized fixes.** Each finding comes with a severity, an effort rating (easy / medium / hard) and the record or change to make.
 - **DMARC rollout plan.** A phased path from `p=none` to `p=reject`.
-- **Record generator.** Next-stage DMARC, a flattened SPF, TLS-RPT, MTA-STS policy and BIMI records.
+- **Record generator.** Next-stage DMARC and a flattened SPF.
 - **SPF include tree.** The lookup cost of every include.
 - **Propagation view.** One record compared across public resolvers and the authoritative server.
 
@@ -64,14 +57,10 @@ Labs). The logic lives in `email_checker/scoring.py`.
 
 | Protocol | Weight |
 |---|---|
-| SPF | 25% |
-| DMARC | 25% |
-| DKIM | 20% |
-| MX | 10% |
-| DNSSEC | 5% |
-| TLS-RPT | 5% |
-| BIMI | 5% |
-| MTA-STS or DANE (whichever is better) | 5% |
+| SPF | 30% |
+| DMARC | 30% |
+| DKIM | 25% |
+| MX | 15% |
 
 | Grade cap | Max score |
 |---|---|
@@ -81,7 +70,6 @@ Labs). The logic lives in `email_checker/scoring.py`.
 | SPF evaluates to PermError | 69 |
 | SPF ends in `+all` | 59 |
 | DKIM known to be missing | 79 |
-| A mail server is on a DNS blocklist | 59 |
 
 Grades: **A** 90+, **B** 80–89, **C** 70–79, **D** 60–69, **F** below 60.
 
@@ -360,8 +348,7 @@ Useful fields in a report: `overall.overall_score`, `overall.grade`,
 ## Monitoring
 
 Users can ask to be emailed when a domain's setup changes (SPF, DKIM selectors
-and key size, DMARC policy, MX, DNSSEC, MTA-STS, DANE, TLS-RPT, BIMI,
-blocklistings).
+and key size, DMARC policy, MX).
 
 - **Double opt-in.** No alert is sent until the address confirms the link, so
   the feature can't be used to email third parties. Only a SHA-256 of each

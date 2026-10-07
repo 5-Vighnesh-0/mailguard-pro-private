@@ -17,8 +17,6 @@ import threading
 import time
 from collections import defaultdict
 
-from email_checker.cache import TTLCache
-
 logger = logging.getLogger(__name__)
 
 _client = None
@@ -60,6 +58,10 @@ class SharedCache:
     def __init__(self, namespace: str, ttl: int, capacity: int = 500):
         self.namespace = namespace
         self.ttl = ttl
+        # Imported here: cache.py builds its DNS cache from this class, so a
+        # module-level import is circular when store is imported first
+        from email_checker.cache import TTLCache
+
         self._local = TTLCache(capacity=capacity, ttl=ttl)
 
     def _key(self, key: str) -> str:

@@ -59,13 +59,6 @@ def snapshot(report: dict) -> dict:
         "dkim_selectors": sorted(r["dkim"].get("analysis", {}).get("selectors_found", []) or []),
         "dkim_bits": r["dkim"].get("analysis", {}).get("best_key_length"),
         "mx": sorted(s["server"] for s in r["mx"].get("analysis", {}).get("mx_servers", []) or []),
-        "dnssec": bool(r["dnssec"].get("exists")),
-        "mtasts_mode": r.get("mtasts", {}).get("analysis", {}).get("mode"),
-        "dnssec_validation": r["dnssec"].get("analysis", {}).get("validation"),
-        "dane": bool(r.get("dane", {}).get("exists")),
-        "tlsrpt": r["tlsrpt"].get("raw_record") or None,
-        "bimi": r["bimi"].get("raw_record") or None,
-        "blacklisted": sorted(f"{b['ip']}@{b['blacklist']}" for b in r["blacklist"].get("analysis", {}).get("blacklisted", []) or []),
     }
 
 
@@ -78,13 +71,6 @@ LABELS = {
     "dkim_selectors": "DKIM selectors",
     "dkim_bits": "DKIM key size",
     "mx": "MX hosts",
-    "dnssec": "DNSSEC",
-    "mtasts_mode": "MTA-STS mode",
-    "dnssec_validation": "DNSSEC validation",
-    "dane": "DANE (TLSA)",
-    "tlsrpt": "TLS-RPT record",
-    "bimi": "BIMI record",
-    "blacklisted": "Blocklist listings",
     "grade": "Grade",
 }
 
@@ -99,16 +85,8 @@ def diff(old: dict, new: dict) -> list:
         severity = "medium"
         if key == "dmarc_policy":
             severity = "high" if POLICY_RANK.get(after, 0) < POLICY_RANK.get(before, 0) else "low"
-        elif key == "blacklisted":
-            severity = "critical" if len(after or []) > len(before or []) else "low"
         elif key == "spf_lookups":
             severity = "high" if (after or 0) > 10 else "low"
-        elif key in ("dnssec", "dane"):
-            severity = "high" if before and not after else "low"
-        elif key == "dnssec_validation":
-            severity = "critical" if after == "bogus" else ("high" if before == "secure" else "low")
-        elif key == "mtasts_mode":
-            severity = "high" if before == "enforce" else "low"
         elif key == "grade":
             severity = "medium" if (new.get("score") or 0) < (old.get("score") or 0) else "low"
         elif key in ("spf", "dmarc", "mx"):
@@ -155,7 +133,7 @@ def subscribe(domain: str, email: str) -> None:
     send_mail(
         email,
         f"Confirm monitoring for {domain}",
-        f"Someone (hopefully you) asked MailGuard Pro to watch {domain} and email this address when its SPF, DKIM, DMARC, MX, MTA-STS or blocklist status changes.\n\n"
+        f"Someone (hopefully you) asked MailGuard Pro to watch {domain} and email this address when its SPF, DKIM, DMARC or MX status changes.\n\n"
         f"Confirm here:\n{link}\n\n"
         "The same link lets you see the change history or stop monitoring at any time.\n"
         "If this wasn't you, ignore this message. Nothing will be sent without confirmation.",

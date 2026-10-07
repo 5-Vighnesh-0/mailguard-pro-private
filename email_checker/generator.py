@@ -7,8 +7,6 @@ generated: a private key must be created on the sending platform, never by
 a third-party website.
 """
 
-import time
-
 SPF_STRING_MAX = 255  # one TXT character-string (RFC 7208 §3.3)
 SPF_LOOKUP_TARGET = 8  # leave headroom under the limit of 10
 
@@ -171,58 +169,5 @@ def _dmarc_record(domain: str, results: dict) -> dict | None:
     return {**base, "status": "update", "value": value, "strings": [value], "notes": notes}
 
 
-# ---------------------------------------------------------------- transport
-
-
-def _tlsrpt_record(domain: str, results: dict) -> dict | None:
-    if results.get("tlsrpt", {}).get("exists"):
-        return None
-    value = f"v=TLSRPTv1; rua=mailto:tls-reports@{domain}"
-    return {"id": "tlsrpt", "title": "TLS-RPT", "host": f"_smtp._tls.{domain}", "type": "TXT", "current": None, "status": "new", "value": value, "strings": [value], "notes": ["Receiving providers will send daily JSON reports of TLS failures to this address."]}
-
-
-def _mtasts_records(domain: str, results: dict) -> list:
-    mts = results.get("mtasts", {})
-    a = mts.get("analysis", {})
-    mode = a.get("mode")
-    if mode == "enforce" and not a.get("mx_uncovered"):
-        return []
-    dane = results.get("dane", {})
-    if dane.get("score", 0) == dane.get("max_score", 5) and dane.get("exists"):
-        return []  # already protected by DANE
-    mx_hosts = [s["server"].rstrip(".").lower() for s in results.get("mx", {}).get("analysis", {}).get("mx_servers", [])]
-    if not mx_hosts:
-        return []
-
-    new_mode = "enforce" if mode == "testing" and not a.get("mx_uncovered") else "testing"
-    max_age = 1209600 if new_mode == "enforce" else 86400
-    policy = "version: STSv1\n" f"mode: {new_mode}\n" + "".join(f"mx: {h}\n" for h in mx_hosts) + f"max_age: {max_age}\n"
-    policy_id = time.strftime("%Y%m%d%H%M%S")
-    txt = f"v=STSv1; id={policy_id}"
-    notes = [
-        f"Serve the policy file at https://mta-sts.{domain}/.well-known/mta-sts.txt over a valid certificate, as text/plain.",
-        "Change id= every time you edit the policy so senders refetch it.",
-    ]
-    if new_mode == "testing":
-        notes.append("Starts in testing mode. Enable TLS-RPT and switch to enforce once reports are clean.")
-    return [
-        {"id": "mtasts", "title": "MTA-STS record", "host": f"_mta-sts.{domain}", "type": "TXT", "current": mts.get("raw_record") or None, "status": "update" if mts.get("exists") else "new", "value": txt, "strings": [txt], "notes": notes},
-        {"id": "mtasts-policy", "title": "MTA-STS policy file", "host": f"https://mta-sts.{domain}/.well-known/mta-sts.txt", "type": "FILE", "current": a.get("policy"), "status": "update" if a.get("policy") else "new", "value": policy, "strings": [policy], "notes": [f"Lists all {len(mx_hosts)} current MX host{'' if len(mx_hosts) == 1 else 's'}."]},
-    ]
-
-
-def _bimi_record(domain: str, results: dict) -> dict | None:
-    if results.get("bimi", {}).get("exists"):
-        return None
-    policy = results.get("dmarc", {}).get("analysis", {}).get("policy")
-    if policy not in ("quarantine", "reject"):
-        return None  # BIMI is ignored until DMARC is enforced
-    value = f"v=BIMI1; l=https://{domain}/bimi/logo.svg; a="
-    return {"id": "bimi", "title": "BIMI", "host": f"default._bimi.{domain}", "type": "TXT", "current": None, "status": "new", "value": value, "strings": [value], "notes": ["Host your logo as SVG Tiny PS at the l= URL.", "Gmail and Apple Mail also need a VMC or CMC certificate URL in a=."]}
-
-
 def generate_records(domain: str, results: dict) -> list:
-    out = [_spf_record(domain, results), _dmarc_record(domain, results), _tlsrpt_record(domain, results)]
-    out += _mtasts_records(domain, results)
-    out.append(_bimi_record(domain, results))
-    return [r for r in out if r]
+    return [r for r in (_spf_record(domain, results), _dmarc_record(domain, results)) if r]
