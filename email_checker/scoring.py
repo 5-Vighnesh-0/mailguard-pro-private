@@ -23,16 +23,17 @@ def calculate_component_score(result: dict) -> dict:
     }
 
 
+# The checks MailGuard runs, and what each is worth. The single source of truth
+# for which analyzers run and which keys a report carries.
 WEIGHTS = {
-    "spf": 0.25,
-    "dkim": 0.20,
-    "dmarc": 0.25,
-    "mx": 0.10,
-    "dnssec": 0.05,
-    "tlsrpt": 0.05,
-    "bimi": 0.05,
-    "mtasts": 0.05,
+    "spf": 0.30,
+    "dkim": 0.25,
+    "dmarc": 0.30,
+    "mx": 0.15,
 }
+ACTIVE_CHECKS = tuple(WEIGHTS)
+# Run and reported, but unscored: they only cap the grade
+HEALTH_CHECKS = ("blacklist",)
 
 
 def dkim_unverified(dkim) -> bool:
@@ -75,7 +76,6 @@ def grade_caps(spf=None, dkim=None, dmarc=None, blacklist=None) -> list:
     # selector (_domainkey exists) are unverified, not absent
     if dkim is not None and not dkim.get("exists") and not dkim_unverified(dkim) and not unknown(dkim):
         caps.append({"id": "dkim_missing", "max": 79, "reason": "No active DKIM key found: DMARC relies on SPF alone, which breaks when mail is forwarded."})
-
     if (blacklist or {}).get("analysis", {}).get("blacklisted"):
         caps.append({"id": "blacklisted", "max": 59, "reason": "A mail server is on a DNS blocklist, so its mail is likely rejected or junked."})
     return caps
@@ -86,42 +86,20 @@ def calculate_overall_score(
     dkim_result=None,
     dmarc_result=None,
     mx_result=None,
-    dnssec_result=None,
-    tlsrpt_result=None,
-    bimi_result=None,
-    mtasts_result=None,
     blacklist_result=None,
-    transport_result=None,
 ) -> dict:
     """
     Weighted score over the protocols, then capped by fatal flaws.
 
     Weighting:
-        SPF: 25%   DKIM: 20%   DMARC: 25%   MX: 10%
-        DNSSEC: 5%   TLS-RPT: 5%   BIMI: 5%   MTA-STS / DANE: 5%
-
-    transport_result, when given, replaces mtasts_result for the 5% slot so
-    a domain secured with DANE instead of MTA-STS gets the same credit.
+        SPF: 30%   DKIM: 25%   DMARC: 30%   MX: 15%
     """
-    components = {
-        "spf": calculate_component_score(spf_result),
-        "dkim": calculate_component_score(dkim_result),
-        "dmarc": calculate_component_score(dmarc_result),
-        "mx": calculate_component_score(mx_result),
-        "dnssec": calculate_component_score(dnssec_result),
-        "tlsrpt": calculate_component_score(tlsrpt_result),
-        "bimi": calculate_component_score(bimi_result),
-        "mtasts": calculate_component_score(transport_result or mtasts_result),
-    }
+    results = {"spf": spf_result, "dkim": dkim_result, "dmarc": dmarc_result, "mx": mx_result}
+    components = {k: calculate_component_score(r) for k, r in results.items()}
 
     # A check we couldn't complete (error, timeout) or DKIM under an
     # unguessable selector is unknown, not 0%: leave it out and spread its
     # weight over the rest instead of penalizing a network blip
-    results = {
-        "spf": spf_result, "dkim": dkim_result, "dmarc": dmarc_result, "mx": mx_result,
-        "dnssec": dnssec_result, "tlsrpt": tlsrpt_result, "bimi": bimi_result,
-        "mtasts": transport_result or mtasts_result,
-    }
     unverified = dkim_unverified(dkim_result)
     excluded = [k for k, r in results.items() if (r or {}).get("analysis", {}).get("error")]
     if unverified:

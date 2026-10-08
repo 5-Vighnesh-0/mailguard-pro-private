@@ -10,6 +10,7 @@ import time
 
 from email_checker.db import connect
 from email_checker.monitor import snapshot
+from email_checker.scoring import ACTIVE_CHECKS
 
 KEEP_PER_DOMAIN = 200  # ponytail: row-count cap; move to time-based retention if storage matters
 
@@ -43,6 +44,7 @@ def recent(domain: str, limit: int = 90) -> list:
         ).fetchall()
     return [
         {"scanned_at": r["scanned_at"], "score": r["score"], "grade": r["grade"],
-         "components": json.loads(r["summary"]).get("components", {})}
+         # Rows from before the checks were narrowed carry extra components
+         "components": {k: v for k, v in json.loads(r["summary"]).get("components", {}).items() if k in ACTIVE_CHECKS}}
         for r in rows
     ]

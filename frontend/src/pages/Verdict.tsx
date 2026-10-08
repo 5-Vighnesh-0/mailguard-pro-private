@@ -1,10 +1,11 @@
-import { motion } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { AlertTriangle, Braces, ChevronRight, Copy, FileSearch, FileWarning, Globe, Link2Off, PlusCircle, ShieldAlert, ShieldCheck, Terminal, UserX } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, ScoreRing, stagger, useToast } from "../components/ui";
+import { Badge, Bar, Card, CopyButton, Reveal, RiseText, Typewriter, useToast } from "../components/ui";
 import { looksLikeDomain } from "../lib/api";
-import { copyText, downloadFile, severityTone, toneText, type Tone } from "../lib/format";
+import { magnetic } from "../lib/stringTune";
+import { copyText, downloadFile, severityTone, toneHex, toneText, type Tone } from "../lib/format";
 import type { EmailVerdict, Severity } from "../lib/types";
 import { usePageTitle } from "../lib/usePageTitle";
 
@@ -62,7 +63,7 @@ function domainOf(addr: string): string {
   return (m?.[1] ?? "").toLowerCase().replace(/[>"']/g, "");
 }
 
-type Signal = { icon: typeof AlertTriangle; title: string; severity: Severity | "note"; body: string; detail?: string; points: string };
+type Signal = { icon: typeof AlertTriangle; title: string; severity: Severity | "note"; body: string; detail?: string; points: string; contribution: number };
 
 const SIGNAL_ICONS: Record<string, typeof AlertTriangle> = {
   url_shortener: Link2Off,
@@ -91,11 +92,12 @@ function buildSignals(v: EmailVerdict): Signal[] {
     body: s.detail,
     detail: s.evidence || undefined,
     points: `+${s.contribution}`,
+    contribution: s.contribution,
   }));
   const fromD = domainOf(v.parsed.from);
   const rpD = domainOf(v.parsed.return_path);
   if (fromD && rpD && fromD !== rpD)
-    out.push({ icon: FileSearch, title: "Envelope sender differs from From", severity: "note", body: `Return-Path uses ${rpD} while From shows ${fromD}. This is normal for newsletters and ESPs, but it's also how spoofers bypass SPF.`, points: "not scored" });
+    out.push({ icon: FileSearch, title: "Envelope sender differs from From", severity: "note", body: `Return-Path uses ${rpD} while From shows ${fromD}. This is normal for newsletters and ESPs, but it's also how spoofers bypass SPF.`, points: "not scored", contribution: 0 });
   return out;
 }
 
@@ -107,15 +109,52 @@ const TRUST_NOTE: Record<EmailVerdict["auth_details"]["trust"], { tone: Tone; te
   none: { tone: "neutral", text: "No receiver authentication results" },
 };
 
+const RING = { size: 180, stroke: 13 };
+
+/** Ring sweep + number count together; colour drifts green -> amber -> the final tone as it climbs. */
+function RiskDial({ score, tone, calm }: { score: number; tone: Tone; calm: boolean | null }) {
+  const r = (RING.size - RING.stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const mv = useMotionValue(calm ? score : 0);
+  useEffect(() => {
+    if (calm) return mv.set(score);
+    const ctl = animate(mv, score, { duration: 1.4, ease: EASE, delay: 0.15 });
+    return () => ctl.stop();
+  }, [score, calm, mv]);
+  const end = Math.max(score, 2);
+  const color = useTransform(mv, [0, end / 2, end], [toneHex.pass, toneHex.warn, toneHex[tone]]);
+  const offset = useTransform(mv, (v) => c * (1 - Math.max(0, Math.min(100, v)) / 100));
+  const text = useTransform(mv, (v) => Math.round(v).toString());
+  return (
+    <div className="relative grid place-items-center" style={{ width: RING.size, height: RING.size }}>
+      <div className="absolute inset-6 rounded-full blur-3xl" style={{ background: `${toneHex[tone]}2e` }} />
+      <svg width={RING.size} height={RING.size} className="-rotate-90">
+        <circle cx={RING.size / 2} cy={RING.size / 2} r={r} stroke="rgb(255 255 255 / 0.06)" strokeWidth={RING.stroke} fill="none" />
+        <motion.circle data-testid="risk-ring" cx={RING.size / 2} cy={RING.size / 2} r={r} strokeWidth={RING.stroke} strokeLinecap="round" fill="none" strokeDasharray={c} style={{ stroke: color, strokeDashoffset: offset }} />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">
+        <div>
+          <motion.span data-testid="risk-score" className="font-display text-5xl font-bold" style={{ color }}>{text}</motion.span>
+          <div className="label-tech text-pink-soft">/ 100 risk</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Verdict() {
   const { state } = useLocation() as { state: { result?: EmailVerdict } | null };
   const navigate = useNavigate();
   const push = useToast();
   const v = state?.result;
+  const calm = useReducedMotion();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   usePageTitle("Message verdict");
 
   const signals = useMemo(() => (v ? buildSignals(v).sort((a, b) => sevOrder[a.severity] - sevOrder[b.severity]) : []), [v]);
   const rawTotal = useMemo(() => (v?.signals ?? []).reduce((sum, s) => sum + s.contribution, 0), [v]);
+
+  const maxPts = Math.max(1, ...signals.map((s) => s.contribution));
 
   if (!v) return <Navigate to="/message" replace />;
 
@@ -192,14 +231,29 @@ export default function Verdict() {
           <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto]">
             <div>
               <div className="flex flex-wrap gap-2">
-                <Badge tone={meta.tone} dot>
-                  {meta.posture}
-                </Badge>
+                {/* High risk pulses twice, then rests */}
+                <motion.span
+                  data-testid="verdict-badge"
+                  animate={meta.tone === "fail" && !calm ? { scale: [1, 1.15, 1, 1.15, 1] } : undefined}
+                  transition={{ duration: 1.6, delay: 1, ease: "easeInOut" }}
+                >
+                  <Badge tone={meta.tone} dot>
+                    {meta.posture}
+                  </Badge>
+                </motion.span>
                 <Badge tone="neutral">Score {risk}/100</Badge>
               </div>
-              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight text-white sm:text-[40px] sm:leading-[1.1]">
-                <RiseText text={meta.title} />
-              </h1>
+              {/* High risk: one quick RGB-split jolt after the letters land, then back to clean text */}
+              <motion.h1
+                data-testid="verdict-title"
+                onAnimationComplete={(d) => { if (d && meta.tone === "fail" && !calm) titleRef.current?.setAttribute("data-glitched", "true"); }}
+                ref={titleRef}
+                animate={meta.tone === "fail" && !calm ? { textShadow: ["0 0 0 rgba(255,0,255,0), 0 0 0 rgba(0,255,255,0)", "4px 0 0 rgba(255,0,255,1), -4px 0 0 rgba(0,255,255,1)", "-3px 0 0 rgba(255,0,255,1), 3px 0 0 rgba(0,255,255,1)", "0 0 0 rgba(255,0,255,0), 0 0 0 rgba(0,255,255,0)"], x: [0, 3, -3, 0] } : undefined}
+                transition={{ duration: 0.36, delay: 1.1, times: [0, 0.35, 0.7, 1], ease: "linear" }}
+                className="split-rise mt-5 font-display text-3xl font-semibold tracking-tight text-white sm:text-[40px] sm:leading-[1.1]"
+              >
+                <RiseText text={meta.title} by="char" flip />
+              </motion.h1>
               <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">{meta.blurb}</p>
               <div className="mt-6 inline-flex max-w-full items-start gap-2 rounded-xl border border-white/[0.06] bg-black/30 px-4 py-3 text-[13.5px]">
                 <ShieldCheck className={`mt-0.5 h-4 w-4 shrink-0 ${toneText[meta.tone]}`} />
@@ -210,12 +264,7 @@ export default function Verdict() {
               </div>
             </div>
             <div className="glass mx-auto rounded-3xl p-6">
-              <ScoreRing score={risk} tone={meta.tone} size={180} stroke={13}>
-                <div>
-                  <CountUp value={risk} className="font-display text-5xl font-bold text-white" />
-                  <div className="label-tech text-pink-soft">/ 100 risk</div>
-                </div>
-              </ScoreRing>
+              <RiskDial score={risk} tone={meta.tone} calm={calm} />
               <div className="mt-4 flex justify-between gap-4 label-tech">
                 <span className="text-sky-soft">Safe 0</span>
                 <span className="text-warn">40</span>
@@ -240,18 +289,33 @@ export default function Verdict() {
       </div>
 
       {/* Auth cards */}
-      <motion.div className="mt-4 grid gap-5 md:grid-cols-3" variants={stagger.container} initial="hidden" animate="show">
-        {(["spf", "dkim", "dmarc"] as const).map((k) => {
+      <div className="mt-4 grid gap-5 [perspective:1200px] md:grid-cols-3">
+        {(["spf", "dkim", "dmarc"] as const).map((k, i) => {
           const a = auth[k];
           const info = AUTH_INFO[k];
           return (
-            <motion.div key={k} variants={stagger.item}>
+            <motion.div
+              key={k}
+              data-testid="auth-card"
+              initial={{ opacity: 0, rotateY: 90 }}
+              animate={{ opacity: 1, rotateY: 0 }}
+              transition={{ duration: 0.8, ease: EASE, delay: 0.3 + i * 0.12 }}
+            >
               <Card hover className="flex h-full flex-col rounded-2xl p-6">
                 <div className="flex items-center justify-between">
                   <span className="font-display text-lg font-semibold text-white">{info.name}</span>
-                  <Badge tone={a.tone} dot>
-                    {a.label}
-                  </Badge>
+                  {/* Stamped on just after the card finishes flipping */}
+                  <motion.span
+                    data-testid="auth-stamp"
+                    className="inline-block"
+                    initial={calm ? false : { opacity: 0, scale: 2.4, rotate: -14 }}
+                    animate={{ opacity: 1, scale: 1, rotate: -3 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 14, delay: 1.0 + i * 0.12 }}
+                  >
+                    <Badge tone={a.tone} dot>
+                      {a.label}
+                    </Badge>
+                  </motion.span>
                 </div>
                 <p className="mt-3 label-tech text-ink-dim">{a.result ? `${k}=${a.result}` : "Header not present"}</p>
                 <p className="mt-2 flex-1 text-[13.5px] leading-relaxed text-ink-muted">
@@ -269,7 +333,7 @@ export default function Verdict() {
             </motion.div>
           );
         })}
-      </motion.div>
+      </div>
 
       {/* Signals */}
       <section className="mt-14">
@@ -294,7 +358,7 @@ export default function Verdict() {
               const tone: Tone = s.severity === "note" ? "neutral" : severityTone[s.severity];
               const iconCls = tone === "fail" ? "bg-fail/15 text-fail-ink" : tone === "warn" ? "bg-warn/15 text-warn" : tone === "info" ? "bg-sky/15 text-sky" : "bg-white/[0.06] text-ink-muted";
               return (
-                <Reveal key={i} delay={Math.min(i, 5) * 0.04}>
+                <motion.div key={i} initial={{ opacity: 0, x: -36 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease: EASE, delay: Math.min(i, 6) * 0.08 }}>
                   <Card hover className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-start">
                     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconCls}`}>
                       <Icon className="h-5 w-5" />
@@ -312,9 +376,12 @@ export default function Verdict() {
                         </div>
                       )}
                     </div>
-                    <span className="shrink-0 rounded-md border border-white/[0.06] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-ink-dim">{s.points}</span>
+                    <div className="flex shrink-0 flex-col items-end gap-2 sm:w-24">
+                      <span className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-ink-dim">{s.points}</span>
+                      {s.contribution > 0 && <Bar pct={(s.contribution / maxPts) * 100} tone={tone} delay={0.7 + Math.min(i, 6) * 0.08} />}
+                    </div>
                   </Card>
-                </Reveal>
+                </motion.div>
               );
             })}
           </div>
@@ -342,7 +409,7 @@ export default function Verdict() {
               >
                 <span className={r.flag?.tone === "fail" ? "text-fail-ink" : "text-sky-soft"}>{r.k}:</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-2 break-all text-ink">
-                  {r.v}
+                  {["From", "Reply-To", "Subject"].includes(r.k) ? <Typewriter text={r.v} cps={50} /> : r.v}
                   {r.flag && <Badge tone={r.flag.tone}>{r.flag.text}</Badge>}
                 </span>
               </div>
@@ -387,7 +454,7 @@ export default function Verdict() {
           </div>
           <div className="flex flex-wrap gap-2">
             {scanTarget && (
-              <Link to={`/results/${scanTarget}`} className="btn btn-primary h-10 px-4 text-[13px]">
+              <Link to={`/results/${scanTarget}`} {...magnetic} className="btn btn-primary btn-magnetic h-10 px-4 text-[13px]">
                 <Globe className="h-4 w-4" /> Scan {scanTarget}
               </Link>
             )}

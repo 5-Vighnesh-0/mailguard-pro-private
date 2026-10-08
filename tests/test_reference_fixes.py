@@ -64,7 +64,7 @@ def test_unverified_dkim_is_excluded_not_zeroed():
 def test_known_missing_dkim_still_counts():
     missing = comp(0, 30, exists=False, analysis={"domainkey_zone": "absent"})
     o = calculate_overall_score(**perfect(dkim_result=missing))
-    assert o["uncapped_score"] == 80 and o["overall_score"] == 79
+    assert o["breakdown"]["dkim"]["weight"] == 25 and o["uncapped_score"] == o["overall_score"] == 75
 
 
 # --- SPF macros (adobe.com: include:%{d}.55.spf-protect.agari.com) ---
@@ -144,8 +144,7 @@ import asyncio  # noqa: E402
 
 import app  # noqa: E402
 
-ANALYZERS = ["analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx", "analyze_dnssec", "analyze_tlsrpt",
-             "analyze_bimi", "analyze_mtasts", "analyze_dane", "analyze_blacklists", "analyze_ptr"]
+ANALYZERS = ["analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx", "analyze_blacklists"]
 
 
 def _stub_all(monkeypatch):
@@ -170,10 +169,10 @@ def test_failed_check_is_retried(monkeypatch):
 
 def test_swallowed_error_is_retried(monkeypatch):
     _stub_all(monkeypatch)
-    answers = iter([{"exists": False, "analysis": {"error": "BIMI lookup failed"}, "issues": [], "score": 0, "max_score": 5},
-                    {"exists": True, "analysis": {"bimi_enabled": True}, "issues": [], "score": 3, "max_score": 5}])
-    monkeypatch.setattr(app, "analyze_bimi", lambda d: next(answers))
-    assert asyncio.run(app._run_all_analyzers("example.com"))["bimi"]["score"] == 3
+    answers = iter([{"exists": False, "analysis": {"error": "MX lookup failed"}, "issues": [], "score": 0, "max_score": 10},
+                    {"exists": True, "analysis": {}, "issues": [], "score": 8, "max_score": 10}])
+    monkeypatch.setattr(app, "analyze_mx", lambda d: next(answers))
+    assert asyncio.run(app._run_all_analyzers("example.com"))["mx"]["score"] == 8
 
 
 def test_score_is_flagged_incomplete_when_a_check_stays_unknown():

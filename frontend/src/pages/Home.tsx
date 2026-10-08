@@ -2,7 +2,6 @@ import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScro
 import {
   AlertTriangle,
   ArrowUpRight,
-  BadgeCheck,
   KeyRound,
   Lock,
   ShieldCheck,
@@ -14,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DomainSearch from "../components/DomainSearch";
 import { HeroLayerStack, LAYERS, LayerStack } from "../components/LayerStack";
-import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, SplitReveal, Tilt } from "../components/ui";
+import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, ScrambleNumber, SplitReveal, Tilt } from "../components/ui";
 import { SNAPSHOT, SNAPSHOT_DATE, SNAPSHOT_MEDIAN_MS } from "../data/scanSnapshot";
 import { api } from "../lib/api";
 import { gradeTone, toneHex, toneText, type Tone } from "../lib/format";
@@ -74,28 +73,15 @@ const DEMOS: Demo[] = [
     effort: "Easy · after 2–4 weeks of clean reports",
   },
   {
-    key: "bimi",
-    name: "BIMI & VMC",
-    sub: "Brand logo in the inbox",
-    icon: BadgeCheck,
-    badge: { tone: "neutral", text: "Not set" },
-    title: "No BIMI record published",
-    titleTone: "neutral",
-    body: "BIMI shows your logo next to authenticated mail in Gmail, Apple Mail and Yahoo. It requires DMARC at quarantine or reject.",
-    code: ["default._bimi  TXT", "(no record)"],
-    fix: "v=BIMI1; l=https://example.com/logo.svg",
-    effort: "Medium",
-  },
-  {
-    key: "tls",
-    name: "TLS-RPT & MX",
-    sub: "Transport reporting & redundancy",
+    key: "mx",
+    name: "MX (RFC 5321)",
+    sub: "Inbound routing & redundancy",
     icon: Workflow,
-    badge: { tone: "pass", text: "Valid" },
-    title: "TLS reporting enabled, 2 MX hosts",
+    badge: { tone: "pass", text: "2 hosts" },
+    title: "Two MX hosts, both resolving",
     titleTone: "pass",
-    body: "TLS-RPT sends you daily reports about failed encrypted deliveries. Multiple MX hosts keep inbound mail flowing during outages.",
-    code: ["_smtp._tls  TXT  v=TLSRPTv1; rua=mailto:tls@example.com", "MX 10 mx1.example.com  ·  MX 20 mx2.example.com"],
+    body: "Every MX target must resolve to an address. Multiple MX hosts keep inbound mail flowing during outages.",
+    code: ["MX 10 mx1.example.com  →  192.0.2.10", "MX 20 mx2.example.com  →  192.0.2.20"],
   },
 ];
 
@@ -141,14 +127,15 @@ function InspectionDemo() {
         })}
       </div>
 
-      <div className="code-shell relative min-h-[360px] overflow-hidden rounded-2xl p-5 sm:p-6">
+      <div className="code-shell relative min-h-[360px] overflow-hidden rounded-2xl p-5 sm:p-6" style={{ perspective: 1100 }}>
         <AnimatePresence mode="wait">
           <motion.div
             key={d.key}
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, rotateY: 55 }}
+            animate={{ opacity: 1, rotateY: 0 }}
+            exit={{ opacity: 0, rotateY: -55 }}
+            style={{ transformOrigin: "left center" }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className={`flex items-center gap-2 font-display text-[17px] font-semibold ${toneText[d.titleTone]}`}>
@@ -201,7 +188,6 @@ function Scoreboard() {
   const rows = live?.domains ?? SNAPSHOT;
   const n = rows.length;
   const aCount = rows.filter((r) => r.grade === "A").length;
-  const unsigned = rows.filter((r) => !r.dnssec).length;
   const notReject = rows.filter((r) => r.dmarc_policy !== "reject").length;
   const fCount = rows.filter((r) => r.grade === "F").length;
   const source = live
@@ -220,13 +206,13 @@ function Scoreboard() {
             household-name domains earn an A.
           </h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-muted">
-            We ran the same engine you are about to use against the domains you trust most. {unsigned} of {n} don't sign their DNS
+            We ran the same engine you are about to use against the domains you trust most.
             {notReject > 0 && (
               <>
-                {" "}and {notReject} haven't reached DMARC <code className="font-mono text-[13px] text-ink">p=reject</code>
+                {" "}{notReject} of {n} haven't reached DMARC <code className="font-mono text-[13px] text-ink">p=reject</code>.
               </>
             )}
-            .{fCount > 0 && ` ${fCount} score an F.`}
+            {fCount > 0 && ` ${fCount} score an F.`}
           </p>
           <dl className="mt-8 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.06]">
             <div className="bg-void/80 px-4 py-3">
@@ -275,7 +261,9 @@ function Scoreboard() {
                       />
                     </span>
                   </span>
-                  <span className="w-7 text-right font-mono text-[12px] tabular-nums text-ink-muted">{r.score}</span>
+                  <span className="w-7 text-right font-mono text-[12px] tabular-nums text-ink-muted">
+                    <ScrambleNumber value={r.score} />
+                  </span>
                   <span className={`w-6 text-center font-display text-xl font-bold ${toneText[tone]}`}>{r.grade}</span>
                 </Link>
               </motion.li>
@@ -290,7 +278,7 @@ function Scoreboard() {
 const COMPARE: { row: string; them: string; us: string }[] = [
   { row: "SPF include: chains", them: "Prints the top-level TXT record.", us: "Follows every include: and counts real DNS lookups against the RFC 7208 limit of 10, catching the PermErrors that silently break delivery." },
   { row: "What you get back", them: "Raw records to interpret yourself.", us: "A to-do list sorted by severity. Each finding has a record to publish and an effort rating: easy, medium or hard." },
-  { row: "Coverage", them: "One record type per query.", us: "SPF, DKIM, DMARC, MX, DNSSEC, TLS-RPT, BIMI, PTR and blocklists, evaluated together in one pass." },
+  { row: "Coverage", them: "One record type per query.", us: "SPF, DKIM, DMARC, MX and blocklists, evaluated together in one pass." },
 ];
 
 function Comparison() {
@@ -330,7 +318,7 @@ function Comparison() {
 
 /**
  * Pinned sequence: the stack pulls apart as you arrive, then scrolling drives a
- * message down through all nine layers while the copy follows the active one.
+ * message down through all five layers while the copy follows the active one.
  */
 function ScanSequence() {
   const ref = useRef<HTMLElement>(null);
@@ -343,11 +331,11 @@ function ScanSequence() {
   const layer = LAYERS[active];
 
   return (
-    <section ref={ref} className="relative mt-28 h-[340vh]" aria-label="The nine checks in a scan">
+    <section ref={ref} className="relative mt-28 h-[260vh]" aria-label="The five checks in a scan">
       <div className="sticky top-0 grid h-[100svh] content-center gap-6 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-12">
         <div className="order-2 lg:order-1">
           <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-[44px] sm:leading-[1.05]">
-            One scan. <span className="text-ink-dim">Nine layers.</span>
+            One scan. <span className="text-ink-dim">Five layers.</span>
           </h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-muted">
             Every check runs against live DNS the way a receiving server would see it. Keep scrolling to follow a message through the stack.
@@ -438,7 +426,7 @@ export default function Home() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.18 }}
         >
-          Having an SPF record isn't the same as being protected. MailGuard Pro runs 11 checks on your email setup and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
+          Having an SPF record isn't the same as being protected. MailGuard Pro checks SPF, DKIM, DMARC, MX and blocklists and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
         </motion.p>
 
         <motion.div

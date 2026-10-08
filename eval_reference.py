@@ -1,6 +1,6 @@
 """Cross-check live scan findings against an independent reference.
 
-Reference: checkdmarc (SPF, DMARC, MX, DNSSEC, MTA-STS, TLS-RPT, BIMI) plus a
+Reference: checkdmarc (SPF, DMARC, MX) plus a
 _domainkey existence probe for DKIM (the internet.nl method: NOERROR on the
 empty non-terminal means selectors are published under it).
 
@@ -45,10 +45,6 @@ def reference(domain: str) -> dict:
         "dmarc": bool(dmarc.get("record")),
         "dmarc_policy": (tags.get("p") or {}).get("value"),
         "mx_count": len((r.get("mx") or {}).get("hosts", [])),
-        "dnssec": bool(r.get("dnssec")),
-        "mtasts": bool((r.get("mta_sts") or {}).get("valid")),
-        "tlsrpt": bool((r.get("smtp_tls_reporting") or {}).get("valid")),
-        "bimi": bool((r.get("bimi") or {}).get("record")),
         "dkim": domainkey_published(domain),
     }
 
@@ -67,10 +63,6 @@ def ours(report: dict) -> dict:
         "dmarc": bool(r["dmarc"].get("exists")),
         "dmarc_policy": r["dmarc"].get("analysis", {}).get("policy"),
         "mx_count": r["mx"].get("analysis", {}).get("server_count"),
-        "dnssec": bool(r["dnssec"].get("exists")),
-        "mtasts": bool(r["mtasts"].get("exists")),
-        "tlsrpt": bool(r["tlsrpt"].get("exists")),
-        "bimi": bool(r["bimi"].get("analysis", {}).get("bimi_enabled")),
         # Keys published, verified or not (selectors can't be enumerated)
         "dkim": bool(r["dkim"].get("exists")) or r["dkim"].get("analysis", {}).get("domainkey_zone") == "present",
     }

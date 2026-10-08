@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, ArrowRight, ArrowUpDown, BarChart3, Braces, Download, FlaskConical, KeyRound, Lock, Search, ServerCog, ShieldCheck, Stamp } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AlertTriangle, ArrowRight, ArrowUpDown, BarChart3, Braces, Download, FlaskConical, KeyRound, Search, ServerCog, ShieldCheck, Stamp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, stagger } from "../components/ui";
+import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, Tilt, stagger } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { dmarcTone, downloadFile, gradeTone, initials, scoreTone, timeAgo, toCsv, toneText } from "../lib/format";
 import type { BenchmarkData, BenchmarkRow, Grade } from "../lib/types";
@@ -18,8 +18,6 @@ function rowNote(r: BenchmarkRow): string {
   if (r.dmarc_policy === "none") return "DMARC not enforced";
   if (r.dmarc_policy === "quarantine") return "DMARC quarantine only";
   if (!r.dkim_exists) return "DKIM not found";
-  if (!r.dnssec) return "DNSSEC not enabled";
-  if (!r.tlsrpt) return "No TLS-RPT";
   return "Strong configuration";
 }
 
@@ -42,6 +40,7 @@ function Loading() {
 
 export default function Benchmark() {
   usePageTitle("Benchmark");
+  const reduce = useReducedMotion();
   const [data, setData] = useState<BenchmarkData | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [q, setQ] = useState("");
@@ -63,7 +62,7 @@ export default function Benchmark() {
       spf: count((r) => r.spf_exists),
       dmarc: count((r) => r.dmarc_exists),
       reject: count((r) => r.dmarc_policy === "reject"),
-      dnssec: count((r) => r.dnssec),
+      dkim: count((r) => r.dkim_exists),
       atCeiling: rows.filter((r) => r.spf_lookups !== null && r.spf_lookups >= r.spf_limit),
       unenforced: rows.filter((r) => r.dmarc_policy !== "reject"),
       grades: Object.fromEntries(GRADES.map((g) => [g, count((r) => r.grade === g)])) as Record<Grade, number>,
@@ -91,7 +90,7 @@ export default function Benchmark() {
     downloadFile(
       "mailguard-benchmark.csv",
       toCsv([
-        ["rank", "domain", "score", "grade", "dmarc_policy", "spf_lookups", "dkim_key_bits", "dnssec", "tlsrpt", "bimi", "critical", "high", "medium", "low"],
+        ["rank", "domain", "score", "grade", "dmarc_policy", "spf_lookups", "dkim_key_bits", "critical", "high", "medium", "low"],
         ...data.domains.map((r, i) => [
           i + 1,
           r.domain,
@@ -100,9 +99,6 @@ export default function Benchmark() {
           r.dmarc_policy ?? "none",
           r.spf_lookups,
           r.dkim_key_bits,
-          r.dnssec,
-          r.tlsrpt,
-          r.bimi,
           r.severity_counts.critical,
           r.severity_counts.high,
           r.severity_counts.medium,
@@ -119,7 +115,7 @@ export default function Benchmark() {
     { label: "SPF coverage", icon: ServerCog, value: stats.spf, note: `${stats.spf} of ${n} domains publish an SPF record.`, tone: "text-white", accent: "text-pass" },
     { label: "DMARC published", icon: ShieldCheck, value: stats.dmarc, note: "Having a record isn't the same as enforcing it. See strict enforcement →", tone: "text-white", accent: "text-violet-soft" },
     { label: "Strict enforcement", icon: Stamp, value: stats.reject, note: `${stats.reject} of ${n} use p=reject to block spoofed mail outright.`, tone: "text-white", accent: "text-sky-soft" },
-    { label: "DNSSEC", icon: Lock, value: stats.dnssec, note: `Only ${stats.dnssec} of ${n} sign their DNS zone.`, tone: stats.dnssec / Math.max(n, 1) < 0.5 ? "text-pink-soft" : "text-white", accent: "text-fail-ink" },
+    { label: "DKIM found", icon: KeyRound, value: stats.dkim, note: `${stats.dkim} of ${n} publish a DKIM key on a common selector.`, tone: stats.dkim / Math.max(n, 1) < 0.5 ? "text-pink-soft" : "text-white", accent: "text-fail-ink" },
   ];
 
   const alert =
@@ -153,13 +149,13 @@ export default function Benchmark() {
             <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
               <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Live benchmark · Public DNS
             </span>
-            <span className="label-tech text-ink-dim">RFC 7208 / 7489 / 8460</span>
+            <span className="label-tech text-ink-dim">RFC 7208 / 6376 / 7489</span>
           </div>
           <h1 className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-            <RiseText parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
+            <RiseText by="char" flip parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">
-            Live results from the same engine that scans your domain: SPF lookup depth, DMARC enforcement, DKIM key strength, DNSSEC and more. Refreshed every 6 hours.
+            Live results from the same engine that scans your domain: SPF lookup depth, DMARC enforcement, DKIM key strength and MX redundancy. Refreshed every 6 hours.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -280,8 +276,29 @@ export default function Benchmark() {
             </Reveal>
           </section>
 
+          {/* Podium: the three best scorers */}
+          {n > 0 && <section aria-hidden data-testid="podium" className="mt-10 grid gap-4 sm:grid-cols-3">
+            {rows.slice(0, 3).map((r, i) => (
+              <Reveal key={r.domain} delay={i * 0.08}>
+                <Tilt max={8}>
+                  <Card hover className="flex items-center gap-4 p-5">
+                    <span className="font-display text-3xl font-bold text-gradient">#{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-mono text-[13.5px] text-white">{r.domain}</div>
+                      <div className="text-[11.5px] text-ink-dim">{rowNote(r)}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-display text-2xl font-semibold text-white">{r.score}</div>
+                      <span className={`font-mono text-[12px] font-bold ${toneText[gradeTone(r.grade)]}`}>Grade {r.grade}</span>
+                    </div>
+                  </Card>
+                </Tilt>
+              </Reveal>
+            ))}
+          </section>}
+
           {/* Filters */}
-          <Reveal className="mt-10">
+          <Reveal className="mt-6">
             <Card className="flex flex-col gap-3 rounded-2xl p-3 xl:flex-row xl:items-center">
               <label className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-dim" />
@@ -343,8 +360,8 @@ export default function Benchmark() {
                     </tr>
                   </thead>
                   <tbody>
-                    <AnimatePresence initial={false}>
-                      {filtered.map((r) => {
+                    <AnimatePresence>
+                      {filtered.map((r, idx) => {
                         const rank = rows.indexOf(r) + 1;
                         const atCeiling = r.spf_lookups !== null && r.spf_lookups >= r.spf_limit;
                         const issues = r.severity_counts.critical + r.severity_counts.high + r.severity_counts.medium + r.severity_counts.low;
@@ -353,10 +370,10 @@ export default function Benchmark() {
                           <motion.tr
                             key={r.domain}
                             layout
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.25 }}
+                            initial={{ opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}
+                            transition={{ duration: 0.35, delay: Math.min(idx, 12) * 0.05, layout: { type: "spring", stiffness: 400, damping: 38 } }}
                             className="group border-t border-white/[0.04] transition-colors hover:bg-white/[0.025]"
                           >
                             <td className="px-5 py-3.5">
@@ -371,7 +388,7 @@ export default function Benchmark() {
                             </td>
                             <td className="px-4 py-3.5">
                               <div className="flex items-center gap-3">
-                                <span className="w-7 font-display text-lg font-semibold text-white">{r.score}</span>
+                                <span className="w-8 font-display text-lg font-semibold text-white">{reduce ? r.score : (<><CountUp value={r.score} className="print:hidden" /><span className="hidden print:inline">{r.score}</span></>)}</span>
                                 <div className="w-16">
                                   <Bar pct={r.score} tone={scoreTone(r.score)} />
                                 </div>
@@ -457,10 +474,10 @@ export default function Benchmark() {
                 </p>
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   {[
-                    { n: "01", t: "SPF · 25%", d: "Record present, ends in -all, no deprecated ptr, within the 10-lookup RFC 7208 limit and at most 255 characters." },
-                    { n: "02", t: "DMARC · 25%", d: "p=reject earns full marks; quarantine and none lose points. Reporting and pct also count." },
-                    { n: "03", t: "DKIM · 20%", d: "A discoverable key on common selectors, 2048-bit or stronger, SHA-256, and not stuck in t=y testing mode." },
-                    { n: "04", t: "MX, DNSSEC, TLS-RPT, BIMI, MTA-STS · 30%", d: "MX redundancy (10%) plus signed zone, TLS failure reporting, brand indicators and enforced inbound TLS (5% each)." },
+                    { n: "01", t: "SPF · 30%", d: "Record present, ends in -all, no deprecated ptr, within the 10-lookup RFC 7208 limit and at most 255 characters." },
+                    { n: "02", t: "DMARC · 30%", d: "p=reject earns full marks; quarantine and none lose points. Reporting and pct also count." },
+                    { n: "03", t: "DKIM · 25%", d: "A discoverable key on common selectors, 2048-bit or stronger, SHA-256, and not stuck in t=y testing mode." },
+                    { n: "04", t: "MX · 15%", d: "At least one MX host that resolves, with a second host for redundancy." },
                   ].map((x) => (
                     <div key={x.n} className="rounded-2xl border border-white/[0.05] bg-black/25 p-4">
                       <h3 className="font-display text-[15px] font-semibold text-violet-soft">

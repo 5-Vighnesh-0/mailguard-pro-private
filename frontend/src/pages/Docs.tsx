@@ -1,17 +1,17 @@
-import { motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { KeyRound, Timer } from "lucide-react";
 import { useState } from "react";
-import { Badge, Card, CopyButton, Reveal, RiseText } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, Tilt, Typewriter } from "../components/ui";
 import { usePageTitle } from "../lib/usePageTitle";
 
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://your-host";
 
 const ENDPOINTS = [
-  { method: "GET", path: "/api/check/{domain}", auth: true, limit: "10 / min", desc: "Full 9-layer assessment for automation and CI. Requires an API key pair." },
+  { method: "GET", path: "/api/check/{domain}", auth: true, limit: "10 / min", desc: "Full SPF, DKIM, DMARC and MX assessment, plus a blocklist check, for automation and CI. Requires an API key pair." },
   { method: "POST", path: "/api/scan", auth: false, limit: "20 / min", desc: "Same assessment, used by the web app. Body: { \"domain\": \"example.com\", \"fresh\": false }." },
   { method: "POST", path: "/api/analyze-email", auth: false, limit: "20 / min", desc: "Rule-based triage of a raw RFC 5322 message (≤256 KB). Body: { \"raw_email\": \"…\" }. Not stored." },
   { method: "GET", path: "/api/benchmark", auth: false, limit: "30 / min", desc: "Live scores for the 20-domain benchmark cohort. Cached for 6 hours." },
-  { method: "GET", path: "/api/propagation", auth: false, limit: "20 / min", desc: "One record (?domain=&record=spf|dmarc|mx|mtasts|tlsrpt|bimi|dkim|ns) across Google, Cloudflare, Quad9, OpenDNS and the authoritative server." },
+  { method: "GET", path: "/api/propagation", auth: false, limit: "20 / min", desc: "One record (?domain=&record=spf|dmarc|mx|dkim|ns) across Google, Cloudflare, Quad9, OpenDNS and the authoritative server." },
   { method: "POST", path: "/api/monitor", auth: false, limit: "5 / min", desc: "Start monitoring: { \"domain\", \"email\" }. Sends a double-opt-in confirmation link." },
   { method: "GET", path: "/api/health", auth: false, limit: "—", desc: "Liveness probe, including which DNS resolvers are in use and any benched as unhealthy." },
   { method: "GET", path: "/api/ready", auth: false, limit: "—", desc: "Readiness: DNS, Redis (if configured) and the monitoring database. 503 when degraded." },
@@ -55,8 +55,7 @@ const RESPONSE = `{
   "results": {
     "spf":   { "exists": true, "raw_record": "v=spf1 …", "analysis": { "lookup_count": 6 }, "issues": [], "score": 30, "max_score": 40 },
     "dkim":  { "…": "…" }, "dmarc": { "…": "…" }, "mx": { "…": "…" },
-    "dnssec": { "…": "…" }, "tlsrpt": { "…": "…" }, "bimi": { "…": "…" },
-    "ptr": { "…": "…" }, "blacklist": { "…": "…" }
+    "blacklist": { "…": "…" }
   },
   "recommendations": [
     { "priority": 1, "severity": "medium", "source": "dmarc", "issue_type": "weak_policy",
@@ -66,9 +65,17 @@ const RESPONSE = `{
   "severity_counts": { "critical": 0, "high": 0, "medium": 3, "low": 2 }
 }`;
 
+const TABS = ["curl", "python", "ci"] as const;
+
 export default function Docs() {
   usePageTitle("API");
   const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
+  const [dir, setDir] = useState(1);
+  const reduce = useReducedMotion();
+  const pick = (k: (typeof TABS)[number]) => {
+    setDir(TABS.indexOf(k) >= TABS.indexOf(tab) ? 1 : -1);
+    setTab(k);
+  };
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 pt-10 sm:px-6">
@@ -76,7 +83,7 @@ export default function Docs() {
         <span className="h-1.5 w-1.5 rounded-full bg-violet" /> REST · JSON
       </span>
       <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-        <RiseText parts={[["MailGuard ", "text-hero"], ["API", "text-gradient"]]} />
+        <RiseText by="char" flip parts={[["MailGuard ", "text-hero"], ["API", "text-gradient"]]} />
       </h1>
       <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Run the same assessment as the web app from scripts, CI pipelines or monitoring. Every response is JSON.</p>
 
@@ -118,17 +125,19 @@ export default function Docs() {
         <h2 className="font-display text-2xl font-semibold text-white">Endpoints</h2>
         <div className="mt-4 flex flex-col gap-2">
           {ENDPOINTS.map((e) => (
-            <Card key={e.path} className="flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center">
-              <div className="flex shrink-0 items-center gap-3 sm:w-[300px]">
-                <Badge tone={e.method === "GET" ? "info" : "pink"}>{e.method}</Badge>
-                <code className="font-mono text-[13.5px] text-white">{e.path}</code>
-              </div>
-              <p className="flex-1 text-[13px] text-ink-muted">{e.desc}</p>
-              <div className="flex shrink-0 gap-2">
-                {e.auth && <Badge tone="violet">API key</Badge>}
-                <Badge tone="neutral">{e.limit}</Badge>
-              </div>
-            </Card>
+            <Tilt key={e.path} max={2.5}>
+              <Card className="flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center">
+                <div className="flex shrink-0 items-center gap-3 sm:w-[300px]">
+                  <Badge tone={e.method === "GET" ? "info" : "pink"}>{e.method}</Badge>
+                  <code className="font-mono text-[13.5px] text-white">{e.path}</code>
+                </div>
+                <p className="flex-1 text-[13px] text-ink-muted">{e.desc}</p>
+                <div className="flex shrink-0 gap-2">
+                  {e.auth && <Badge tone="violet">API key</Badge>}
+                  <Badge tone="neutral">{e.limit}</Badge>
+                </div>
+              </Card>
+            </Tilt>
           ))}
         </div>
       </Reveal>
@@ -137,8 +146,8 @@ export default function Docs() {
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.05] px-4 py-3">
             <div className="flex gap-1">
-              {(["curl", "python", "ci"] as const).map((k) => (
-                <button key={k} onClick={() => setTab(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${tab === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
+              {TABS.map((k) => (
+                <button key={k} onClick={() => pick(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${tab === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
                   {tab === k && <motion.span layoutId="docs-tab" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                   <span className="relative">{k === "ci" ? "CI gate" : k === "python" ? "Python" : "cURL"}</span>
                 </button>
@@ -146,7 +155,22 @@ export default function Docs() {
             </div>
             <CopyButton text={SNIPPETS[tab]} />
           </div>
-          <pre className="scrollbar-thin overflow-x-auto bg-black/40 p-5 font-mono text-[12.5px] leading-6 text-sky-soft">{SNIPPETS[tab]}</pre>
+          <div className="overflow-hidden">
+            <AnimatePresence mode="wait" initial={false} custom={dir}>
+              <motion.pre
+                key={tab}
+                custom={dir}
+                variants={{ out: (d: number) => ({ x: -28 * d, opacity: 0 }), in: { x: 0, opacity: 1 }, enter: (d: number) => ({ x: 28 * d, opacity: 0 }) }}
+                initial="enter"
+                animate="in"
+                exit="out"
+                transition={{ duration: reduce ? 0 : 0.18, ease: "easeOut" }}
+                className="scrollbar-thin overflow-x-auto bg-black/40 p-5 font-mono text-[12.5px] leading-6 text-sky-soft"
+              >
+                {tab === "curl" ? <Typewriter text={SNIPPETS.curl} cps={90} /> : SNIPPETS[tab]}
+              </motion.pre>
+            </AnimatePresence>
+          </div>
         </Card>
       </Reveal>
 

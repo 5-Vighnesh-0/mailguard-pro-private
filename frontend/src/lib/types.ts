@@ -104,22 +104,11 @@ export interface BlacklistAnalysis {
   error?: string;
 }
 
-export interface MtastsAnalysis {
-  mtasts_enabled?: boolean;
-  policy_id?: string;
-  mode?: "enforce" | "testing" | "none" | null;
-  mx_patterns?: string[];
-  mx_hosts?: string[];
-  mx_uncovered?: string[];
-  max_age?: number | null;
-  policy?: string;
-}
-
 export interface GeneratedRecord {
   id: string;
   title: string;
   host: string;
-  type: "TXT" | "FILE";
+  type: "TXT";
   status: "new" | "update" | "manual";
   value: string;
   strings: string[];
@@ -163,7 +152,7 @@ export interface ComponentScore {
   percentage: number;
 }
 
-export type ComponentKey = "spf" | "dkim" | "dmarc" | "mx" | "dnssec" | "tlsrpt" | "bimi" | "mtasts";
+export type ComponentKey = "spf" | "dkim" | "dmarc" | "mx";
 
 export interface Recommendation {
   priority: number;
@@ -191,14 +180,8 @@ export interface ScanReport {
     dkim: AnalyzerResult<DkimAnalysis>;
     dmarc: AnalyzerResult<DmarcAnalysis>;
     mx: AnalyzerResult<MxAnalysis>;
-    dnssec: AnalyzerResult<{ dnssec_enabled?: boolean; validation?: "secure" | "insecure" | "bogus" | "error"; validator?: string | null; dnskey_count?: number; error?: string }>;
-    dane: AnalyzerResult<{ hosts: { host: string; tlsa: string[]; validated: boolean; status: string }[]; error?: string }>;
-    tlsrpt: AnalyzerResult<{ tlsrpt_enabled?: boolean; error?: string }>;
-    bimi: AnalyzerResult<{ bimi_enabled?: boolean; error?: string }>;
-    blacklist: AnalyzerResult<BlacklistAnalysis>;
-    /** Absent in reports cached before the PTR check existed */
-    ptr?: AnalyzerResult<{ hosts: { host: string; ip: string; ptr: string | null; status: "match" | "mismatch" | "missing" }[]; error?: string }>;
-    mtasts: AnalyzerResult<MtastsAnalysis>;
+    /** Unscored health check; absent in reports cached before blocklists returned */
+    blacklist?: AnalyzerResult<BlacklistAnalysis>;
   };
   overall: {
     overall_score: number;
@@ -234,16 +217,10 @@ export interface BenchmarkRow {
   spf_exists: boolean;
   spf_lookups: number | null;
   spf_limit: number;
-  dane?: boolean;
-  dnssec_validated?: boolean;
   dmarc_exists: boolean;
   dmarc_policy: string | null;
   dkim_exists: boolean;
   dkim_key_bits: number | null;
-  dnssec: boolean;
-  tlsrpt: boolean;
-  bimi: boolean;
-  mtasts_mode: string | null;
   severity_counts: Record<Severity, number>;
   top_issue: string | null;
 }

@@ -25,10 +25,6 @@ export const LAYERS: { key: ComponentKey; name: string; desc: string }[] = [
   { key: "dkim", name: "DKIM", desc: "Cryptographic signatures" },
   { key: "dmarc", name: "DMARC", desc: "Policy & reporting" },
   { key: "mx", name: "MX", desc: "Mail exchangers" },
-  { key: "dnssec", name: "DNSSEC", desc: "Signed DNS zone" },
-  { key: "tlsrpt", name: "TLS-RPT", desc: "SMTP TLS reporting" },
-  { key: "bimi", name: "BIMI", desc: "Brand indicators" },
-  { key: "mtasts", name: "MTA-STS / DANE", desc: "Enforced TLS for inbound mail" },
 ];
 
 export const toneFor = (pct: number): Tone => (pct >= 85 ? "pass" : pct >= 60 ? "info" : pct > 0 ? "warn" : "fail");
@@ -36,7 +32,6 @@ export const toneFor = (pct: number): Tone => (pct >= 85 ? "pass" : pct >= 60 ? 
 export function buildRows(report: ScanReport): { scored: CheckRow[]; health: CheckRow[] } {
   const { components: comps, breakdown, excluded = [] } = report.overall;
   const res = report.results;
-  const pctOf = (r?: { score: number; max_score: number }) => (r && r.max_score ? (r.score / r.max_score) * 100 : 0);
   const scored: CheckRow[] = [];
 
   for (const l of LAYERS) {
@@ -45,34 +40,8 @@ export function buildRows(report: ScanReport): { scored: CheckRow[]; health: Che
     const pts = unverified ? "Unverified" : unavailable ? "Unavailable" : breakdown ? `${breakdown[l.key].earned} / ${breakdown[l.key].weight} pts` : `${Math.round(comps[l.key].percentage)}%`;
     const state = unverified ? "Selector not found" : unavailable ? "Check didn't complete" : "Not configured";
 
-    if (l.key !== "mtasts") {
-      const pct = comps[l.key].percentage;
-      scored.push({ key: l.key, name: l.name, desc: l.desc, pct, value: pts, state: pct > 0 ? undefined : state, tone: pct > 0 ? toneFor(pct) : unverified ? "info" : "neutral", ok: pct > 0, sources: [l.key], learn: l.key });
-      continue;
-    }
-
-    // MTA-STS and DANE share one 5-point slot; the stronger one earns it
-    const mts = pctOf(res.mtasts);
-    const dane = pctOf(res.dane);
-    const winner = dane > mts ? "dane" : "mtasts";
-    for (const [key, name, desc, pct] of [
-      ["mtasts", "MTA-STS", "Enforced TLS via HTTPS policy", mts],
-      ["dane", "DANE", "Enforced TLS via DNSSEC TLSA", dane],
-    ] as const) {
-      const shared = key !== winner && comps.mtasts.percentage > 0;
-      scored.push({
-        key,
-        name,
-        desc,
-        pct,
-        value: unavailable ? "Unavailable" : key === winner ? pts : shared ? `slot via ${winner === "dane" ? "DANE" : "MTA-STS"}` : `0 / ${breakdown?.mtasts.weight ?? 5} pts`,
-        state: pct > 0 ? undefined : unavailable ? state : "Not configured",
-        tone: pct > 0 ? toneFor(pct) : "neutral",
-        ok: pct > 0,
-        sources: [key],
-        learn: key,
-      });
-    }
+    const pct = comps[l.key].percentage;
+    scored.push({ key: l.key, name: l.name, desc: l.desc, pct, value: pts, state: pct > 0 ? undefined : state, tone: pct > 0 ? toneFor(pct) : unverified ? "info" : "neutral", ok: pct > 0, sources: [l.key], learn: l.key });
   }
 
   const health: CheckRow[] = [];
@@ -91,23 +60,6 @@ export function buildRows(report: ScanReport): { scored: CheckRow[]; health: Che
       ok: !err && !listed,
       sources: ["blacklist"],
       learn: "blacklist",
-    });
-  }
-  const ptr = res.ptr;
-  if (ptr) {
-    const err = !!ptr.analysis.error;
-    const pct = err || !ptr.exists ? 0 : pctOf(ptr);
-    health.push({
-      key: "ptr",
-      name: "PTR",
-      desc: "Reverse DNS for mail servers",
-      pct,
-      value: err ? "Unavailable" : !ptr.exists ? "No MX IPs" : `${ptr.score} / ${ptr.max_score} confirmed`,
-      state: err ? "Check didn't complete" : !ptr.exists ? "Not applicable" : pct < 100 ? "Reverse DNS doesn't match" : undefined,
-      tone: pct > 0 ? toneFor(pct) : "neutral",
-      ok: pct > 0,
-      sources: ["ptr"],
-      learn: "ptr",
     });
   }
   return { scored, health };
@@ -139,7 +91,7 @@ export function postureLabel(grade: string): { label: string; blurb: string } {
   }
 }
 
-export const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "DNSSEC", "TLS-RPT", "BIMI", "MTA-STS", "DANE", "Reverse DNS", "Blocklists"];
+export const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "Blocklists"];
 
 /** Outcome-first names for the "Close the gaps" list (protocol shown as the subtitle). */
 export const GAP_COPY: Record<string, { title: string; protocol: string; ios: string; material: string }> = {
@@ -147,10 +99,6 @@ export const GAP_COPY: Record<string, { title: string; protocol: string; ios: st
   dkim: { title: "Sign your outgoing mail", protocol: "DKIM", ios: "signature", material: "draw" },
   dmarc: { title: "Tell inboxes to reject fakes", protocol: "DMARC", ios: "hand.raised", material: "block" },
   mx: { title: "Fix your mail servers", protocol: "MX", ios: "server.rack", material: "dns" },
-  dnssec: { title: "Sign your DNS", protocol: "DNSSEC", ios: "externaldrive.badge.checkmark", material: "storage" },
-  tlsrpt: { title: "Get TLS failure reports", protocol: "TLS-RPT", ios: "doc.text.magnifyingglass", material: "summarize" },
-  bimi: { title: "Show your logo in inboxes", protocol: "BIMI", ios: "seal", material: "verified" },
-  mtasts: { title: "Force encrypted delivery", protocol: "MTA-STS / DANE", ios: "lock.shield", material: "encrypted" },
 };
 
 export type Tone3 = "pass" | "warn" | "fail";

@@ -97,7 +97,7 @@ function BackToTop() {
           whileHover={{ y: -3 }}
           whileTap={{ scale: 0.92 }}
           transition={{ type: "spring", stiffness: 380, damping: 26 }}
-          className="glass-overlay fixed bottom-6 right-6 z-40 grid h-11 w-11 place-items-center rounded-full text-violet-soft hover:text-white"
+          className="glass-overlay fixed bottom-6 right-6 z-40 print:hidden grid h-11 w-11 place-items-center rounded-full text-violet-soft hover:text-white"
         >
           <ArrowUp className="h-[18px] w-[18px]" />
         </motion.button>
@@ -137,7 +137,7 @@ function Nav() {
   return (
     <>
       <header
-        className={`sticky top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-300 ${
+        className={`sticky top-0 z-50 print:hidden transition-[background-color,border-color,backdrop-filter] duration-300 ${
           scrolled || menuOpen ? "border-b border-white/[0.06] bg-void/70 backdrop-blur-xl" : "border-b border-transparent"
         }`}
       >
@@ -228,7 +228,7 @@ function Nav() {
 
 function Footer() {
   return (
-    <footer className="mt-24 border-t border-white/[0.06] bg-void/60 backdrop-blur-md">
+    <footer className="mt-24 print:hidden border-t border-white/[0.06] bg-void/60 backdrop-blur-md">
       <div className="flex w-full flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8 2xl:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
           <Logo compact />
@@ -252,7 +252,8 @@ function Footer() {
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    // print:block: Firefox ignores forced page breaks (the PDF report's) inside a flex layout
+    <div className="flex min-h-dvh flex-col print:block">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-violet focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>

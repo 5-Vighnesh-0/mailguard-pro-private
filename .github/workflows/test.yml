@@ -52,7 +52,7 @@ jobs:
 
       - name: End-to-end tests (built site, API mocked from e2e/fixtures)
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox
           npm run e2e
 
       - name: Dependency audit (production deps)

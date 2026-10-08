@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { FileCode2, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { GeneratedRecord } from "../../lib/types";
 import { Badge, Card, CopyButton, Reveal, SplitReveal } from "../ui";
@@ -45,13 +45,12 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
 
       <div className="grid gap-4 lg:grid-cols-2">
         {records.map((r, i) => {
-          const text = r.type === "FILE" || format === "value" ? r.value : zoneLine(r, domain);
+          const text = format === "value" ? r.value : zoneLine(r, domain);
           return (
             <Reveal key={r.id} delay={Math.min(i, 3) * 0.05} from="scale">
-              <Card hover className="flex h-full flex-col rounded-2xl p-5">
+              <Card hover className="flex h-full flex-col rounded-2xl p-5 print:break-inside-avoid">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="flex items-center gap-2 font-display text-[16px] font-semibold text-white">
-                    {r.type === "FILE" && <FileCode2 className="h-4 w-4 text-sky-soft" />}
                     {r.title}
                   </h3>
                   <div className="flex gap-1.5">
@@ -60,7 +59,7 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
                   </div>
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-[12px]">
-                  <span className="label-tech text-ink-dim">{r.type === "FILE" ? "URL" : `${r.type} host`}</span>
+                  <span className="label-tech text-ink-dim">{r.type} host</span>
                   <code className="min-w-0 break-all font-mono text-sky-soft">{r.host}</code>
                 </div>
                 <div className="relative mt-3">
@@ -69,7 +68,7 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
                   </pre>
                   <CopyButton text={text} label="" toast={`${r.title} copied`} className="absolute right-1.5 top-1.5 !px-1.5" />
                 </div>
-                {r.current && r.type !== "FILE" && (
+                {r.current && (
                   <p className="mt-2 break-all font-mono text-[11px] text-ink-dim">
                     <span className="text-ink-dim/80">Current: </span>
                     {r.current.length > 160 ? `${r.current.slice(0, 160)}…` : r.current}

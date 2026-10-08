@@ -207,6 +207,7 @@
   }
   .search-shell:focus-within { box-shadow: 0 12px 50px -10px rgb(108 99 255 / 0.7); }
   .search-shell:focus-within::before { opacity: 1; animation-duration: 3s; }
+  .search-shell.is-typing::before { animation-duration: 0.9s; }
   .search-shell.is-error::before { background: conic-gradient(from 0deg, transparent 0 62%, var(--color-fail) 85%, transparent 100%); }
   .search-inner {
     display: flex;
@@ -276,6 +277,42 @@
 @keyframes char-glint {
   0%, 10%, 100% { color: inherit; text-shadow: none; }
   5% { color: #fff; text-shadow: 0 0 18px rgb(196 192 255 / 0.9), 0 0 2px #fff; }
+}
+
+/* PDF report (Export → "PDF report (print)"): the dark glass page becomes dark
+   text on white paper. Tokens are remapped so every text-white / text-ink-*
+   utility follows. */
+@media print {
+  /* No top/bottom page margin: that's where browsers print their own header and footer
+     (page title, URL, page number, date). #main repeats the spacing on every page instead. */
+  @page { margin: 0 14mm; }
+  #main { padding-block: 12mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  :root {
+    color-scheme: light;
+    --color-white: #14131c;
+    --color-void: #ffffff;
+    --color-ink: #1d1c26;
+    --color-ink-muted: #3d3b4a;
+    --color-ink-dim: #5c5a6b;
+    --color-violet-soft: #4f46e5;
+    --color-pink-soft: #be185d;
+    --color-sky-soft: #1d6fd1;
+    --color-pass: #15803d;
+    --color-warn: #b45309;
+    --color-black: #b9b7c8; /* bg-black/NN code boxes and rows become light grey */
+  }
+  html, body { background: #fff !important; }
+  /* Keep score bars, status dots and badges: Firefox drops backgrounds when printing unless asked */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .code-shell { background: #f3f2f8 !important; }
+  /* Scroll reveals never fired below the fold, so force everything visible and still */
+  /* No `translate: none` here: Lightning CSS merges it with this into `transform: translate(0)`,
+     an identity transform, and browsers won't split a transformed box across pages */
+  *:not(svg) { opacity: 1 !important; transform: none !important; filter: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; }
+  .glass, .glass-overlay { background: #fff !important; backdrop-filter: none !important; border-color: #d9d7e3 !important; }
+  /* Only small cards stay whole (print:break-inside-avoid); a tall unbreakable card would
+     jump to the next page and leave a blank one behind */
 }
 
 @media (prefers-reduced-motion: reduce) {

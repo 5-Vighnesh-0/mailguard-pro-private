@@ -44,9 +44,6 @@ def base_results(**over):
     r = {
         "spf": {"exists": True, "raw_record": "v=spf1 -all", "analysis": {"lookup_count": 0, "effective_all": "-"}},
         "dmarc": {"exists": True, "raw_record": "v=DMARC1; p=reject; sp=reject; rua=mailto:d@example.com", "analysis": {"policy": "reject", "tags": {"v": "DMARC1", "p": "reject", "sp": "reject", "rua": "mailto:d@example.com"}}},
-        "tlsrpt": {"exists": True},
-        "bimi": {"exists": True},
-        "mtasts": {"exists": True, "analysis": {"mode": "enforce", "mx_uncovered": []}},
         "mx": {"exists": True, "analysis": {"mx_servers": [{"server": "mx1.example.com"}]}},
     }
     r.update(over)
@@ -66,13 +63,6 @@ class TestGenerateRecords:
         rec = next(r for r in generate_records("example.com", base_results(dmarc={"exists": False, "analysis": {}})) if r["id"] == "dmarc")
         assert rec["status"] == "new" and "p=none" in rec["value"]
 
-    def test_mtasts_policy_lists_every_mx(self):
-        res = base_results(mtasts={"exists": False, "analysis": {}}, mx={"exists": True, "analysis": {"mx_servers": [{"server": "mx1.example.com."}, {"server": "mx2.example.com"}]}})
-        policy = next(r for r in generate_records("example.com", res) if r["id"] == "mtasts-policy")
-        assert "mx: mx1.example.com\n" in policy["value"] and "mx: mx2.example.com\n" in policy["value"]
-        assert "mode: testing" in policy["value"]
-
-    def test_bimi_waits_for_dmarc_enforcement(self):
-        dm = {"exists": True, "raw_record": "v=DMARC1; p=none", "analysis": {"policy": "none", "tags": {"v": "DMARC1", "p": "none"}}}
-        ids = [r["id"] for r in generate_records("example.com", base_results(dmarc=dm, bimi={"exists": False}))]
-        assert "bimi" not in ids
+    def test_only_spf_and_dmarc_records_are_generated(self):
+        bare = {"spf": {"exists": False, "analysis": {}}, "dmarc": {"exists": False, "analysis": {}}, "mx": {"exists": True, "analysis": {}}}
+        assert {r["id"] for r in generate_records("example.com", bare)} == {"spf", "dmarc"}

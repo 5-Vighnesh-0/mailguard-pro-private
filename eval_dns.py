@@ -4,9 +4,6 @@ from email_checker.spf_analyzer import analyze_spf
 from email_checker.dkim_analyzer import analyze_dkim
 from email_checker.dmarc_analyzer import analyze_dmarc
 from email_checker.mx_analyzer import analyze_mx
-from email_checker.dnssec_analyzer import analyze_dnssec
-from email_checker.tlsrpt_analyzer import analyze_tlsrpt
-from email_checker.bimi_analyzer import analyze_bimi
 from email_checker.scoring import calculate_overall_score
 from email_checker.cache import dns_cache
 
@@ -18,8 +15,7 @@ DOMAINS = ["google.com","facebook.com","youtube.com","twitter.com","instagram.co
 def analyze(domain):
     r = {}
     r["spf"]=analyze_spf(domain); r["dkim"]=analyze_dkim(domain); r["dmarc"]=analyze_dmarc(domain)
-    r["mx"]=analyze_mx(domain); r["dnssec"]=analyze_dnssec(domain)
-    r["tlsrpt"]=analyze_tlsrpt(domain); r["bimi"]=analyze_bimi(domain)
+    r["mx"]=analyze_mx(domain)
     return r
 
 rows=[]; cold=[]; warm=[]
@@ -29,8 +25,7 @@ for d in DOMAINS:
     t0=time.perf_counter(); analyze(d); t_warm=(time.perf_counter()-t0)*1000
     cold.append(t_cold); warm.append(t_warm)
     overall = calculate_overall_score(spf_result=res["spf"], dkim_result=res["dkim"],
-        dmarc_result=res["dmarc"], mx_result=res["mx"], dnssec_result=res["dnssec"],
-        tlsrpt_result=res["tlsrpt"], bimi_result=res["bimi"])
+        dmarc_result=res["dmarc"], mx_result=res["mx"])
     issues=[]
     for comp,cr in res.items():
         for i in cr.get("issues",[]):
@@ -42,7 +37,6 @@ for d in DOMAINS:
         dmarc_policy=res["dmarc"]["analysis"].get("policy"),
         spf_lookups=res["spf"]["analysis"].get("lookup_count"),
         spf_all=res["spf"]["analysis"].get("all_mechanism"),
-        dnssec=res["dnssec"]["exists"], tlsrpt=res["tlsrpt"]["exists"], bimi=res["bimi"]["exists"],
         mx_count=len(res["mx"]["analysis"].get("servers",[])) if isinstance(res["mx"]["analysis"].get("servers"),list) else None,
         presence_baseline=presence, n_issues=len(issues),
         crit=sum(1 for i in issues if i["sev"]=="critical"),
@@ -60,9 +54,6 @@ summary=dict(
   dmarc_pct=round(sum(r["dmarc"] for r in rows)/len(rows)*100,1),
   dmarc_reject_pct=round(sum(1 for r in rows if r["dmarc_policy"]=="reject")/len(rows)*100,1),
   dmarc_none_pct=round(sum(1 for r in rows if r["dmarc_policy"]=="none")/len(rows)*100,1),
-  dnssec_pct=round(sum(r["dnssec"] for r in rows)/len(rows)*100,1),
-  tlsrpt_pct=round(sum(r["tlsrpt"] for r in rows)/len(rows)*100,1),
-  bimi_pct=round(sum(r["bimi"] for r in rows)/len(rows)*100,1),
   mean_score=round(statistics.mean(r["score"] for r in rows),1),
   median_score=statistics.median(r["score"] for r in rows),
   min_score=min(r["score"] for r in rows), max_score=max(r["score"] for r in rows),

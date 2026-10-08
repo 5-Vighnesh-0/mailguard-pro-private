@@ -1,6 +1,6 @@
 import { ArrowRight, Globe, History, Loader2, X } from "lucide-react";
 import { motion } from "motion/react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { looksLikeDomain, normalizeDomain } from "../lib/api";
 import { magnetic as magneticAttrs } from "../lib/stringTune";
@@ -64,6 +64,11 @@ export default function DomainSearch({
     saveRecent(next);
   };
 
+  // Speeds up the search beam (.is-typing) for ~600ms after each keystroke
+  const [typing, setTyping] = useState(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(typingTimer.current), []);
+
   const go = (raw: string) => {
     const d = normalizeDomain(raw);
     if (!d) {
@@ -90,7 +95,7 @@ export default function DomainSearch({
 
   return (
     <div className="w-full">
-      <form onSubmit={onSubmit} noValidate className={`search-shell ${error ? "is-error" : ""}`}>
+      <form onSubmit={onSubmit} noValidate className={`search-shell ${error ? "is-error" : ""} ${typing ? "is-typing" : ""}`}>
         <div className={`search-inner ${h}`}>
           <Globe aria-hidden className="ml-3 h-[18px] w-[18px] shrink-0 text-violet-soft/70" />
           <label className="min-w-0 flex-1">
@@ -101,6 +106,9 @@ export default function DomainSearch({
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
+                setTyping(true);
+                clearTimeout(typingTimer.current);
+                typingTimer.current = setTimeout(() => setTyping(false), 600);
                 if (error) setError(null);
               }}
               onKeyDown={(e) => {

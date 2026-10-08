@@ -12,7 +12,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Monitoring: the backend checks the domain every 24h and emails when SPF,
- * DKIM, DMARC, MX, DNSSEC, MTA-STS, DANE, TLS-RPT, BIMI or blocklistings
+ * DKIM, DMARC, MX or blocklistings
  * change. Double opt-in, so nothing is sent until the address confirms.
  */
 export function WatchCard({ domain }: { domain: string }) {

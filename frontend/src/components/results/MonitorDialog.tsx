@@ -83,7 +83,7 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
             ) : (
               <form onSubmit={submit}>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">
-                  We'll re-scan it every day and email you if SPF, DKIM, DMARC, MX, MTA-STS, DNSSEC or blocklist status changes, whether it's a mistake or an attacker.
+                  We'll re-scan it every day and email you if SPF, DKIM, DMARC, MX or blocklist status changes, whether it's a mistake or an attacker.
                 </p>
                 <label className="mt-5 block">
                   <span className="label-tech text-ink-dim">Email for alerts</span>

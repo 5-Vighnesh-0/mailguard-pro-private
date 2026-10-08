@@ -51,7 +51,7 @@ export default function Scan() {
               <Text style={{ color: color.accentSoft }}>actually protected?</Text>
             </Text>
             <Text style={[type.body, s.lead]}>
-              Having an SPF record isn’t the same as being protected. MailGuard runs 11 checks on your email setup and tells you exactly what to fix.
+              Having an SPF record isn’t the same as being protected. MailGuard checks SPF, DKIM, DMARC, MX and blocklists for your domain and tells you exactly what to fix.
             </Text>
 
             <View style={{ marginTop: 30 }}>

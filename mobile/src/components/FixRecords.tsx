@@ -10,8 +10,8 @@ import { PrimaryButton, Tap } from "./ui";
 /** Everything a developer needs, as one message they can paste from. */
 function handoffText(report: ScanReport) {
   const lines = [`Email security fixes for ${report.domain} (MailGuard, score ${report.overall.overall_score}/100)`, ""];
-  for (const r of (report.generated_records ?? []).map(prepared)) {
-    lines.push(`${r.title} (${r.status === "new" ? "add" : "update"} ${r.type === "FILE" ? "file" : "TXT record"})`);
+  for (const r of (report.generated_records ?? [])) {
+    lines.push(`${r.title} (${r.status === "new" ? "add" : "update"} TXT record)`);
     lines.push(`Host: ${r.host}`, `Value:`, r.value);
     for (const n of r.notes) lines.push(`Note: ${n}`);
     lines.push("");
@@ -22,16 +22,6 @@ function handoffText(report: ScanReport) {
     for (const o of other) lines.push(`- ${sentence(o.description)}${o.fix ? ` ${sentence(o.fix)}` : ""}`);
   }
   return lines.join("\n");
-}
-
-const VMC_PLACEHOLDER = "YOUR-VMC-CERTIFICATE-URL";
-
-/** BIMI's a= needs the owner's certificate URL; an empty a= must not be pasted as-is. */
-function prepared(r: GeneratedRecord): GeneratedRecord {
-  if (r.id === "bimi" && /a=\s*;?\s*$/.test(r.value)) {
-    return { ...r, value: r.value.replace(/a=\s*;?\s*$/, `a=${VMC_PLACEHOLDER}`), notes: [`Replace ${VMC_PLACEHOLDER} with your VMC or CMC certificate URL (Gmail and Apple Mail require one), or delete a= if you don’t have one, before publishing.`, ...r.notes.filter((n) => !/\ba=/.test(n))] };
-  }
-  return r;
 }
 
 /**
@@ -91,19 +81,19 @@ function Row({ label, value, first }: { label: string; value: string; first?: bo
 }
 
 function RecordCard({ record }: { record: GeneratedRecord }) {
-  const r = prepared(record);
+  const r = record;
   const isNew = r.status === "new";
   return (
     <View style={s.card}>
       <View style={s.cardHead}>
         <Text style={s.title}>{r.title}</Text>
         <View style={[s.tag, isNew ? s.tagNew : s.tagUpdate]}>
-          <Text style={[s.tagText, { color: isNew ? color.accentSoft : color.warn }]}>{isNew ? (r.type === "FILE" ? "New file" : "New record") : "Update"}</Text>
+          <Text style={[s.tagText, { color: isNew ? color.accentSoft : color.warn }]}>{isNew ? "New record" : "Update"}</Text>
         </View>
       </View>
       <View style={s.rows}>
-        <Row first label={r.type === "FILE" ? "Serve at" : "Host"} value={r.host} />
-        <Row label={r.type === "FILE" ? "File contents" : "TXT value"} value={r.value} />
+        <Row first label="Host" value={r.host} />
+        <Row label="TXT value" value={r.value} />
       </View>
       {!!r.current && (
         <Text style={s.current} numberOfLines={2}>
