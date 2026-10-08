@@ -1,0 +1,33 @@
+# Render Blueprint: the MailGuard Pro website (React frontend + Flask API in one Docker image).
+# Render dashboard -> New -> Blueprint -> pick this repo; it deploys the `main` branch.
+# Values marked `sync: false` are asked for once when the Blueprint is created.
+services:
+  - type: web
+    name: mailguard-pro
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: main
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # 512 MB on the free plan: two workers (x8 threads) fit comfortably
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PUBLIC_BASE_URL # this service's https address, e.g. https://mailguard-pro-xxxx.onrender.com
+        sync: false
+      - key: TRUSTED_PROXY_COUNT # Render's load balancer sits in front; trust its X-Forwarded-For
+        value: "1"
+      - key: DNS_RESOLVERS
+        value: system
+      # Optional Postgres (e.g. Neon) for monitoring and scan history. Leave empty to use
+      # SQLite, which the free plan wipes on every redeploy.
+      - key: DATABASE_URL
+        sync: false
+      # Render's free plan blocks outbound SMTP, so monitoring emails are only logged.
+      # On a paid plan set MAIL_BACKEND=smtp and the SMTP_* variables (see .env.example).
+      - key: MAIL_BACKEND
+        value: console
