@@ -1,5 +1,5 @@
 {
-  "generated_at": 1790601892,
+  "generated_at": 1791488703,
   "n": 20,
   "mismatches": 0,
   "agreement_pct": {
@@ -10,26 +10,18 @@
     "dmarc": 100.0,
     "dmarc_policy": 100.0,
     "mx_count": 100.0,
-    "dnssec": 100.0,
-    "mtasts": 100.0,
-    "tlsrpt": 100.0,
-    "bimi": 100.0,
     "dkim": 100.0
   },
   "rows": [
     {
       "domain": "google.com",
-      "score": 87,
-      "grade": "B",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 87.5,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 100.0,
-        "bimi": 0.0,
-        "mtasts": 100.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -39,10 +31,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": true,
-        "tlsrpt": true,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -53,10 +41,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": true,
-        "tlsrpt": true,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -64,17 +48,13 @@
     },
     {
       "domain": "facebook.com",
-      "score": 82,
-      "grade": "B",
+      "score": 94,
+      "grade": "A",
       "components": {
         "spf": 100.0,
         "dkim": 0.0,
         "dmarc": 100.0,
-        "mx": 70.0,
-        "dnssec": 0.0,
-        "tlsrpt": 100.0,
-        "bimi": 0.0,
-        "mtasts": 80.0
+        "mx": 70.0
       },
       "ours": {
         "spf": true,
@@ -84,10 +64,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": true,
-        "tlsrpt": true,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -98,10 +74,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": true,
-        "tlsrpt": true,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -109,17 +81,13 @@
     },
     {
       "domain": "youtube.com",
-      "score": 80,
-      "grade": "B",
+      "score": 100,
+      "grade": "A",
       "components": {
         "spf": 100.0,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -129,10 +97,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -143,10 +107,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -154,17 +114,13 @@
     },
     {
       "domain": "twitter.com",
-      "score": 60,
-      "grade": "D",
+      "score": 75,
+      "grade": "C",
       "components": {
         "spf": 100.0,
         "dkim": 0.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -174,10 +130,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": false
       },
       "reference": {
@@ -188,10 +140,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": false
       },
       "diff": {},
@@ -199,17 +147,13 @@
     },
     {
       "domain": "instagram.com",
-      "score": 77,
-      "grade": "C",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 100.0,
         "dkim": 83.3,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -219,10 +163,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 4,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -233,10 +173,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 4,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -244,17 +180,13 @@
     },
     {
       "domain": "linkedin.com",
-      "score": 84,
-      "grade": "B",
+      "score": 92,
+      "grade": "A",
       "components": {
         "spf": 87.5,
         "dkim": 83.3,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 100.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -264,10 +196,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 4,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": true,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -278,10 +206,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 4,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": true,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -289,17 +213,13 @@
     },
     {
       "domain": "apple.com",
-      "score": 73,
-      "grade": "C",
+      "score": 85,
+      "grade": "B",
       "components": {
         "spf": 87.5,
         "dkim": 83.3,
         "dmarc": 76.7,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -309,10 +229,6 @@
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 6,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -323,10 +239,6 @@
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 6,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -334,17 +246,13 @@
     },
     {
       "domain": "microsoft.com",
-      "score": 87,
-      "grade": "B",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 100.0,
         "dkim": 83.3,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 100.0,
-        "bimi": 0.0,
-        "mtasts": 100.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -354,10 +262,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": true,
-        "tlsrpt": true,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -368,10 +272,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": true,
-        "tlsrpt": true,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -379,17 +279,13 @@
     },
     {
       "domain": "amazon.com",
-      "score": 70,
-      "grade": "C",
+      "score": 85,
+      "grade": "B",
       "components": {
         "spf": 100.0,
         "dkim": 0.0,
         "dmarc": 76.7,
-        "mx": 70.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 70.0
       },
       "ours": {
         "spf": true,
@@ -399,10 +295,6 @@
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -413,10 +305,6 @@
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -424,17 +312,13 @@
     },
     {
       "domain": "netflix.com",
-      "score": 80,
-      "grade": "B",
+      "score": 100,
+      "grade": "A",
       "components": {
         "spf": 100.0,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -444,10 +328,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -458,10 +338,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -469,17 +345,13 @@
     },
     {
       "domain": "github.com",
-      "score": 71,
-      "grade": "C",
+      "score": 89,
+      "grade": "B",
       "components": {
         "spf": 87.5,
         "dkim": 100.0,
         "dmarc": 76.7,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -489,10 +361,6 @@
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -503,10 +371,6 @@
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 1,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -514,17 +378,13 @@
     },
     {
       "domain": "wikipedia.org",
-      "score": 71,
-      "grade": "C",
+      "score": 95,
+      "grade": "A",
       "components": {
         "spf": 87.5,
         "dkim": 0.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -534,10 +394,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "reference": {
@@ -548,10 +404,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
         "dkim": true
       },
       "diff": {},
@@ -559,17 +411,13 @@
     },
     {
       "domain": "paypal.com",
-      "score": 87,
-      "grade": "B",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 87.5,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 100.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -579,10 +427,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": true,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -593,10 +437,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": true,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -604,17 +444,13 @@
     },
     {
       "domain": "dropbox.com",
-      "score": 79,
-      "grade": "C",
+      "score": 92,
+      "grade": "A",
       "components": {
         "spf": 75.0,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -624,10 +460,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -638,10 +470,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -649,17 +477,13 @@
     },
     {
       "domain": "adobe.com",
-      "score": 85,
-      "grade": "B",
+      "score": 100,
+      "grade": "A",
       "components": {
         "spf": 100.0,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -669,10 +493,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -683,10 +503,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -696,17 +512,13 @@
     },
     {
       "domain": "salesforce.com",
-      "score": 86,
-      "grade": "B",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 87.5,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 100.0,
-        "tlsrpt": 0.0,
-        "bimi": 80.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -716,10 +528,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": true,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -730,10 +538,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": true,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -741,17 +545,13 @@
     },
     {
       "domain": "shopify.com",
-      "score": 82,
-      "grade": "B",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 87.5,
         "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 100.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -761,10 +561,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -775,10 +571,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
@@ -786,17 +578,13 @@
     },
     {
       "domain": "zoom.us",
-      "score": 80,
-      "grade": "B",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 87.5,
-        "dkim": 0.0,
+        "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 80.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 100.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -806,10 +594,6 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "reference": {
@@ -820,31 +604,22 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
         "dkim": true
       },
       "diff": {},
       "skipped": {
-        "spf_lookups": "reference does not expand SPF macro includes",
-        "dnssec": "our check did not complete (DNS timeout)"
+        "spf_lookups": "reference does not expand SPF macro includes"
       }
     },
     {
       "domain": "slack.com",
-      "score": 83,
-      "grade": "B",
+      "score": 100,
+      "grade": "A",
       "components": {
         "spf": 100.0,
-        "dkim": 0.0,
+        "dkim": 100.0,
         "dmarc": 100.0,
-        "mx": 80.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "mx": 100.0
       },
       "ours": {
         "spf": true,
@@ -854,11 +629,7 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
-        "dkim": false
+        "dkim": true
       },
       "reference": {
         "spf": true,
@@ -868,46 +639,30 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": true,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
-        "dkim": null
+        "dkim": true
       },
       "diff": {},
-      "skipped": {
-        "dkim": "our check did not complete (DNS timeout)",
-        "dnssec": "our check did not complete (DNS timeout)",
-        "bimi": "our check did not complete (DNS timeout)"
-      }
+      "skipped": {}
     },
     {
       "domain": "discord.com",
-      "score": 0,
-      "grade": "F",
+      "score": 100,
+      "grade": "A",
       "components": {
-        "spf": 0.0,
-        "dkim": 0.0,
-        "dmarc": 0.0,
-        "mx": 0.0,
-        "dnssec": 0.0,
-        "tlsrpt": 0.0,
-        "bimi": 0.0,
-        "mtasts": 0.0
+        "spf": 100.0,
+        "dkim": 100.0,
+        "dmarc": 100.0,
+        "mx": 100.0
       },
       "ours": {
-        "spf": false,
-        "spf_valid": false,
-        "spf_lookups": null,
-        "spf_all": null,
-        "dmarc": false,
-        "dmarc_policy": null,
-        "mx_count": null,
-        "dnssec": false,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": false,
-        "dkim": false
+        "spf": true,
+        "spf_valid": true,
+        "spf_lookups": 5,
+        "spf_all": "fail",
+        "dmarc": true,
+        "dmarc_policy": "reject",
+        "mx_count": 5,
+        "dkim": true
       },
       "reference": {
         "spf": true,
@@ -917,27 +672,10 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dnssec": true,
-        "mtasts": false,
-        "tlsrpt": false,
-        "bimi": true,
-        "dkim": null
+        "dkim": true
       },
       "diff": {},
-      "skipped": {
-        "dkim": "our check did not complete (DNS timeout)",
-        "spf": "our check did not complete (DNS timeout)",
-        "spf_valid": "our check did not complete (DNS timeout)",
-        "spf_lookups": "our check did not complete (DNS timeout)",
-        "spf_all": "our check did not complete (DNS timeout)",
-        "dmarc": "our check did not complete (DNS timeout)",
-        "dmarc_policy": "our check did not complete (DNS timeout)",
-        "mx_count": "our check did not complete (DNS timeout)",
-        "dnssec": "our check did not complete (DNS timeout)",
-        "mtasts": "our check did not complete (DNS timeout)",
-        "tlsrpt": "our check did not complete (DNS timeout)",
-        "bimi": "our check did not complete (DNS timeout)"
-      }
+      "skipped": {}
     }
   ]
 }

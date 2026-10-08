@@ -403,9 +403,10 @@ python eval_reference.py          # -> eval_reference.json
 `eval.py` reproduces bit-for-bit. The live-DNS scripts drift as the scanned
 domains change their records; the committed `.json` files are the recorded runs.
 
-Known gap: `eval_results.json` shows the message-check heuristic, at its
-current threshold, flags every legitimate message in the corpus as spam. It
-needs retuning before its verdicts can be relied on.
+Message check on the SpamAssassin corpus: TPR 90.0%, FPR 1.2% (precision
+98.7%). The rules were tuned only on files 500 onwards of each folder and are
+measured on the untouched first 500. The corpus predates
+Authentication-Results headers, so this measures the content heuristics alone.
 
 The IEEE-format report is `docs/report/main.tex`. It is self-contained
 (TikZ/pgfplots figures, embedded bibliography) and compiles with pdfLaTeX on

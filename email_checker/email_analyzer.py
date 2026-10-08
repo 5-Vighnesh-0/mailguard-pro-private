@@ -287,6 +287,9 @@ def parse_email(raw_email: str) -> dict:
             "received": [" ".join(str(v).split()) for v in msg.get_all("Received", [])],
             # Plain text, or the HTML's visible text for HTML-only messages
             "body": body or html_text,
+            # HTML with no plain-text alternative, and old-style styled bulk HTML
+            "html_only": bool(html) and not body,
+            "html_styled": bool(re.search(r"<font\b|bgcolor\s*=", html, re.I)),
             "html_links": extractor.links[:200],
             "html_forms": extractor.forms,
             "html_password_fields": extractor.password_fields,
@@ -510,28 +513,77 @@ def check_heuristics(parsed: dict) -> dict:
         spam_score += 10
         indicators.append({"type": "some_spam_keywords", "count": len(body_hits), "severity": "medium"})
         _signal(signals, "body_keywords", f"{len(body_hits)} spam phrases in the body", "medium", 10, "Phrases typical of spam and phishing.", ", ".join(body_hits))
+    elif body_hits:
+        spam_score += 5
+        indicators.append({"type": "some_spam_keywords", "count": 1, "severity": "low"})
+        _signal(signals, "body_keywords", f'Spam phrase in the body: "{body_hits[0]}"', "low", 5, "A phrase typical of spam and phishing.", body_hits[0])
+
+    # Replies in an existing thread and mailing-list traffic: stylistic rules
+    # (shouting, !!!, a list's Reply-To) are conversation noise, not spam traits
+    headers = parsed.get("_headers", [])
+    in_thread = any(k in ("in-reply-to", "references") for k, _ in headers)
+    list_headers = any(k in ("list-id", "list-unsubscribe") for k, _ in headers)
 
     # Classic bulk-spam patterns (generic, SpamAssassin-style rules)
     raw_subject = parsed.get("subject", "")
     letters = [c for c in raw_subject if c.isalpha()]
-    if len(letters) >= 10 and sum(c.isupper() for c in letters) / len(letters) >= 0.7:
+    if not in_thread and len(letters) >= 10 and sum(c.isupper() for c in letters) / len(letters) >= 0.7:
         spam_score += 10
         indicators.append({"type": "subject_all_caps", "severity": "medium"})
         _signal(signals, "subject_all_caps", "Subject is shouted in capitals", "medium", 10, "Mostly-uppercase subjects are a classic bulk-mail trait.", raw_subject)
-    if re.search(r"(!{3,}|\${3,}|\?{3,})", raw_subject + " " + body[:1000]):
+    if not in_thread and re.search(r"(!{3,}|\${3,}|\?{3,})", raw_subject + " " + body[:1000]):
         spam_score += 5
         indicators.append({"type": "excessive_punctuation", "severity": "low"})
         _signal(signals, "excessive_punctuation", "Runs of !!! or $$$", "low", 5, "Excessive punctuation is typical of bulk promotions.")
     bulk_phrases = [p for p in ("this is not spam", "not unsolicited", "to be removed from", "remove you from our",
                                 "dear friend", "dear sir/madam", "no obligation", "risk free", "order now",
-                                "earn extra", "work from home", "increase your", "lowest price", "credit card")
+                                "earn extra", "work from home", "increase your", "lowest price", "credit card",
+                                # Classic unsolicited-commercial wording (SpamAssassin-style phrase rules)
+                                "money back", "as seen on", "business proposal", "lowest rate", "interest rate",
+                                "home loan", "mortgage", "prescription", "lose weight", "weight loss", "pharmacy",
+                                "financial freedom", "be your own boss", "satisfaction guaranteed", "order today",
+                                "call now", "toll free", "no cost", "investment opportunity", "extra income",
+                                "receiving this email", "removed from our", "removed from this", "opt-out", "esteemed",
+                                "one time mailing", "one-time mailing", "saw your email",
+                                "business opportunit", "monthly check", "click this link")
                     if p in body or p in subject]
+    if re.match(r"\s*adv\b", subject):
+        bulk_phrases.append("ADV: subject label")
+    if re.search(r"\bdear (sirs?|madam|candidate|fellow|valued|member|customer)\b", body[:300]):
+        bulk_phrases.append("generic greeting")
+
+    # Bulk mailers tag subjects with per-recipient codes ("Offer 6537DW-6") or pad them with spaces
+    tag = re.search(r"(?=[a-z\d-]*\d[a-z\d-]*\d[a-z\d-]*\d)(?=[\d-]*[a-z])[a-z\d-]{6,}\s*$", subject)
+    if tag or re.search(r"\S {8,}\S", raw_subject):
+        spam_score += 10
+        indicators.append({"type": "subject_tracking_code", "severity": "medium"})
+        _signal(signals, "subject_tracking_code", "Random tracking code in the subject", "medium", 10,
+                "Bulk mailers append per-recipient codes or padding so filters can't match identical subjects.", raw_subject)
     if bulk_phrases:
         pts = min(10 * len(bulk_phrases), 30)
         spam_score += pts
         indicators.append({"type": "bulk_phrases", "count": len(bulk_phrases), "severity": "medium" if pts < 20 else "high"})
         _signal(signals, "bulk_phrases", f"{len(bulk_phrases)} bulk-mail phrase(s)", "medium" if pts < 20 else "high", pts,
                 "Wording typical of unsolicited bulk mail.", ", ".join(bulk_phrases))
+
+    # HTML-only mail (no plain-text part) and old-style styled HTML are bulk-mailer traits
+    if parsed.get("html_only"):
+        spam_score += 10
+        indicators.append({"type": "html_only", "severity": "medium"})
+        _signal(signals, "html_only", "HTML-only message", "medium", 10, "No plain-text version: typical of bulk mailers, unusual for person-to-person mail.")
+    if parsed.get("html_styled"):
+        spam_score += 5
+        indicators.append({"type": "styled_html", "severity": "low"})
+        _signal(signals, "styled_html", "Font/colour-styled HTML", "low", 5, "Inline <font> and bgcolor styling is a hallmark of bulk promotional mail.")
+    if re.search(r"(?<![\w.])(?:us)?\$\s?\d[\d,]*", body + " " + subject):
+        spam_score += 5
+        indicators.append({"type": "money_amount", "severity": "low"})
+        _signal(signals, "money_amount", "Dollar amounts in the message", "low", 5, "Prices and sums of money are common in offers and advance-fee scams.")
+    if re.search(r"\b(unsubscribe|opt[- ]?out|to be removed|remove me)\b", body) and not list_headers:
+        spam_score += 5
+        indicators.append({"type": "unsubscribe_without_list", "severity": "low"})
+        _signal(signals, "unsubscribe_without_list", "Unsubscribe wording without a List-Unsubscribe header", "low", 5,
+                "Real mailing lists add RFC 2369 List-* headers; bulk senders often just write 'reply to remove'.")
 
     # Links from plain text and HTML hrefs
     urls = extract_urls(parsed.get("body", ""))
@@ -620,6 +672,12 @@ def check_heuristics(parsed: dict) -> dict:
                     _signal(signals, "display_name_spoof", f'Display name uses "{brand}" but the sender is {from_domain}', "high", 20,
                             f"{from_domain} is not a domain {brand} sends from.", parsed.get("from", ""))
                     break
+    local = addr.split("@")[0].lower() if "@" in addr else ""
+    if len(re.findall(r"\d", local)) >= 4 and re.search(r"[a-z]", local):
+        spam_score += 5
+        indicators.append({"type": "generated_sender", "severity": "low"})
+        _signal(signals, "generated_sender", "Machine-generated sender address", "low", 5,
+                "A sender name stuffed with digits is typical of throwaway bulk-mail accounts.", addr)
     brand = lookalike_brand(from_domain)
     if brand:
         spam_score += 25
@@ -631,7 +689,7 @@ def check_heuristics(parsed: dict) -> dict:
         _signal(signals, "punycode_sender", f"Sender uses an internationalized domain: {from_domain}", "high", 15, "Can display as a look-alike of a real domain.", from_domain)
 
     reply_domain = extract_domain(parsed.get("reply_to", "")) if parsed.get("reply_to") else ""
-    if reply_domain and from_domain and registrable_domain(reply_domain) != registrable_domain(from_domain):
+    if reply_domain and from_domain and not (in_thread or list_headers) and registrable_domain(reply_domain) != registrable_domain(from_domain):
         spam_score += 5
         indicators.append({"type": "reply_to_mismatch", "domain": reply_domain, "severity": "medium"})
         _signal(signals, "reply_to_mismatch", "Replies go to a different domain", "medium", 5, f"Reply-To points at {reply_domain}, not {from_domain}.", parsed.get("reply_to", ""))

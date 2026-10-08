@@ -101,3 +101,41 @@ class TestVerdicts:
             assert key in r
         assert set(r["auth"]) == {"spf_pass", "dkim_pass", "dmarc_pass"}
         assert "spam_score" in r["heuristic"] and "trust_score" in r["reputation"]
+
+
+BULK = """Received: from mail.bulk.example ([203.0.113.9]) by mx.example.org; Mon, 1 Jul 2002 10:00:00 +0000
+From: Deals <promo5551234x@bulk.example>
+To: you@example.org
+Subject: ADV: Lowest mortgage rates in 30 years 6537DW-6
+Message-ID: <1@bulk.example>
+Content-Type: text/html
+
+<html><body bgcolor="#ffffff"><font color="red">Get a home loan from $199 a month!</font>
+<a href="http://bulk.example/offer">Click here</a> to apply. To be removed, reply with remove.</body></html>
+"""
+
+THREAD_REPLY = """Received: from list.example.org ([198.51.100.7]) by mx.example.org; Mon, 1 Jul 2002 10:00:00 +0000
+From: Jim <jim@example.net>
+To: friends@example.org
+Reply-To: friends@example.org
+Subject: RE: USA USA WE ARE NUMBER ....six!!!
+In-Reply-To: <2@example.org>
+Message-ID: <3@example.net>
+List-Id: <friends.example.org>
+
+Ha, only sixth. See you all on Friday.
+"""
+
+
+class TestBulkMailRules:
+    def test_classic_bulk_mail_traits_are_flagged(self):
+        r = analyze_email(BULK)
+        assert {"html_only", "styled_html", "money_amount", "unsubscribe_without_list",
+                "subject_tracking_code", "generated_sender", "bulk_phrases"} <= ids(r)
+        assert r["verdict"] in ("SUSPICIOUS", "LIKELY SPAM")
+
+    def test_thread_reply_ignores_stylistic_rules(self):
+        # Shouting, !!! and a list's Reply-To are conversation noise in a thread
+        r = analyze_email(THREAD_REPLY)
+        assert not {"subject_all_caps", "excessive_punctuation", "reply_to_mismatch"} & ids(r)
+        assert r["verdict"] == "LIKELY GENUINE"
