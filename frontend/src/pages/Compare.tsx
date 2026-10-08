@@ -43,6 +43,8 @@ function rows(r: ScanReport): Record<string, Cell> {
   const lookups = spf.lookup_count ?? 0;
   const limit = spf.lookup_limit ?? 10;
   const pol = res.dmarc.analysis.policy;
+  const bl = res.blacklist?.analysis;
+  const listed = bl?.blacklisted?.length ?? 0;
   return {
     spf: !res.spf.exists
       ? { text: "Missing", tone: "fail", ok: false, note: "No SPF record published." }
@@ -61,6 +63,11 @@ function rows(r: ScanReport): Record<string, Cell> {
     mx: !res.mx.exists
       ? { text: "No MX", tone: "fail", ok: false }
       : { text: `${res.mx.analysis.server_count ?? 0} host${res.mx.analysis.server_count === 1 ? "" : "s"}`, tone: res.mx.analysis.redundant ? "info" : "warn", ok: !!res.mx.analysis.redundant, note: res.mx.analysis.mx_servers?.[0]?.server },
+    blacklist: !bl || bl.error
+      ? { text: "Unavailable", tone: "neutral", ok: null }
+      : listed
+        ? { text: `Listed (${listed})`, tone: "fail", ok: false }
+        : { text: "Clean", tone: "info", ok: true, note: `${bl.ips_checked ?? 0} IPs checked` },
   };
 }
 
@@ -69,6 +76,7 @@ const MATRIX = [
   { key: "dmarc", name: "DMARC policy", rfc: "RFC 7489 · Enforcement" },
   { key: "dkim", name: "DKIM key", rfc: "RFC 6376 · Signatures" },
   { key: "mx", name: "MX redundancy", rfc: "RFC 5321 · Inbound" },
+  { key: "blacklist", name: "Blocklists", rfc: "DNSBL reputation" },
 ] as const;
 
 function procurement(score: number): { label: string; tone: Tone; icon: typeof CheckCircle2; text: string } {

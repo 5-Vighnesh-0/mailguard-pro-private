@@ -44,6 +44,12 @@ def test_permerror_spf_is_capped():
     assert [(c["id"], c["max"]) for c in caps] == [("spf_permerror", 69)]
 
 
+def test_blocklisting_caps_at_59_without_changing_weights():
+    o = calculate_overall_score(**perfect(), blacklist_result=comp(0, 10, analysis={"blacklisted": [{"ip": "192.0.2.1"}]}))
+    assert o["overall_score"] == 59 and o["capped_by"] == "blacklisted"
+    assert "blacklist" not in o["breakdown"]
+
+
 def test_missing_dkim_caps_at_c():
     o = calculate_overall_score(**perfect(dkim_result=comp(0, 30, exists=False)))
     assert o["overall_score"] == 75 and o["grade"] == "C"

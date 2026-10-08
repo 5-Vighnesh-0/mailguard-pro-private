@@ -7,7 +7,7 @@ import app as A
 import urllib3
 from email_checker.mtasts_analyzer import read_capped
 
-ANALYZERS = ("analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx")
+ANALYZERS = ("analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx", "analyze_blacklists")
 
 
 def test_slow_domains_do_not_starve_other_scans(monkeypatch):

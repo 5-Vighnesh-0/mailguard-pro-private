@@ -17,7 +17,7 @@ def client():
 
 def test_slow_analyzer_hits_deadline(monkeypatch):
     monkeypatch.setattr(app_module, "SCAN_DEADLINE", 0.3)
-    for name in ("analyze_spf", "analyze_dmarc", "analyze_mx"):
+    for name in ("analyze_spf", "analyze_dmarc", "analyze_mx", "analyze_blacklists"):
         monkeypatch.setattr(app_module, name, lambda d: {"exists": True, "raw_record": "", "analysis": {}, "issues": [], "score": 1, "max_score": 1})
     monkeypatch.setattr(app_module, "analyze_dkim", lambda d, extra_selectors=None: time.sleep(2))
     start = time.time()
@@ -104,16 +104,22 @@ def test_cold_benchmark_does_not_block(client, monkeypatch):
     app_module.benchmark_cache.clear()  # don't leak the stub into later tests
 
 
-def test_report_has_exactly_the_four_checks(monkeypatch):
+def test_report_has_four_scored_checks_plus_blocklists(monkeypatch):
     monkeypatch.setattr(app_module, "SCAN_DEADLINE", 0.5)
     stub = {"exists": False, "raw_record": "", "analysis": {}, "score": 0, "max_score": 10,
             "issues": [{"type": "no_record", "severity": "high", "description": "missing"}]}
     for name in ("analyze_spf", "analyze_dmarc", "analyze_mx"):
         monkeypatch.setattr(app_module, name, lambda d: dict(stub))
     monkeypatch.setattr(app_module, "analyze_dkim", lambda d, extra_selectors=None: dict(stub))
+    listed = {"exists": True, "raw_record": "", "score": 0, "max_score": 10,
+              "analysis": {"blacklisted": [{"ip": "192.0.2.1", "blacklist": "zen.spamhaus.org"}]},
+              "issues": [{"type": "blacklisted", "severity": "critical", "description": "listed"}]}
+    monkeypatch.setattr(app_module, "analyze_blacklists", lambda d: dict(listed))
     report = app_module._assess("example.com")
     four = {"spf", "dkim", "dmarc", "mx"}
-    assert set(report["results"]) == four
+    assert set(report["results"]) == four | {"blacklist"}
+    # Blocklists are reported but unscored: they only cap the grade
     assert set(report["overall"]["components"]) == set(report["overall"]["breakdown"]) == four
-    assert {r["source"] for r in report["recommendations"]} <= four
+    assert "blacklisted" in {c["id"] for c in report["overall"]["caps"]}
+    assert {r["source"] for r in report["recommendations"]} <= four | {"blacklist"}
     assert {g["id"] for g in report["generated_records"]} <= {"spf", "dmarc"}

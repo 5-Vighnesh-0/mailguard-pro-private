@@ -8,7 +8,7 @@ import pytest
 from email_checker import mailer, monitor
 
 
-def report(score=80, grade="B", policy="quarantine", spf="v=spf1 -all"):
+def report(score=80, grade="B", policy="quarantine", spf="v=spf1 -all", listed=None):
     def res(exists=True, raw="", analysis=None):
         return {"exists": exists, "raw_record": raw, "analysis": analysis or {}}
 
@@ -19,6 +19,7 @@ def report(score=80, grade="B", policy="quarantine", spf="v=spf1 -all"):
             "dmarc": res(raw=f"v=DMARC1; p={policy}", analysis={"policy": policy}),
             "dkim": res(analysis={"selectors_found": ["s1"], "best_key_length": 2048}),
             "mx": res(analysis={"mx_servers": [{"server": "mx1.example.com"}]}),
+            **({} if listed is None else {"blacklist": res(analysis={"blacklisted": [{"ip": ip, "blacklist": "zen.spamhaus.org"} for ip in listed]})}),
         },
     }
 
@@ -96,6 +97,14 @@ class TestChecks:
     def test_removed_spf_is_high(self):
         changes = monitor.diff(monitor.snapshot(report()), monitor.snapshot(report(spf="")))
         assert next(c for c in changes if c["field"] == "spf")["severity"] == "high"
+
+    def test_new_blocklisting_is_critical(self):
+        changes = monitor.diff(monitor.snapshot(report(listed=[])), monitor.snapshot(report(listed=["192.0.2.1"])))
+        assert next(c for c in changes if c["field"] == "blacklisted")["severity"] == "critical"
+
+    def test_snapshot_without_blocklists_is_not_a_change(self):
+        # Snapshots saved while blocklists were switched off have no key
+        assert monitor.diff(monitor.snapshot(report()), monitor.snapshot(report(listed=[]))) == []
 
     def test_not_due_yet_is_skipped(self):
         self._confirmed()

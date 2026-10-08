@@ -7,7 +7,7 @@ import { usePageTitle } from "../lib/usePageTitle";
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://your-host";
 
 const ENDPOINTS = [
-  { method: "GET", path: "/api/check/{domain}", auth: true, limit: "10 / min", desc: "Full SPF, DKIM, DMARC and MX assessment for automation and CI. Requires an API key pair." },
+  { method: "GET", path: "/api/check/{domain}", auth: true, limit: "10 / min", desc: "Full SPF, DKIM, DMARC and MX assessment, plus a blocklist check, for automation and CI. Requires an API key pair." },
   { method: "POST", path: "/api/scan", auth: false, limit: "20 / min", desc: "Same assessment, used by the web app. Body: { \"domain\": \"example.com\", \"fresh\": false }." },
   { method: "POST", path: "/api/analyze-email", auth: false, limit: "20 / min", desc: "Rule-based triage of a raw RFC 5322 message (≤256 KB). Body: { \"raw_email\": \"…\" }. Not stored." },
   { method: "GET", path: "/api/benchmark", auth: false, limit: "30 / min", desc: "Live scores for the 20-domain benchmark cohort. Cached for 6 hours." },
@@ -54,7 +54,8 @@ const RESPONSE = `{
   },
   "results": {
     "spf":   { "exists": true, "raw_record": "v=spf1 …", "analysis": { "lookup_count": 6 }, "issues": [], "score": 30, "max_score": 40 },
-    "dkim":  { "…": "…" }, "dmarc": { "…": "…" }, "mx": { "…": "…" }
+    "dkim":  { "…": "…" }, "dmarc": { "…": "…" }, "mx": { "…": "…" },
+    "blacklist": { "…": "…" }
   },
   "recommendations": [
     { "priority": 1, "severity": "medium", "source": "dmarc", "issue_type": "weak_policy",

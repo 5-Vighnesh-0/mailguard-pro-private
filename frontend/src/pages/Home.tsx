@@ -278,7 +278,7 @@ function Scoreboard() {
 const COMPARE: { row: string; them: string; us: string }[] = [
   { row: "SPF include: chains", them: "Prints the top-level TXT record.", us: "Follows every include: and counts real DNS lookups against the RFC 7208 limit of 10, catching the PermErrors that silently break delivery." },
   { row: "What you get back", them: "Raw records to interpret yourself.", us: "A to-do list sorted by severity. Each finding has a record to publish and an effort rating: easy, medium or hard." },
-  { row: "Coverage", them: "One record type per query.", us: "SPF, DKIM, DMARC and MX, evaluated together in one pass." },
+  { row: "Coverage", them: "One record type per query.", us: "SPF, DKIM, DMARC, MX and blocklists, evaluated together in one pass." },
 ];
 
 function Comparison() {
@@ -318,7 +318,7 @@ function Comparison() {
 
 /**
  * Pinned sequence: the stack pulls apart as you arrive, then scrolling drives a
- * message down through all four layers while the copy follows the active one.
+ * message down through all five layers while the copy follows the active one.
  */
 function ScanSequence() {
   const ref = useRef<HTMLElement>(null);
@@ -331,11 +331,11 @@ function ScanSequence() {
   const layer = LAYERS[active];
 
   return (
-    <section ref={ref} className="relative mt-28 h-[220vh]" aria-label="The four checks in a scan">
+    <section ref={ref} className="relative mt-28 h-[260vh]" aria-label="The five checks in a scan">
       <div className="sticky top-0 grid h-[100svh] content-center gap-6 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-12">
         <div className="order-2 lg:order-1">
           <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-[44px] sm:leading-[1.05]">
-            One scan. <span className="text-ink-dim">Four layers.</span>
+            One scan. <span className="text-ink-dim">Five layers.</span>
           </h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-muted">
             Every check runs against live DNS the way a receiving server would see it. Keep scrolling to follow a message through the stack.
@@ -426,7 +426,7 @@ export default function Home() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.18 }}
         >
-          Having an SPF record isn't the same as being protected. MailGuard Pro checks SPF, DKIM, DMARC and MX and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
+          Having an SPF record isn't the same as being protected. MailGuard Pro checks SPF, DKIM, DMARC, MX and blocklists and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
         </motion.p>
 
         <motion.div

@@ -36,6 +36,7 @@ Every scan runs these checks concurrently against live DNS:
 | **DKIM** | RFC 6376 | Probes ~80 common selectors (plus your own), key type and length, testing mode (`t=y`), weak hashes, revoked keys. Uses the `_domainkey` zone to tell "no DKIM" apart from "keys under a selector we can't guess" |
 | **DMARC** | RFC 7489 | Policy (`p`, `sp`, `pct`), alignment, reporting addresses, organizational-domain fallback via the Public Suffix List, and whether external report addresses are authorized (§7.1) |
 | **MX** | RFC 5321 | Mail servers, redundancy, reachability, null MX |
+| **Blocklists** | DNSBL | MX IPs against Spamhaus ZEN, SpamCop, Barracuda and PSBL (Spamhaus PBL policy listings are not counted as spam listings). Not weighted: a listing caps the grade |
 
 On top of the checks, every report includes:
 
@@ -70,6 +71,7 @@ Labs). The logic lives in `email_checker/scoring.py`.
 | SPF evaluates to PermError | 69 |
 | SPF ends in `+all` | 59 |
 | DKIM known to be missing | 79 |
+| A mail server is on a DNS blocklist | 59 |
 
 Grades: **A** 90+, **B** 80–89, **C** 70–79, **D** 60–69, **F** below 60.
 
@@ -348,7 +350,7 @@ Useful fields in a report: `overall.overall_score`, `overall.grade`,
 ## Monitoring
 
 Users can ask to be emailed when a domain's setup changes (SPF, DKIM selectors
-and key size, DMARC policy, MX).
+and key size, DMARC policy, MX, blocklistings).
 
 - **Double opt-in.** No alert is sent until the address confirms the link, so
   the feature can't be used to email third parties. Only a SHA-256 of each

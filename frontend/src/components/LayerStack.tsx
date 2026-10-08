@@ -6,12 +6,13 @@ import { toneHex, type Tone } from "../lib/format";
 
 const tagline = (id: string) => PROTOCOLS.find((p) => p.id === id)?.tagline ?? "";
 
-/** The four checks a scan runs, top to bottom. Verdicts are an illustrative example scan. */
+/** The five checks a scan runs, top to bottom. Verdicts are an illustrative example scan. */
 export const LAYERS: { id: string; name: string; ref: string; tone: Tone; verdict: string; note: string }[] = [
   { id: "spf", name: "SPF", ref: "RFC 7208", tone: "pass", verdict: "8/10 lookups", note: tagline("spf") },
   { id: "dkim", name: "DKIM", ref: "RFC 6376", tone: "pass", verdict: "2048-bit", note: tagline("dkim") },
   { id: "dmarc", name: "DMARC", ref: "RFC 7489", tone: "warn", verdict: "p=quarantine", note: tagline("dmarc") },
   { id: "mx", name: "MX", ref: "RFC 5321", tone: "pass", verdict: "2 hosts", note: tagline("mx") },
+  { id: "rbl", name: "Blocklists", ref: "DNSBL", tone: "pass", verdict: "0 listings", note: "Your mail server IPs are checked against the major DNS blocklists receivers consult." },
 ];
 
 const N = LAYERS.length;
@@ -50,7 +51,7 @@ function Plate({ i, gap, pos }: { i: number; gap: MotionValue<number>; pos: Moti
 }
 
 /**
- * Four protocol plates stacked in isometric 3D. `spread` (0..1) pulls them
+ * Five protocol plates stacked in isometric 3D. `spread` (0..1) pulls them
  * apart; `scan` (0..1) drops a message through the stack, lighting each layer
  * as it is checked.
  */
@@ -70,7 +71,7 @@ export function LayerStack({
   const zero = useMotionValue(0);
   const tx = tiltX ?? zero;
   const ty = tiltY ?? zero;
-  const gap = useTransform(spread, [0, 1], [20, 90]);
+  const gap = useTransform(spread, [0, 1], [16, 72]);
   // Packet enters one plate above the stack and leaves one below
   const pos = useTransform(scan, (s) => -1 + s * (N + 1));
   const packetZ = useTransform([pos, gap], ([p, g]: number[]) => (MID - p) * g + 26);
@@ -112,7 +113,7 @@ export function HeroLayerStack({ className = "" }: { className?: string }) {
   useEffect(() => {
     if (reduce || !inView) return;
     const open = animate(spread, 0.72, { duration: 1.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] });
-    const loop = animate(scan, [0, 1], { duration: 3.6, delay: 1.2, ease: "linear", repeat: Infinity, repeatDelay: 1.4 });
+    const loop = animate(scan, [0, 1], { duration: 4.2, delay: 1.2, ease: "linear", repeat: Infinity, repeatDelay: 1.4 });
     const onMove = (e: PointerEvent) => {
       tx.set((e.clientX / window.innerWidth) * 2 - 1);
       ty.set((e.clientY / window.innerHeight) * 2 - 1);

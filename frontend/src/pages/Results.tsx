@@ -51,7 +51,10 @@ const LAYERS: { key: ComponentKey; name: string; desc: string }[] = [
   { key: "mx", name: "MX", desc: "Mail exchangers" },
 ];
 
-const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX"];
+const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "Blocklists"];
+
+/** Scored layers plus the blocklist health check (missing from older cached reports). */
+const checkCount = (r: ScanReport) => LAYERS.length + (r.results.blacklist ? 1 : 0);
 
 /* ------------------------------------------------------------------ */
 /* Loading                                                            */
@@ -80,7 +83,7 @@ function Scanning({ domain }: { domain: string }) {
             <RiseText text={domain} by="char" />
           </h1>
         </div>
-        <ul className="relative mt-8 grid grid-cols-1 gap-2 sm:grid-cols-4">
+        <ul className="relative mt-8 grid grid-cols-1 gap-2 sm:grid-cols-5">
           {SCAN_STEPS.map((s, i) => {
             const done = i < step;
             const active = i === step;
@@ -200,7 +203,7 @@ function PrintSummary({ report }: { report: ScanReport }) {
         <b>{posture.label}.</b> {posture.blurb}
       </p>
       <p className="mt-2 text-[13px]">
-        {sev.critical} critical · {sev.high} high · {sev.medium} medium · {sev.low} low-severity issues in the 4 checks.
+        {sev.critical} critical · {sev.high} high · {sev.medium} medium · {sev.low} low-severity issues in the {checkCount(report)} checks.
       </p>
       {o.caps.length > 0 && (
         <p className="mt-2 text-[13px]">
@@ -468,12 +471,12 @@ type Row = {
 const dotFor = (pct: number, tone: Tone) =>
   pct <= 0 ? "bg-ink-dim" : tone === "pass" ? "bg-pass" : tone === "info" ? "bg-sky" : "bg-warn";
 
-function buildRows(report: ScanReport): Row[] {
+function buildRows(report: ScanReport): { scored: Row[]; health: Row[] } {
   const comps = report.overall.components;
   const breakdown = report.overall.breakdown;
   const excluded = report.overall.excluded ?? [];
 
-  return LAYERS.map((l) => {
+  const scored = LAYERS.map((l): Row => {
     const unverified = l.key === "dkim" && report.overall.dkim_unverified;
     const unavailable = !unverified && excluded.includes(l.key);
     const pts = unverified ? "Unverified" : unavailable ? "Unavailable" : breakdown ? `${breakdown[l.key].earned} / ${breakdown[l.key].weight} pts` : `${Math.round(comps[l.key].percentage)}%`;
@@ -486,6 +489,27 @@ function buildRows(report: ScanReport): Row[] {
     const tone = scoreTone(pct);
     return { key: l.key, name: l.name, desc: l.desc, pct, value: pts, state: pct > 0 ? undefined : state, dot: dotFor(pct, tone), tone, ok: pct > 0 };
   });
+
+  const health: Row[] = [];
+  const bl = report.results.blacklist;
+  if (bl) {
+    const listed = bl.analysis.blacklisted?.length ?? 0;
+    const err = !!bl.analysis.error;
+    // A listing fills the bar in red: it's a finding, not an empty slot
+    const pct = err ? 0 : 100;
+    health.push({
+      key: "blacklist",
+      name: "Blocklists",
+      desc: `${bl.analysis.ips_checked ?? 0} MX IPs vs ${bl.analysis.lists_checked?.length ?? 4} DNSBLs`,
+      pct,
+      value: err ? "Unavailable" : listed ? `Listed (${listed}) · caps grade` : "Clean",
+      state: err ? { text: "Check didn't complete", cls: "text-warn-ink" } : listed ? { text: "Mail server on a blocklist", cls: "text-fail-ink" } : undefined,
+      dot: err ? "bg-ink-dim" : listed ? "bg-fail" : "bg-pass",
+      tone: listed ? "fail" : "pass",
+      ok: !err && !listed,
+    });
+  }
+  return { scored, health };
 }
 
 function LayerRow({ row, i, onClick }: { row: Row; i: number; onClick: (e: React.MouseEvent) => void }) {
@@ -560,8 +584,9 @@ function PointsToGain({ report }: { report: ScanReport }) {
 
 function Breakdown({ report }: { report: ScanReport }) {
   const jump = useInspectJump();
-  const rows = useMemo(() => buildRows(report), [report]);
-  const passing = rows.filter((r) => r.ok).length;
+  const { scored, health } = useMemo(() => buildRows(report), [report]);
+  const all = [...scored, ...health];
+  const passing = all.filter((r) => r.ok).length;
   return (
     <Card className="h-full p-6 sm:p-9">
       <div className="flex items-start justify-between gap-3">
@@ -570,14 +595,27 @@ function Breakdown({ report }: { report: ScanReport }) {
           <h2 className="mt-1.5 font-display text-xl font-semibold text-white">Scored layers</h2>
         </div>
         <span className="label-tech text-violet-soft">
-          {passing} of {rows.length} passing
+          {passing} of {all.length} passing
         </span>
       </div>
       <div className="mt-6 flex flex-col gap-3">
-        {rows.map((row, i) => (
+        {scored.map((row, i) => (
           <LayerRow key={row.key} row={row} i={i} onClick={jump(row.key)} />
         ))}
       </div>
+      {health.length > 0 && (
+        <>
+          <div className="mt-7 flex items-baseline justify-between gap-3">
+            <h3 className="font-display text-[15px] font-semibold text-white">Health checks</h3>
+            <span className="label-tech text-ink-dim">Not weighted · a listing caps the grade</span>
+          </div>
+          <div className="mt-3 flex flex-col gap-3">
+            {health.map((row, i) => (
+              <LayerRow key={row.key} row={row} i={scored.length + i} onClick={jump(row.key)} />
+            ))}
+          </div>
+        </>
+      )}
     </Card>
   );
 }
@@ -604,7 +642,7 @@ function SeverityStrip({ report }: { report: ScanReport }) {
       </div>
       <p className="flex items-center gap-2 text-[13px] text-ink-muted">
         <Info className="h-4 w-4 text-ink-dim" />
-        {total === 0 ? "No issues found across 4 checks" : `${total} issue${total === 1 ? "" : "s"} found across 4 checks`}
+        {total === 0 ? `No issues found across ${checkCount(report)} checks` : `${total} issue${total === 1 ? "" : "s"} found across ${checkCount(report)} checks`}
       </p>
     </Card>
   );
@@ -1034,6 +1072,23 @@ function MxDetail({ report }: { report: ScanReport }) {
   );
 }
 
+function BlacklistDetail({ blacklist: d }: { blacklist: NonNullable<ScanReport["results"]["blacklist"]> }) {
+  const a = d.analysis;
+  return (
+    <div className="flex flex-col gap-6">
+      <KV
+        rows={[
+          ["Mail servers checked", a.servers_checked?.length ?? 0],
+          ["IP addresses checked", a.ips_checked ?? 0],
+          ["Listings found", <span className={a.blacklisted?.length ? "text-fail-ink" : "text-pass"}>{a.blacklisted?.length ?? 0}</span>],
+          ["Lists queried", a.lists_checked?.length ? a.lists_checked.map((l) => l.split(".").slice(-2, -1)[0]).join(", ") : "—"],
+        ]}
+      />
+      <IssuesList issues={d.issues} />
+    </div>
+  );
+}
+
 type Section = {
   key: string;
   title: string;
@@ -1050,6 +1105,8 @@ function buildSections(r: ScanReport): Section[] {
   const statusFor = (exists: boolean, p: number, okText: string, missing = "Not detected"): Section["status"] =>
     !exists ? { tone: "neutral", text: missing } : p >= 85 ? { tone: "pass", text: okText } : p >= 60 ? { tone: "info", text: okText } : { tone: "warn", text: "Warning" };
 
+  const bl = res.blacklist;
+  const listed = bl?.analysis.blacklisted?.length ?? 0;
   return [
     {
       key: "spf",
@@ -1088,6 +1145,18 @@ function buildSections(r: ScanReport): Section[] {
       status: statusFor(res.mx.exists, pct("mx"), "Healthy", "Missing"),
       body: <MxDetail report={r} />,
     },
+    ...(bl
+      ? [
+          {
+            key: "blacklist",
+            title: "Reputation & blocklists",
+            sub: `${bl.analysis.ips_checked ?? 0} MX IPs checked against DNS blocklists`,
+            score: null,
+            status: bl.analysis.error ? { tone: "neutral" as Tone, text: "Unavailable" } : listed ? { tone: "fail" as Tone, text: `Listed (${listed})` } : { tone: "info" as Tone, text: "Clean" },
+            body: <BlacklistDetail blacklist={bl} />,
+          },
+        ]
+      : []),
   ];
 }
 
@@ -1119,7 +1188,7 @@ function Inspection({ report }: { report: ScanReport }) {
             <h2 className="font-display text-[28px] font-semibold tracking-tight text-white">
               <SplitReveal text="Deep protocol inspection" />
             </h2>
-            <p className="mt-1 text-[14px] text-ink-muted">Parsed records, SPF mechanism tree, DKIM keys and mail servers.</p>
+            <p className="mt-1 text-[14px] text-ink-muted">Parsed records, SPF mechanism tree, DKIM keys, mail servers and blocklist status.</p>
           </div>
           <button
             className="text-[13px] font-medium text-violet-soft hover:text-white print:hidden"

@@ -94,6 +94,16 @@ export interface MxAnalysis {
   error?: string;
 }
 
+export interface BlacklistAnalysis {
+  servers_checked?: string[];
+  ips_checked?: number;
+  blacklisted?: unknown[];
+  clean?: boolean;
+  lists_checked?: string[];
+  lists_unavailable?: string[];
+  error?: string;
+}
+
 export interface GeneratedRecord {
   id: string;
   title: string;
@@ -170,6 +180,8 @@ export interface ScanReport {
     dkim: AnalyzerResult<DkimAnalysis>;
     dmarc: AnalyzerResult<DmarcAnalysis>;
     mx: AnalyzerResult<MxAnalysis>;
+    /** Unscored health check; absent in reports cached before blocklists returned */
+    blacklist?: AnalyzerResult<BlacklistAnalysis>;
   };
   overall: {
     overall_score: number;

@@ -59,6 +59,7 @@ def snapshot(report: dict) -> dict:
         "dkim_selectors": sorted(r["dkim"].get("analysis", {}).get("selectors_found", []) or []),
         "dkim_bits": r["dkim"].get("analysis", {}).get("best_key_length"),
         "mx": sorted(s["server"] for s in r["mx"].get("analysis", {}).get("mx_servers", []) or []),
+        "blacklisted": sorted(f"{b['ip']}@{b['blacklist']}" for b in r.get("blacklist", {}).get("analysis", {}).get("blacklisted", []) or []),
     }
 
 
@@ -71,6 +72,7 @@ LABELS = {
     "dkim_selectors": "DKIM selectors",
     "dkim_bits": "DKIM key size",
     "mx": "MX hosts",
+    "blacklisted": "Blocklist listings",
     "grade": "Grade",
 }
 
@@ -80,11 +82,15 @@ def diff(old: dict, new: dict) -> list:
     changes = []
     for key, label in LABELS.items():
         before, after = old.get(key), new.get(key)
+        if key == "blacklisted":  # snapshots from before blocklists returned lack the key
+            before, after = before or [], after or []
         if before == after:
             continue
         severity = "medium"
         if key == "dmarc_policy":
             severity = "high" if POLICY_RANK.get(after, 0) < POLICY_RANK.get(before, 0) else "low"
+        elif key == "blacklisted":
+            severity = "critical" if len(after) > len(before) else "low"
         elif key == "spf_lookups":
             severity = "high" if (after or 0) > 10 else "low"
         elif key == "grade":
@@ -133,7 +139,7 @@ def subscribe(domain: str, email: str) -> None:
     send_mail(
         email,
         f"Confirm monitoring for {domain}",
-        f"Someone (hopefully you) asked MailGuard Pro to watch {domain} and email this address when its SPF, DKIM, DMARC or MX status changes.\n\n"
+        f"Someone (hopefully you) asked MailGuard Pro to watch {domain} and email this address when its SPF, DKIM, DMARC, MX or blocklist status changes.\n\n"
         f"Confirm here:\n{link}\n\n"
         "The same link lets you see the change history or stop monitoring at any time.\n"
         "If this wasn't you, ignore this message. Nothing will be sent without confirmation.",

@@ -144,7 +144,7 @@ import asyncio  # noqa: E402
 
 import app  # noqa: E402
 
-ANALYZERS = ["analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx"]
+ANALYZERS = ["analyze_spf", "analyze_dkim", "analyze_dmarc", "analyze_mx", "analyze_blacklists"]
 
 
 def _stub_all(monkeypatch):

@@ -30,6 +30,7 @@ configure_from_env()
 from email_checker.advisor import generate_rollout_plan
 from email_checker.audit import log_audit_event
 from email_checker.auth import require_api_key
+from email_checker.blacklist_analyzer import analyze_blacklists
 from email_checker.store import SharedCache
 from email_checker.dkim_analyzer import analyze_dkim
 from email_checker.dmarc_analyzer import analyze_dmarc
@@ -43,7 +44,7 @@ from email_checker.mx_analyzer import analyze_mx
 # Rate limiting
 from email_checker.rate_limiter import get_client_ip, limiter
 # Scoring
-from email_checker.scoring import ACTIVE_CHECKS, calculate_overall_score
+from email_checker.scoring import ACTIVE_CHECKS, HEALTH_CHECKS, calculate_overall_score
 # Analyzers
 from email_checker.spf_analyzer import analyze_spf
 # Validators and errors
@@ -171,8 +172,9 @@ async def _run_all_analyzers(domain: str, dkim_selectors: list = None) -> dict:
         "dkim": lambda: analyze_dkim(domain, extra_selectors=dkim_selectors),
         "dmarc": lambda: analyze_dmarc(domain),
         "mx": lambda: analyze_mx(domain),
+        "blacklist": lambda: analyze_blacklists(domain),
     }
-    runners = {k: runners[k] for k in ACTIVE_CHECKS}
+    runners = {k: runners[k] for k in ACTIVE_CHECKS + HEALTH_CHECKS}
     started = time.monotonic()
     # Fresh threads per scan: an analyzer that blows the deadline keeps its
     # thread until its own I/O times out, and in a shared pool a few slow
@@ -295,6 +297,7 @@ def _get_fix_advice(issue: dict) -> str:
         "unauthorized_external_rua": "Ask the report provider to publish <yourdomain>._report._dmarc.<their domain> TXT \"v=DMARC1\"",
         "only_revoked_dkim": "Enter your active DKIM selector (s= in a sent message's DKIM-Signature) to verify it",
         "dkim_selector_unknown": "Enter your DKIM selector (s= in a sent message's DKIM-Signature) to verify it",
+        "blacklisted": "Request removal from blacklist",
     }
     return fixes.get(issue.get("type", ""), "Review this issue per RFC standards.")
 
@@ -351,6 +354,7 @@ def build_report(domain: str, results: dict, analysis_time: float = 0.0) -> dict
         dkim_result=results.get("dkim"),
         dmarc_result=results.get("dmarc"),
         mx_result=results.get("mx"),
+        blacklist_result=results.get("blacklist"),
     )
 
     recommendations = _build_recommendations(_collect_all_issues(results))

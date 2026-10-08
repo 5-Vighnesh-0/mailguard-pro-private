@@ -32,6 +32,8 @@ WEIGHTS = {
     "mx": 0.15,
 }
 ACTIVE_CHECKS = tuple(WEIGHTS)
+# Run and reported, but unscored: they only cap the grade
+HEALTH_CHECKS = ("blacklist",)
 
 
 def dkim_unverified(dkim) -> bool:
@@ -41,7 +43,7 @@ def dkim_unverified(dkim) -> bool:
     return not dkim.get("exists") and dkim.get("analysis", {}).get("domainkey_zone") == "present"
 
 
-def grade_caps(spf=None, dkim=None, dmarc=None) -> list:
+def grade_caps(spf=None, dkim=None, dmarc=None, blacklist=None) -> list:
     """
     Hard ceilings for flaws that no amount of other hardening makes up for,
     in the style of SSL Labs grade caps. Each has the reason shown to users.
@@ -74,6 +76,8 @@ def grade_caps(spf=None, dkim=None, dmarc=None) -> list:
     # selector (_domainkey exists) are unverified, not absent
     if dkim is not None and not dkim.get("exists") and not dkim_unverified(dkim) and not unknown(dkim):
         caps.append({"id": "dkim_missing", "max": 79, "reason": "No active DKIM key found: DMARC relies on SPF alone, which breaks when mail is forwarded."})
+    if (blacklist or {}).get("analysis", {}).get("blacklisted"):
+        caps.append({"id": "blacklisted", "max": 59, "reason": "A mail server is on a DNS blocklist, so its mail is likely rejected or junked."})
     return caps
 
 
@@ -82,6 +86,7 @@ def calculate_overall_score(
     dkim_result=None,
     dmarc_result=None,
     mx_result=None,
+    blacklist_result=None,
 ) -> dict:
     """
     Weighted score over the protocols, then capped by fatal flaws.
@@ -113,7 +118,7 @@ def calculate_overall_score(
     }
     uncapped = min(round(sum(b["earned"] for b in breakdown.values())), 100)
 
-    caps = grade_caps(spf_result, dkim_result, dmarc_result)
+    caps = grade_caps(spf_result, dkim_result, dmarc_result, blacklist_result)
     overall = min([uncapped] + [c["max"] for c in caps])
     binding = [c for c in caps if c["max"] == overall and overall < uncapped]
 
