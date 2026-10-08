@@ -1,4 +1,8 @@
-"""Offline evaluation of MailGuard Pro's content analyzer on the SpamAssassin corpus."""
+"""Offline evaluation of MailGuard Pro's content analyzer on the SpamAssassin corpus.
+
+Held-out protocol: the heuristic rules were tuned only on files [500:] of each
+corpus folder; every metric below is measured on the untouched files [:500].
+"""
 import json, os, time, statistics
 from email_checker.email_analyzer import (analyze_email, parse_email, check_heuristics,
                                           check_authentication, check_reputation,
