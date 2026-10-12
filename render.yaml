@@ -35,10 +35,12 @@ services:
       - key: SMTP_FROM # the sender you verified in Brevo, e.g. MailGuard <you@gmail.com>
         sync: false
       # Mobile app sign-in
-      - key: APP_REDIRECT_PREFIXES # exp:// lets Expo Go sign in while testing; remove for store-only
-        value: mailguard://,exp://
+      # Only the installed app may receive sign-in codes. Never add exp:// or host.exp.Exponent:
+      # any Expo Go project could then receive a victim's code or Apple token (account takeover).
+      - key: APP_REDIRECT_PREFIXES
+        value: mailguard://
       - key: APPLE_AUDIENCES
-        value: com.mailguard.app,host.exp.Exponent
+        value: com.mailguard.app
       - key: GITHUB_CLIENT_ID
         sync: false
       - key: GITHUB_CLIENT_SECRET

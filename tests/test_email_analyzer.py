@@ -139,3 +139,12 @@ class TestBulkMailRules:
         r = analyze_email(THREAD_REPLY)
         assert not {"subject_all_caps", "excessive_punctuation", "reply_to_mismatch"} & ids(r)
         assert r["verdict"] == "LIKELY GENUINE"
+
+
+def test_long_subject_does_not_hang():
+    # A 200 KB subject must not trigger quadratic regex backtracking (ReDoS)
+    import time
+    raw = f"From: x@example.com\nTo: y@example.org\nSubject: {'a1' * 100_000}!\n\nhello\n"
+    t = time.time()
+    analyze_email(raw)
+    assert time.time() - t < 2

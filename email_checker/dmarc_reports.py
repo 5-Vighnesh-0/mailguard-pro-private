@@ -99,6 +99,7 @@ def summarize_report(data: bytes, filename: str) -> dict:
     meta, pol = root.find("report_metadata"), root.find("policy_published")
     sources: dict[str, dict] = {}
     raw_pass_on_fail: set[str] = set()
+    seen: dict[str, set] = {}  # per source: identifiers/auth results already listed (O(1) de-dup)
 
     for rec in root.findall("record"):
         row = rec.find("row")
@@ -116,9 +117,11 @@ def summarize_report(data: bytes, filename: str) -> dict:
         s["dkim_aligned_pass"] += count if dkim_ok else 0
         # RFC 7489 §4.2: DMARC passes when either aligned identifier passes
         s["dmarc_pass" if dkim_ok or spf_ok else "dmarc_fail"] += count
+        sn = seen.setdefault(ip, set())
         for key in ("header_from", "envelope_from"):
             v = _text(rec, f"identifiers/{key}")
-            if v and v not in s[key]:
+            if v and (key, v) not in sn:
+                sn.add((key, v))
                 s[key].append(v)
         auth = rec.find("auth_results")
         results = []
@@ -126,7 +129,9 @@ def summarize_report(data: bytes, filename: str) -> dict:
             for el in auth.findall(kind) if auth is not None else []:
                 r = {f: _text(el, f) for f in fields}
                 results.append(r)
-                if r not in s["auth_results"][kind]:
+                k = (kind, *r.values())
+                if k not in sn:
+                    sn.add(k)
                     s["auth_results"][kind].append(r)
         if not (dkim_ok or spf_ok) and any(r["result"] == "pass" for r in results):
             raw_pass_on_fail.add(ip)

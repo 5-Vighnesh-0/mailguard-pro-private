@@ -207,3 +207,18 @@ def test_endpoint_reports_bad_xml_as_400(client):
 def test_endpoint_too_large(client):
     r = _post(client, b"x" * (1024 * 1024 + 1), "big.xml")
     assert r.status_code == 413 and "1 MB" in r.get_json()["error"]
+
+
+def test_many_records_from_one_source_stay_fast():
+    # De-duplicating identifiers and auth results must not be quadratic in the record count
+    import gzip
+    import time
+    rec = (b"<record><row><source_ip>192.0.2.10</source_ip><count>1</count><policy_evaluated>"
+           b"<disposition>none</disposition><dkim>pass</dkim><spf>pass</spf></policy_evaluated></row>"
+           b"<identifiers><header_from>example.com</header_from></identifiers><auth_results>"
+           b"<dkim><domain>d%d.example.com</domain><result>pass</result></dkim></auth_results></record>")
+    body = b"".join(rec % i for i in range(20_000))
+    xml = READY.replace(b"</feedback>", body + b"</feedback>")
+    t = time.time()
+    summarize_report(gzip.compress(xml), "r.xml.gz")
+    assert time.time() - t < 5
