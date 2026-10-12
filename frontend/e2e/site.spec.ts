@@ -20,7 +20,10 @@ test.beforeEach(async ({ page }) => mockApi(page));
 
 test("scan a domain from the home page", async ({ page }) => {
   await page.goto("/");
-  // The hero search; the page repeats it at the bottom
+  // The search is the story's last chapter
+  const chapters = page.getByRole("navigation", { name: "Chapters" });
+  await chapters.getByRole("button", { name: /Chapter 8/ }).click();
+  await expect(chapters.locator("[aria-current=step]")).toHaveAccessibleName(/Chapter 8/); // until then it's inert
   const hero = page.locator("form").filter({ has: page.getByRole("textbox", { name: "Domain name" }) }).first();
   await hero.getByRole("textbox", { name: "Domain name" }).fill("https://www.Stripe.com/pricing");
   await hero.getByRole("button", { name: /Analyze/ }).click();
@@ -305,4 +308,18 @@ test("a blocklisted mail server caps the grade and tops the fixes", async ({ pag
   await expect(page.locator("#inspect-blacklist").first()).toContainText("Listed (1)");
   await expect(page.getByText(/is on zen\.spamhaus\.org/).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("Request removal from blacklist").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a scan with a failed check shows an unknown grade, not a letter", async ({ page }) => {
+  await page.goto("/results/incomplete.example");
+  await expect(page.getByText("Grade ?").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Grade unknown").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/SPF\s+couldn't be checked/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("At risk")).toHaveCount(0);
+});
+
+test("without DMARC reports the rollout adds rua first and blocks tightening", async ({ page }) => {
+  await page.goto("/results/norua.example");
+  await expect(page.getByText("Add rua= reporting to your DMARC record").filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Blocked until rua reports arrive/).filter({ visible: true }).first()).toBeVisible();
 });

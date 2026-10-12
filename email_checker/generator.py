@@ -145,7 +145,12 @@ def _dmarc_record(domain: str, results: dict) -> dict | None:
         policy = tags.get("p", "none").lower()  # effective policy is "none" while duplicates exist; don't plan from that
         notes.append("Delete the other DMARC record(s); only one may exist.")
     nxt = {"none": "quarantine", "quarantine": "reject"}.get(policy, "reject")
-    if policy != "reject":
+    # No reports, no evidence: add reporting first and keep the policy where it is
+    gated = "rua" not in tags and policy in ("none", "quarantine")
+    if gated:
+        nxt = policy
+        notes.append(f"Keeps p={policy}: raise the policy only after these reports show all legitimate mail passing aligned SPF or DKIM.")
+    elif policy != "reject":
         notes.append(f"Next rollout stage: p={policy} → p={nxt}. Only apply once reports show all legitimate mail passing.")
     tags["p"] = nxt
     if nxt == "reject" and tags.get("sp", "reject") != "reject":
@@ -153,7 +158,7 @@ def _dmarc_record(domain: str, results: dict) -> dict | None:
         notes.append("Adds sp=reject so subdomains are protected too.")
     elif nxt == "reject" and "sp" not in tags:
         tags["sp"] = "reject"
-    if tags.get("pct", "100") != "100":
+    if not gated and tags.get("pct", "100") != "100":
         tags["pct"] = "100"
         notes.append("Raises pct to 100 so the policy covers all mail.")
     if "rua" not in tags:

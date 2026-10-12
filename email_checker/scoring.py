@@ -121,20 +121,22 @@ def calculate_overall_score(
     caps = grade_caps(spf_result, dkim_result, dmarc_result, blacklist_result)
     overall = min([uncapped] + [c["max"] for c in caps])
     binding = [c for c in caps if c["max"] == overall and overall < uncapped]
+    # A check failed even after a retry: the grade rests on fewer checks
+    incomplete = any(k != "dkim" or not unverified for k in excluded)
 
     return {
         "overall_score": overall,
         "uncapped_score": uncapped,
         "max_score": 100,
-        "grade": get_grade(overall),
+        # Unknown, not a confident letter, when a scored check couldn't be completed
+        "grade": "?" if incomplete else get_grade(overall),
         "components": components,
         "breakdown": breakdown,
         "caps": caps,
         "capped_by": binding[0]["id"] if binding else None,
         "dkim_unverified": unverified,
         "excluded": excluded,
-        # A check failed even after a retry: the grade rests on fewer checks
-        "incomplete": any(k != "dkim" or not unverified for k in excluded),
+        "incomplete": incomplete,
     }
 
 

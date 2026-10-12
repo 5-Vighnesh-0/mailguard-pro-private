@@ -182,6 +182,14 @@ def test_score_is_flagged_incomplete_when_a_check_stays_unknown():
     assert calculate_overall_score(**perfect(dkim_result=unverified))["incomplete"] is False
 
 
+def test_incomplete_score_has_unknown_grade():
+    # A check that failed even after a retry: report "unknown", not a confident letter
+    timed_out = {"exists": False, "score": 0, "max_score": 0, "analysis": {"error": "Timed out"}}
+    assert calculate_overall_score(**perfect(spf_result=timed_out))["grade"] == "?"
+    unverified = comp(0, 30, exists=False, analysis={"domainkey_zone": "present"})
+    assert calculate_overall_score(**perfect(dkim_result=unverified))["grade"] == "A"
+
+
 # --- A scan where nothing answered is an error, not a 0/F report ---
 
 def _fail_all(monkeypatch):

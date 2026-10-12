@@ -383,9 +383,9 @@ function ScorePanel({ report }: { report: ScanReport }) {
 
       {report.overall.incomplete && (
         <div className="mt-5 rounded-xl border border-sky/30 bg-sky/[0.07] px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
-          <p className="font-semibold text-sky-soft">Partial score</p>
+          <p className="font-semibold text-sky-soft">Grade unknown</p>
           {(report.overall.excluded ?? []).filter((k) => k !== "dkim" || !report.overall.dkim_unverified).map((k) => k.toUpperCase()).join(", ")}{" "}
-          couldn't be checked (DNS didn't answer), so this grade is based on the other checks. Rescan to get a complete score.
+          couldn't be checked (DNS didn't answer), so no grade is given. The score covers only the checks that completed. Rescan for a complete result.
         </div>
       )}
 
@@ -700,7 +700,7 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
 function Fixes({ report }: { report: ScanReport }) {
   const [showAll, setShowAll] = useState(false);
   const recs = report.recommendations;
-  const target = report.overall.grade === "A" ? null : "A";
+  const target = report.overall.grade === "A" || report.overall.grade === "?" ? null : "A";
 
   return (
     <section className="mt-14">
@@ -779,10 +779,17 @@ function Rollout({ report }: { report: ScanReport }) {
               </div>
               <h3 className="mt-4 font-display text-[16px] font-semibold text-white">{p.action}</h3>
               <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">{p.goal}</p>
-              <p className="mt-4 flex items-center gap-2 font-mono text-[11px] text-ink-dim">
-                {i === 0 ? <Hourglass className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                {i === 0 ? "Watch your aggregate (rua) reports" : "Unlocks stronger spoofing protection"}
-              </p>
+              {p.gate ? (
+                <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-warn">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  {p.gate}
+                </p>
+              ) : (
+                <p className="mt-4 flex items-center gap-2 font-mono text-[11px] text-ink-dim">
+                  {i === 0 ? <Hourglass className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  {i === 0 ? "Watch your aggregate (rua) reports" : "Unlocks stronger spoofing protection"}
+                </p>
+              )}
             </motion.div>
           ))}
         </div>

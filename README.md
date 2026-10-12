@@ -422,6 +422,9 @@ python eval_lat.py                # -> eval_lat.json
 
 # Scan facts vs checkdmarc (live DNS)
 python eval_reference.py          # -> eval_reference.json
+
+# Labeled misconfiguration set: MailGuard vs checkdmarc (offline, synthetic DNS zone)
+python eval_labeled.py            # -> eval_labeled.json
 ```
 
 `eval.py` reproduces bit-for-bit. The live-DNS scripts drift as the scanned

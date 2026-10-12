@@ -28,6 +28,7 @@ def parse_spf_record(record: str) -> list:
 
 
 MODIFIERS = {"redirect", "exp"}
+KNOWN_MECHANISMS = {"all", "include", "a", "mx", "ptr", "ip4", "ip6", "exists"}
 
 
 def parse_mechanism(mechanism: str) -> dict:
@@ -273,6 +274,16 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
             }
         )
 
+    # Check 2b: Ends with ?all (neutral: weaker than soft fail)
+    if last_mech["type"] == "all" and last_mech["qualifier"] == "?":
+        issues.append(
+            {
+                "type": "neutral_all",
+                "severity": "medium",
+                "description": "SPF ends with ?all (neutral), so unlisted senders are neither passed nor failed. Use -all.",
+            }
+        )
+
     # Check 3: No 'all' mechanism (a redirect= modifier is a valid substitute)
     has_redirect = any(m["type"] == "redirect" for m in mechanisms)
     if last_mech["type"] != "all" and not any(m["type"] == "all" for m in mechanisms) and not has_redirect:
@@ -293,6 +304,18 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
                 "description": "SPF uses deprecated 'ptr' mechanism (RFC 7208 §5.5).",
             }
         )
+
+    # Check 4b: Unknown mechanisms are a PermError (RFC 7208 §5); unknown
+    # modifiers (name=value) must be ignored
+    for mech in mechanisms:
+        if mech["type"] not in KNOWN_MECHANISMS | MODIFIERS and "=" not in mech["type"]:
+            issues.append(
+                {
+                    "type": "unknown_mechanism",
+                    "severity": "high",
+                    "description": f"Unknown SPF mechanism '{mech['type']}': receivers treat the whole record as PermError (RFC 7208 §5).",
+                }
+            )
 
     # Check 5: Validate IP addresses
     for mech in mechanisms:
@@ -399,7 +422,7 @@ def analyze_spf(domain: str) -> dict:
         )
     permerror = (
         lookup_count > MAX_DNS_LOOKUPS or void_lookups > MAX_VOID_LOOKUPS or len(spf_records) > 1
-        or any(i["type"] == "include_without_spf" for i in result["issues"])
+        or any(i["type"] in ("include_without_spf", "unknown_mechanism") for i in result["issues"])
     )
 
     result["analysis"] = {

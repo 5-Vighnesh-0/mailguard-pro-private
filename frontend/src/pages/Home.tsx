@@ -1,522 +1,672 @@
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  KeyRound,
-  Lock,
-  ShieldCheck,
-  ShieldHalf,
-  Terminal,
-  Workflow,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { ArrowRight, BookOpen, KeyRound, Lock, RotateCcw, Server, ShieldCheck, ShieldHalf, Workflow } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import networkFiber from "../assets/story/network-fiber.webp";
+import gatesCorridor from "../assets/story/gates-corridor.webp";
+import ghFixes from "../assets/story/gh-fixes.webp";
+import ghScore from "../assets/story/gh-score.webp";
+import passportClosed from "../assets/story/passport-closed.webp";
+import passportStamped from "../assets/story/passport-stamped.webp";
+import rolloutSteps from "../assets/story/rollout-steps.webp";
+import stripeScore from "../assets/story/stripe-score.webp";
 import DomainSearch from "../components/DomainSearch";
-import { HeroLayerStack, LAYERS, LayerStack } from "../components/LayerStack";
-import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, ScrambleNumber, SplitReveal, Tilt } from "../components/ui";
-import { SNAPSHOT, SNAPSHOT_DATE, SNAPSHOT_MEDIAN_MS } from "../data/scanSnapshot";
-import { api } from "../lib/api";
-import { gradeTone, toneHex, toneText, type Tone } from "../lib/format";
-import type { BenchmarkData } from "../lib/types";
+import { scrollToY, useLenis } from "../components/SmoothScroll";
+import BrowserFrame from "../components/story/BrowserFrame";
+import Passport, { CLAIM, H, P, SLOT_W, SLOT_X, slotTop } from "../components/story/Passport";
+import { Badge, CountUp, Eyebrow, RiseText, ScoreRing, Tilt } from "../components/ui";
+import { dmarcPolicy, gates, nextStep, RECORDED, RECORDED_ON, ROLLOUT, SENDERS, type Outcome, type Sender } from "../lib/forgery";
+import { gradeTone } from "../lib/format";
+import { bezier, CHAPTERS, chapterAt, chapterWindow, N, scrollForChapter, span, STEP_VH, track, type Pose, type Pt } from "../lib/story";
 import { usePageTitle } from "../lib/usePageTitle";
 
-type Demo = {
-  key: string;
-  name: string;
-  sub: string;
-  icon: typeof ShieldCheck;
-  badge: { tone: Tone; text: string };
-  title: string;
-  titleTone: Tone;
-  body: string;
-  code: string[];
-  fix?: string;
-  effort?: string;
+const H2 = "font-display text-[clamp(1.5rem,1rem+1.6vw,2.6rem)] font-semibold leading-[1.05] tracking-tight text-white text-balance";
+const BODY = "text-[13.5px] leading-relaxed text-ink-muted lg:text-[15px]";
+const PANEL = "glass-overlay rounded-3xl p-5 lg:p-7";
+const PHONE_Q = "(max-width: 1023px)";
+
+/* The passport's path through the story: x/y are % of the stage, s its scale. */
+const DESKTOP: Pose[] = [
+  { c: 0, x: 68, y: 50, s: 1.2 }, { c: 0.45, x: 68, y: 50, s: 1.2 },
+  { c: 1, x: 52, y: 64, s: 0.8 }, { c: 1.72, x: 52, y: 64, s: 0.8 },
+  { c: 2, x: 62, y: 52, s: 1.05 }, { c: 2.45, x: 62, y: 52, s: 1.05 },
+  { c: 2.72, x: 62, y: 58, s: 0.95 }, { c: 3, x: 62, y: 46, s: 0.72 }, { c: 3.45, x: 62, y: 46, s: 0.72 },
+  { c: 4, x: 60, y: 50, s: 1 }, { c: 4.45, x: 60, y: 50, s: 1 },
+  { c: 5, x: 62, y: 33, s: 0.82 }, { c: 5.45, x: 62, y: 33, s: 0.82 },
+  { c: 6, x: 66, y: 46, s: 0.95 }, { c: 6.45, x: 66, y: 46, s: 0.95 },
+  { c: 7, x: 72, y: 52, s: 1.15 },
+];
+const PHONE: Pose[] = [
+  { c: 0, x: 50, y: 23, s: 0.8 }, { c: 0.45, x: 50, y: 23, s: 0.8 },
+  { c: 1, x: 50, y: 17, s: 0.48 }, { c: 1.72, x: 50, y: 17, s: 0.48 },
+  { c: 2, x: 50, y: 22, s: 0.74 }, { c: 2.45, x: 50, y: 22, s: 0.74 },
+  { c: 2.72, x: 50, y: 24, s: 0.68 }, { c: 3, x: 50, y: 19, s: 0.56 }, { c: 3.45, x: 50, y: 19, s: 0.56 },
+  { c: 4, x: 50, y: 20, s: 0.62 }, { c: 4.45, x: 50, y: 20, s: 0.62 },
+  { c: 5, x: 50, y: 18, s: 0.56 }, { c: 5.45, x: 50, y: 18, s: 0.56 },
+  { c: 6, x: 50, y: 20, s: 0.62 }, { c: 6.45, x: 50, y: 20, s: 0.62 },
+  { c: 7, x: 50, y: 22, s: 0.8 },
+];
+/** Where DNS answers from, in passport coordinates (it travels with the passport). */
+const DNS_DESKTOP: Pt = [720, -230];
+const DNS_PHONE: Pt = [P, 500];
+
+/** The flight from the "billing@" line to DNS: trails and the travelling line share it. */
+function curve(dns: Pt, phone: boolean, bend = 0): [Pt, Pt, Pt, Pt] {
+  const [sx, sy] = CLAIM;
+  return phone
+    ? [CLAIM, [sx + 70 + bend, sy + 150], [dns[0] + 150 - bend, dns[1] - 160], dns]
+    : [CLAIM, [sx + 160, sy + 160 + bend], [dns[0] - 220, dns[1] + 120 - bend], dns];
+}
+
+const SCORE_SHOT: Record<string, string> = { "github.com": ghScore, "stripe.com": stripeScore };
+
+function useIsPhone() {
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia(PHONE_Q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE_Q);
+    const on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
+const useWin = (c: MotionValue<number>, k: number) => {
+  const w = chapterWindow(k);
+  return useTransform(c, w.input, w.output);
+};
+/** Opacity that ramps in over [a0, a1] and out over [b0, b1]. */
+const useFade = (c: MotionValue<number>, a0: number, a1: number, b0 = 99, b1 = 100) => useTransform(c, [a0, a1, b0, b1], [0, 1, 1, 0]);
+
+/* ------------------------------------------------------------------ backdrops */
+
+function Backdrop({ c, src, fade, position, mirror = false, blur = 0, opacity = 1, show }: { c: MotionValue<number>; src: string; fade: [number, number, number, number]; position: string; mirror?: boolean; blur?: number; opacity?: number; show: boolean }) {
+  const o = useTransform(c, fade, [0, opacity, opacity, 0]);
+  const scale = useTransform(c, [fade[0], (fade[1] + fade[2]) / 2, fade[3]], [1.1, 1.03, 1.08]);
+  if (!show) return null;
+  return (
+    <motion.img
+      src={src}
+      alt=""
+      decoding="async"
+      className="absolute inset-0 h-full w-full max-w-none object-cover"
+      style={{ opacity: o, scale, scaleX: mirror ? -1 : 1, objectPosition: position, filter: blur ? `blur(${blur}px)` : undefined }}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ things on the passport */
+
+const PASS_INK = "#1d7a35";
+const FAIL_INK = "#b42318";
+
+function RecordVisa({ i, c, dns, label, value }: { i: number; c: MotionValue<number>; dns: Pt; label: string; value: string }) {
+  const end: Pt = [SLOT_X + SLOT_W / 2, slotTop(i) + 28];
+  const p = useTransform(c, (v) => span(v, 1.46 + i * 0.05, 1.72 + i * 0.05));
+  const x = useTransform(p, (t) => dns[0] + (end[0] - dns[0]) * t - SLOT_W / 2);
+  const y = useTransform(p, (t) => dns[1] + (end[1] - dns[1]) * t - Math.sin(t * Math.PI) * 70 - 28);
+  const scale = useTransform(p, [0, 1], [0.7, 1]);
+  // stays in its slot until the cover swings shut over it
+  const o = useTransform(c, [1.46 + i * 0.05, 1.52 + i * 0.05, 6.62, 6.76], [0, 1, 1, 0]);
+  return (
+    <motion.div className="absolute left-0 top-0 rounded-md px-2 py-1.5" style={{ x, y, scale, opacity: o, width: SLOT_W, height: 56, background: "#fbf8f1", border: "1px solid rgb(75 63 208 / 0.45)", boxShadow: "0 6px 14px -6px rgb(31 27 46 / 0.45)", color: "#1f1b2e" }}>
+      <div className="flex items-center gap-1">
+        <span className="font-mono text-[9px] font-bold tracking-[0.1em]" style={{ color: "#4b3fd0" }}>{label}</span>
+        <ShieldCheck className="ml-auto h-3 w-3" style={{ color: "#4b3fd0" }} />
+      </div>
+      <p className="mt-0.5 line-clamp-2 break-all font-mono text-[8.5px] leading-[1.25]">{value}</p>
+    </motion.div>
+  );
+}
+
+function Stamp({ i, c, walk, name, pass, detail }: { i: number; c: MotionValue<number>; walk: MotionValue<number>; name: string; pass: boolean; detail: string }) {
+  const at = [
+    [P + P * 0.52, 92, -12],
+    [P + P * 0.42, 172, 7],
+    [P + P * 0.56, 252, -5],
+  ][i];
+  const land = useTransform(walk, [0.12 + i * 0.3, 0.26 + i * 0.3], [0, 1]);
+  const collapse = useTransform(c, [3.5, 3.85], [0, 1]);
+  const x = useTransform(collapse, (k) => at[0] + (P * 1.5 - at[0]) * k);
+  const y = useTransform(collapse, (k) => at[1] + (H / 2 - at[1]) * k);
+  const scale = useTransform([land, collapse], ([l, k]: number[]) => (1.5 - 0.5 * l) * (1 - 0.6 * k));
+  const opacity = useTransform([land, collapse], ([l, k]: number[]) => l * (1 - k));
+  const ink = pass ? PASS_INK : FAIL_INK;
+  return (
+    <motion.div className="absolute left-0 top-0" style={{ x, y, scale, opacity }}>
+      <div className="-translate-x-1/2 -translate-y-1/2 rounded-lg border-[3px] px-3 py-1 text-center" style={{ borderColor: ink, color: ink, rotate: `${at[2]}deg`, background: "rgb(251 248 241 / 0.82)" }}>
+        <p className="font-mono text-[9px] font-bold tracking-[0.18em]">{name}</p>
+        <p className="font-display text-[22px] font-extrabold leading-none tracking-wide">{pass ? "PASS" : "FAIL"}</p>
+        <p className="font-mono text-[8.5px] font-semibold">{detail}</p>
+      </div>
+    </motion.div>
+  );
+}
+
+function Trails({ c, dns, phone }: { c: MotionValue<number>; dns: Pt; phone: boolean }) {
+  const draw = useTransform(c, [0.55, 1], [0, 1]);
+  const o = useFade(c, 0.5, 0.62, 1.86, 2);
+  const paths = [0, 60, -50].map((bend) => {
+    const [p0, p1, p2, p3] = curve(dns, phone, bend);
+    return `M${p0} C ${p1}, ${p2}, ${p3}`;
+  });
+  return (
+    <motion.svg aria-hidden className="absolute left-0 top-0 overflow-visible" width={1} height={1} style={{ opacity: o }}>
+      <defs>
+        <linearGradient id="story-trail" gradientUnits="userSpaceOnUse" x1={CLAIM[0]} y1={CLAIM[1]} x2={dns[0]} y2={dns[1]}>
+          <stop offset="0" stopColor="#c4c0ff" stopOpacity="0.3" />
+          <stop offset="0.6" stopColor="#8781ff" />
+          <stop offset="1" stopColor="#f472b6" />
+        </linearGradient>
+      </defs>
+      {paths.map((d, k) => (
+        <motion.path key={k} d={d} fill="none" stroke="url(#story-trail)" strokeWidth={k === 0 ? 3 : 1.5} strokeLinecap="round" style={{ pathLength: draw, filter: "drop-shadow(0 0 6px #8781ff)" }} />
+      ))}
+    </motion.svg>
+  );
+}
+
+function ClaimChip({ c, dns, domain, big }: { c: MotionValue<number>; dns: Pt; domain: string; big: boolean }) {
+  const t = useTransform(c, (v) => span(v, 0.55, 1));
+  const pts = curve(dns, big);
+  const x = useTransform(t, (k) => bezier(k, ...pts)[0]);
+  const y = useTransform(t, (k) => bezier(k, ...pts)[1]);
+  const o = useFade(c, 0.5, 0.58, 1.45, 1.6);
+  return (
+    <motion.div className="absolute left-0 top-0" style={{ x, y, opacity: o }}>
+      <span className="inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-fail/50 bg-[#1d1320] px-3.5 py-2 font-mono text-ink shadow-[0_14px_34px_-10px_rgb(0_0_0_/_0.9)]" style={{ fontSize: big ? 24 : 13 }}>
+        billing@{domain}
+        <span className="rounded-full bg-violet/30 px-1.5 text-violet-soft">?</span>
+      </span>
+    </motion.div>
+  );
+}
+
+function DnsNode({ c, dns, domain, big }: { c: MotionValue<number>; dns: Pt; domain: string; big: boolean }) {
+  const o = useFade(c, 0.62, 0.9, 1.86, 2);
+  const asks = [`TXT ${domain}`, `TXT _dmarc.${domain}`, `TXT <selector>._domainkey`, `MX ${domain}`];
+  return (
+    <motion.div className="absolute left-0 top-0" style={{ x: dns[0], y: dns[1], opacity: o }}>
+      <div className={`glass-overlay -translate-x-1/2 rounded-2xl px-4 py-3 ${big ? "translate-y-[45%]" : "translate-y-[-128%]"}`} style={{ scale: big ? 2.2 : 1, transformOrigin: big ? "50% 0%" : "50% 100%" }}>
+        <div className="flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet/25"><Server className="h-4 w-4 text-violet-soft" /></span>
+          <span className="font-display text-[15px] font-semibold text-white">DNS</span>
+        </div>
+        {!big && (
+          <ul className="mt-2 space-y-0.5 font-mono text-[11.5px] text-ink-muted">
+            {asks.map((a) => <li key={a}>{a}?</li>)}
+          </ul>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+/** The dark plate that takes over the visa page for the score, the ladder and the proof seal. */
+function Plate({ c, children }: { c: MotionValue<number>; children: ReactNode }) {
+  const o = useFade(c, 3.62, 3.92, 6.42, 6.58);
+  return (
+    <motion.div className="absolute top-0 overflow-hidden rounded-r-[14px] border border-white/10" style={{ left: P, width: P, height: H, opacity: o, background: "radial-gradient(120% 90% at 50% 0%, #1d1a3a 0%, #0f0e18 70%)" }}>
+      {children}
+    </motion.div>
+  );
+}
+
+const OUT: Record<Outcome, { word: string; tone: string; why: string }> = {
+  rejected: { word: "Rejected.", tone: "text-pass", why: "DMARC fails and p=reject asks receivers to refuse it." },
+  spam: { word: "Spam folder.", tone: "text-warn", why: "DMARC fails and p=quarantine asks receivers to file it as spam." },
+  inbox: { word: "Delivered.", tone: "text-fail-ink", why: "Nothing tells receivers to stop it." },
 };
 
-const DEMOS: Demo[] = [
-  {
-    key: "spf",
-    name: "SPF (RFC 7208)",
-    sub: "Nested DNS lookup count",
-    icon: ShieldCheck,
-    badge: { tone: "fail", text: "11/10 fail" },
-    title: "SPF PermError: lookup limit exceeded",
-    titleTone: "fail",
-    body: "This record needs 11 DNS lookups to evaluate. RFC 7208 allows 10, so receivers return PermError and may treat legitimate mail as unauthenticated.",
-    code: ["v=spf1 include:_spf.google.com include:mailgun.org ~all", "├─ _spf.google.com   → 4 lookups", "└─ mailgun.org       → 7 lookups  [11/10 over limit]"],
-    fix: "v=spf1 ip4:192.0.2.0/24 include:_spf.google.com -all",
-    effort: "Hard · drops lookups from 11 to 5",
-  },
-  {
-    key: "dkim",
-    name: "DKIM (RFC 6376)",
-    sub: "Selector discovery & key strength",
-    icon: KeyRound,
-    badge: { tone: "info", text: "2048-bit pass" },
-    title: "Strong DKIM key on selector google",
-    titleTone: "pass",
-    body: "Common selectors are probed and the public key length is decoded. Keys under 2048 bits and t=y testing mode are flagged.",
-    code: ["google._domainkey  TXT", "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEF…", "→ rsa · 2048 bits · sha256"],
-  },
-  {
-    key: "dmarc",
-    name: "DMARC (RFC 7489)",
-    sub: "Enforcement & reporting",
-    icon: ShieldHalf,
-    badge: { tone: "warn", text: "p=quarantine" },
-    title: "Policy not fully enforced",
-    titleTone: "warn",
-    body: "Quarantine sends spoofed mail to junk instead of rejecting it. MailGuard builds a phased rollout plan to reach p=reject safely.",
-    code: ["_dmarc  TXT", "v=DMARC1; p=quarantine; sp=reject; rua=mailto:dmarc@example.com"],
-    fix: "v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@example.com",
-    effort: "Easy · after 2–4 weeks of clean reports",
-  },
-  {
-    key: "mx",
-    name: "MX (RFC 5321)",
-    sub: "Inbound routing & redundancy",
-    icon: Workflow,
-    badge: { tone: "pass", text: "2 hosts" },
-    title: "Two MX hosts, both resolving",
-    titleTone: "pass",
-    body: "Every MX target must resolve to an address. Multiple MX hosts keep inbound mail flowing during outages.",
-    code: ["MX 10 mx1.example.com  →  192.0.2.10", "MX 20 mx2.example.com  →  192.0.2.20"],
-  },
-];
+/* ------------------------------------------------------------------ chapter panel */
 
-function InspectionDemo() {
-  const [active, setActive] = useState(0);
-  const d = DEMOS[active];
+function Chapter({ k, c, active, className, children }: { k: number; c: MotionValue<number>; active: number; className: string; children: ReactNode }) {
+  const o = useWin(c, k);
+  const y = useTransform(o, [0, 1], [16, 0]);
   return (
-    <Tilt max={4}>
-    <Card className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:p-8">
-      <div className="flex flex-col gap-1" role="tablist" aria-label="Protocols">
-        {DEMOS.map((demo, i) => {
-          const Icon = demo.icon;
-          const on = i === active;
-          return (
-            <button
-              key={demo.key}
-              role="tab"
-              aria-selected={on}
-              onClick={() => setActive(i)}
-              className={`relative flex items-center gap-4 rounded-2xl px-4 py-3.5 text-left transition-colors ${on ? "" : "hover:bg-white/[0.03]"}`}
-            >
-              {on && (
-                <motion.span
-                  layoutId="demo-active"
-                  className="absolute inset-0 rounded-2xl border border-white/10 bg-white/[0.05]"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                />
-              )}
-              <span className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.06] ${on ? "bg-violet/20 text-violet-soft" : "bg-white/[0.04] text-ink-muted"}`}>
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              <span className="relative min-w-0 flex-1">
-                <span className="block font-display text-[15px] font-semibold text-white">{demo.name}</span>
-                <span className="block truncate text-[12px] text-ink-dim">{demo.sub}</span>
-              </span>
-              <span className="relative hidden sm:block">
-                <Badge tone={demo.badge.tone} dot keepCase={demo.badge.text.includes("=")}>
-                  {demo.badge.text}
-                </Badge>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="code-shell relative min-h-[360px] overflow-hidden rounded-2xl p-5 sm:p-6" style={{ perspective: 1100 }}>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={d.key}
-            initial={{ opacity: 0, rotateY: 55 }}
-            animate={{ opacity: 1, rotateY: 0 }}
-            exit={{ opacity: 0, rotateY: -55 }}
-            style={{ transformOrigin: "left center" }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className={`flex items-center gap-2 font-display text-[17px] font-semibold ${toneText[d.titleTone]}`}>
-                {d.titleTone === "fail" || d.titleTone === "warn" ? <AlertTriangle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-                {d.title}
-              </h3>
-              <Badge tone="neutral">Example</Badge>
-            </div>
-            <p className="text-[14px] leading-relaxed text-ink-muted">{d.body}</p>
-            <pre className="scrollbar-thin mt-5 overflow-x-auto rounded-xl border border-white/[0.06] bg-black/40 p-4 font-mono text-[12.5px] leading-6 text-ink-muted">
-              {d.code.map((line, i) => (
-                <motion.div key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }}>
-                  {i === 0 ? <span className="text-sky">{line}</span> : line}
-                </motion.div>
-              ))}
-            </pre>
-            {d.fix && (
-              <div className="mt-5 border-t border-white/[0.06] pt-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="label-tech text-ink-dim">Suggested record</span>
-                  <CopyButton text={d.fix} label="Copy" />
-                </div>
-                <code className="block break-all rounded-lg border border-white/[0.06] bg-black/40 px-3 py-2.5 font-mono text-[12.5px] text-pass">{d.fix}</code>
-                <p className="mt-3 text-[12px] text-ink-dim">
-                  Effort: <span className="text-ink">{d.effort}</span>
-                </p>
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </Card>
-    </Tilt>
+    <motion.section aria-labelledby={`ch-${k}`} inert={active !== k} style={{ opacity: o, y }} className={`absolute z-20 ${active === k ? "" : "pointer-events-none"} ${className}`}>
+      {children}
+    </motion.section>
   );
 }
 
-/**
- * Proof: how well-known domains grade on this engine. Live benchmark when the
- * API answers, otherwise the dated snapshot in data/scanSnapshot.
- */
-function Scoreboard() {
-  const [live, setLive] = useState<BenchmarkData | null>(null);
-  useEffect(() => {
-    api
-      .benchmark()
-      .then((b) => b.domains.length && setLive(b))
-      .catch(() => {});
-  }, []);
-
-  const rows = live?.domains ?? SNAPSHOT;
-  const n = rows.length;
-  const aCount = rows.filter((r) => r.grade === "A").length;
-  const notReject = rows.filter((r) => r.dmarc_policy !== "reject").length;
-  const fCount = rows.filter((r) => r.grade === "F").length;
-  const source = live
-    ? `Live results from ${new Date(live.generated_at * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-    : `Snapshot scanned ${SNAPSHOT_DATE}`;
-
-  return (
-    <section className="mt-8 lg:mt-0" aria-labelledby="scoreboard-title">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
-        <Reveal>
-          <p className="font-display text-[88px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[120px]">
-            <CountUp value={aCount} />
-            <span className="text-ink-dim">/{n}</span>
-          </p>
-          <h2 id="scoreboard-title" className="mt-4 max-w-md text-balance font-display text-2xl font-semibold leading-tight tracking-tight text-white sm:text-[32px]">
-            household-name domains earn an A.
-          </h2>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-muted">
-            We ran the same engine you are about to use against the domains you trust most.
-            {notReject > 0 && (
-              <>
-                {" "}{notReject} of {n} haven't reached DMARC <code className="font-mono text-[13px] text-ink">p=reject</code>.
-              </>
-            )}
-            {fCount > 0 && ` ${fCount} score an F.`}
-          </p>
-          <dl className="mt-8 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.06]">
-            <div className="bg-void/80 px-4 py-3">
-              <dt className="text-[12px] text-ink-dim">Median full scan</dt>
-              <dd className="mt-1 font-mono text-lg tabular-nums text-white">{(SNAPSHOT_MEDIAN_MS.cold / 1000).toFixed(1)} s</dd>
-            </div>
-            <div className="bg-void/80 px-4 py-3">
-              <dt className="text-[12px] text-ink-dim">Cached re-check</dt>
-              <dd className="mt-1 font-mono text-lg tabular-nums text-white">{SNAPSHOT_MEDIAN_MS.warm} ms</dd>
-            </div>
-          </dl>
-          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Link to="/benchmark" className="btn btn-glass h-11 px-5 text-[15px]">
-              Full benchmark <ArrowUpRight className="h-4 w-4" />
-            </Link>
-            <span className="text-[12px] text-ink-dim">{source}</span>
-          </div>
-        </Reveal>
-
-        <motion.ol
-          // Rank runs down the first column, then the second
-          className="grid grid-cols-1 gap-x-8 sm:grid-flow-col sm:grid-cols-2"
-          style={{ gridTemplateRows: `repeat(${Math.ceil(n / 2)}, auto)` }}
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.03 } } }}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.15 }}
-        >
-          {rows.map((r, i) => {
-            const tone = gradeTone(r.grade);
-            return (
-              <motion.li
-                key={r.domain}
-                variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } } }}
-                className="border-t border-white/[0.07]"
-              >
-                <Link to={`/results/${r.domain}`} className="group flex items-center gap-4 py-3 transition-colors hover:bg-white/[0.03]">
-                  <span className="w-5 text-right font-mono text-[11px] tabular-nums text-ink-dim">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-[13.5px] text-white group-hover:text-violet-soft">{r.domain}</span>
-                    <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-white/[0.06]">
-                      <motion.span
-                        className="block h-full origin-left rounded-full"
-                        style={{ background: toneHex[tone], width: `${r.score}%` }}
-                        variants={{ hidden: { scaleX: 0 }, show: { scaleX: 1, transition: { duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.15 } } }}
-                      />
-                    </span>
-                  </span>
-                  <span className="w-7 text-right font-mono text-[12px] tabular-nums text-ink-muted">
-                    <ScrambleNumber value={r.score} />
-                  </span>
-                  <span className={`w-6 text-center font-display text-xl font-bold ${toneText[tone]}`}>{r.grade}</span>
-                </Link>
-              </motion.li>
-            );
-          })}
-        </motion.ol>
-      </div>
-    </section>
-  );
-}
-
-const COMPARE: { row: string; them: string; us: string }[] = [
-  { row: "SPF include: chains", them: "Prints the top-level TXT record.", us: "Follows every include: and counts real DNS lookups against the RFC 7208 limit of 10, catching the PermErrors that silently break delivery." },
-  { row: "What you get back", them: "Raw records to interpret yourself.", us: "A to-do list sorted by severity. Each finding has a record to publish and an effort rating: easy, medium or hard." },
-  { row: "Coverage", them: "One record type per query.", us: "SPF, DKIM, DMARC, MX and blocklists, evaluated together in one pass." },
-];
-
-function Comparison() {
-  return (
-    <section className="mt-36" aria-labelledby="compare-title">
-      <Reveal>
-        <h2 id="compare-title" className="max-w-3xl text-balance font-display text-3xl font-semibold tracking-tight text-white sm:text-[44px] sm:leading-[1.05]">
-          Lookup tools print records. <span className="text-violet-soft">MailGuard evaluates them.</span>
-        </h2>
-      </Reveal>
-      <div className="mt-12 border-b border-white/[0.07]">
-        <div className="hidden grid-cols-[minmax(0,3fr)_minmax(0,4fr)_minmax(0,6fr)] gap-8 pb-3 text-[12px] text-ink-dim md:grid">
-          <span />
-          <span>Typical DNS lookup tool</span>
-          <span className="text-violet-soft">MailGuard Pro</span>
-        </div>
-        {COMPARE.map((c, i) => (
-          <Reveal key={c.row} delay={i * 0.06}>
-            <div className="grid gap-2 border-t border-white/[0.07] py-6 md:grid-cols-[minmax(0,3fr)_minmax(0,4fr)_minmax(0,6fr)] md:gap-8">
-              <h3 className="font-display text-lg font-semibold text-white">{c.row}</h3>
-              <p className="text-[14px] leading-relaxed text-ink-dim">
-                <span className="md:hidden">Lookup tool: </span>
-                {c.them}
-              </p>
-              <p className="text-[15px] leading-relaxed text-ink">{c.us}</p>
-            </div>
-          </Reveal>
-        ))}
-      </div>
-      <p className="mt-6 flex items-center gap-2 text-[13px] text-ink-dim">
-        <ShieldCheck className="h-4 w-4 text-violet-soft" />
-        Nothing to install and no mailbox or admin access to grant. Everything comes from public DNS any receiving server can already see.
-      </p>
-    </section>
-  );
-}
-
-/**
- * Pinned sequence: the stack pulls apart as you arrive, then scrolling drives a
- * message down through all five layers while the copy follows the active one.
- */
-function ScanSequence() {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const spread = useTransform(scrollYProgress, [0, 0.16], [0.15, 1]);
-  const scan = useTransform(scrollYProgress, [0.12, 0.96], [0, 1]);
-  const stackScale = useTransform(scrollYProgress, [0, 0.16], [0.86, 1]);
-  const [active, setActive] = useState(0);
-  useMotionValueEvent(scan, "change", (v) => setActive(Math.min(LAYERS.length - 1, Math.max(0, Math.floor(v * (LAYERS.length + 1) - 0.5)))));
-  const layer = LAYERS[active];
-
-  return (
-    <section ref={ref} className="relative mt-28 h-[260vh]" aria-label="The five checks in a scan">
-      <div className="sticky top-0 grid h-[100svh] content-center gap-6 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-12">
-        <div className="order-2 lg:order-1">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-[44px] sm:leading-[1.05]">
-            One scan. <span className="text-ink-dim">Five layers.</span>
-          </h2>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-muted">
-            Every check runs against live DNS the way a receiving server would see it. Keep scrolling to follow a message through the stack.
-          </p>
-
-          {/* Desktop: the full list, active row expanded */}
-          <ol className="mt-8 hidden flex-col lg:flex">
-            {LAYERS.map((l, i) => {
-              const on = i === active;
-              return (
-                <li key={l.id} className={`border-t border-white/[0.06] py-2.5 transition-colors duration-300 ${on ? "text-white" : i < active ? "text-ink-muted" : "text-ink-dim"}`}>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="font-display text-[15px] font-semibold">{l.name}</span>
-                    <span className="font-mono text-[11px] tabular-nums" style={{ color: i <= active ? undefined : "transparent" }}>
-                      <span className={toneText[l.tone]}>{l.verdict}</span>
-                    </span>
-                  </div>
-                  <motion.div initial={false} animate={{ height: on ? "auto" : 0, opacity: on ? 1 : 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
-                    <p className="max-w-md pt-1.5 text-[13px] leading-relaxed text-ink-muted">{l.note}</p>
-                  </motion.div>
-                </li>
-              );
-            })}
-          </ol>
-
-          {/* Mobile: just the active layer */}
-          <div className="mt-6 min-h-[120px] lg:hidden" aria-live="polite">
-            <AnimatePresence mode="wait">
-              <motion.div key={layer.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-lg font-semibold text-white">{layer.name}</span>
-                  <span className={`font-mono text-[12px] ${toneText[layer.tone]}`}>{layer.verdict}</span>
-                </div>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">{layer.note}</p>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </div>
-
-        <motion.div className="order-1 h-[300px] sm:h-[420px] lg:order-2 lg:h-[640px]" style={{ scale: stackScale }}>
-          <LayerStack spread={spread} scan={scan} className="h-full w-full scale-[0.62] sm:scale-90 lg:scale-[1.15]" />
-        </motion.div>
-      </div>
-      <p className="sr-only">Example scan: {LAYERS.map((l) => `${l.name} ${l.verdict}`).join(", ")}.</p>
-    </section>
-  );
-}
-
-/** Hero drifts up, shrinks slightly and fades as you scroll past it. */
-function useHeroScroll() {
-  const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], [0, 140]);
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 0.94]);
-  const opacity = useTransform(scrollYProgress, [0, 0.75], [1, 0]);
-  // "none" (not blur(0px)) at rest: any filter here would disable the search
-  // card's backdrop blur
-  const blur = useTransform(scrollYProgress, (v) => (v < 0.2 ? "none" : `blur(${Math.min(6, ((v - 0.2) / 0.7) * 6).toFixed(2)}px)`));
-  return { ref, style: reduce ? undefined : { y, scale, opacity, filter: blur } };
-}
+/* ------------------------------------------------------------------ the story */
 
 export default function Home() {
   usePageTitle("");
-  const hero = useHeroScroll();
-  const apiExample = `curl -H "X-API-Key: $KEY" -H "X-API-Secret: $SECRET" ${typeof window !== "undefined" ? window.location.origin : ""}/api/check/example.com`;
+  const reduce = !!useReducedMotion();
+  const phone = useIsPhone();
+  const lenis = useLenis();
+  const container = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const geo = useRef({ start: 0, range: 1 });
+  const [stageW, setStageW] = useState(1440);
+
+  const measure = useCallback(() => {
+    const el = container.current;
+    const st = stageRef.current;
+    if (!el || !st) return;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    geo.current = { start: top - parseFloat(getComputedStyle(st).top), range: Math.max(1, el.offsetHeight - st.offsetHeight) };
+    setStageW(st.offsetWidth);
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
+
+  const { scrollY } = useScroll();
+  const raw = useTransform(scrollY, (y) => Math.max(0, Math.min(1, (y - geo.current.start) / geo.current.range)) * (N - 1));
+  // Reduced motion: each chapter is a still, composed frame and scrolling cuts between them.
+  const reduceRef = useRef(reduce);
+  reduceRef.current = reduce;
+  const c = useTransform(raw, (v) => (reduceRef.current ? chapterAt(v) : v));
+
+  const [active, setActive] = useState(0);
+  const [reached, setReached] = useState(0);
+  const [opened, setOpened] = useState(false);
+  useMotionValueEvent(raw, "change", (v) => {
+    const k = chapterAt(v);
+    setActive(k);
+    setReached((r) => Math.max(r, k));
+    if (v > 0.3) setOpened(true); // scrolling past opens it too: nobody is trapped behind a click
+  });
+  useEffect(() => {
+    const k = chapterAt(raw.get());
+    setActive(k);
+    setReached(k);
+    if (raw.get() > 0.3) setOpened(true);
+  }, [raw]);
+
+  const go = useCallback(
+    (k: number) => {
+      measure();
+      scrollToY(lenis, scrollForChapter(k, geo.current.start, geo.current.range), { immediate: reduceRef.current });
+    },
+    [lenis, measure],
+  );
+
+  // The cover swings open, then the page carries you into the next chapter.
+  const openMv = useMotionValue(0);
+  useEffect(() => {
+    if (!opened) return;
+    const a = animate(openMv, 1, reduce ? { duration: 0 } : { duration: 0.95, ease: [0.16, 1, 0.3, 1] });
+    return () => a.stop();
+  }, [opened, reduce, openMv]);
+  const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const open = () => {
+    if (opened) return;
+    setOpened(true);
+    clearTimeout(openTimer.current);
+    openTimer.current = setTimeout(() => go(1), reduce ? 0 : 1000);
+  };
+  useEffect(() => () => clearTimeout(openTimer.current), []);
+
+  // Space / PageDown / arrows move a whole chapter.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (t?.closest("[role=dialog]")) return;
+      const onControl = !!t && (t.tagName === "BUTTON" || t.tagName === "A");
+      let to: number | null = null;
+      if (e.key === "PageDown" || e.key === "ArrowRight" || (e.key === "ArrowDown" && !onControl) || (e.key === " " && !onControl && !e.shiftKey)) to = active + 1;
+      else if (e.key === "PageUp" || e.key === "ArrowLeft" || (e.key === "ArrowUp" && !onControl) || (e.key === " " && !onControl && e.shiftKey)) to = active - 1;
+      if (to === null || to < 0 || to > N - 1) return;
+      e.preventDefault();
+      if (active === 0 && !opened) open();
+      else go(to);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  /* shared story state */
+  const [domain, setDomain] = useState(RECORDED[0].domain);
+  const ex = RECORDED.find((r) => r.domain === domain)!;
+  const [sender, setSender] = useState<Sender>("forger");
+  const g = gates(ex, sender);
+  const policy = dmarcPolicy(ex.dmarc);
+  const [stage, setStage] = useState(0);
+  const [evidence, setEvidence] = useState(false);
+  const [layer, setLayer] = useState("spf");
+  const next = nextStep(ROLLOUT[stage].policy);
+
+  /* the passport's path */
+  const kf = track(phone ? PHONE : DESKTOP);
+  const fit = phone ? Math.max(0.85, Math.min(1.6, stageW / 390)) : Math.max(0.7, Math.min(1.15, stageW / 1440));
+  const tx = useTransform(c, kf.c, kf.x);
+  const ty = useTransform(c, kf.c, kf.y);
+  const ts = useTransform(c, kf.c, kf.s.map((s) => s * fit));
+  const tr = useTransform(c, [0, 0.45, 1, 6.45, 7], [-5, -5, 0, 0, -4]);
+  const dns = phone ? DNS_PHONE : DNS_DESKTOP;
+  const closeP = useTransform(c, (v) => span(v, 6.58, 6.98));
+  const openAmt = useTransform([openMv, closeP], ([o, k]: number[]) => o * (1 - k));
+  const claimDim = useTransform(c, [0.5, 0.6, 1.5, 1.8], [0, 1, 1, 0]);
+  const coverStamp = useTransform(c, [6.9, 7], [0, 1]);
+  const walk = useTransform(c, (v) => span(v, 2.72, 3));
+  const ringO = useFade(c, 3.7, 3.95, 4.5, 4.7);
+  const ladderO = useFade(c, 4.6, 4.9, 5.5, 5.7);
+  const sealO = useFade(c, 5.62, 5.9, 6.4, 6.52);
+  const sealScale = useTransform(c, [5.62, 5.95], [1.25, 1]);
+  const [ringKey, setRingKey] = useState(0);
+  useEffect(() => {
+    if (active === 4) setRingKey((n) => n + 1);
+  }, [active]);
+
+  /* things that live beside the passport (wide screens) */
+  const scoreShotO = useFade(c, 3.7, 4, 4.55, 4.75);
+  const scoreShotY = useTransform(c, [3.6, 4], [40, 0]);
+  const fixesO = useFade(c, 4.5, 4.7, 5.55, 5.75);
+  const fixesClip = useTransform(c, (v) => `inset(0 0 ${100 - span(v, 4.5, 4.98) * 100}% 0 round 16px)`);
+  const leadScrimO = useTransform(c, [0, 0.55, 0.8, 6.3, 6.7], [1, 1, 0, 0, 1]);
+
+  const LAYERS = [
+    { key: "spf", name: "SPF", pts: "30", color: "#8781ff", icon: ShieldCheck, body: "Which servers may send for the domain. Every include is followed and DNS lookups are counted against the limit of 10." },
+    { key: "dkim", name: "DKIM", pts: "25", color: "#58a6ff", icon: KeyRound, body: "Signing keys that prove a message is genuine. A selector MailGuard can't discover shows as unverified, not missing." },
+    { key: "dmarc", name: "DMARC", pts: "30", color: "#f472b6", icon: ShieldHalf, body: "What receivers do when neither SPF nor DKIM passes aligned with the From domain, and where reports go." },
+    { key: "mx", name: "MX", pts: "15", color: "#3fb950", icon: Workflow, body: "Where inbound mail goes, and whether a second host takes over." },
+    { key: "caps", name: "Caps", pts: "max", color: "#f59e0b", icon: Lock, body: "Critical flaws cap the grade whatever the points say: DMARC not enforced or no SPF caps it at 69, SPF ending in +all or a blocklisted mail server at 59. A failed lookup shows “?”, never a confident letter." },
+  ];
+  const cur = LAYERS.find((l) => l.key === layer)!;
+  const records = [
+    { label: "SPF · TXT", value: ex.spf },
+    { label: "DKIM · KEYS", value: `${ex.dkimSelectors.length} selectors (${ex.dkimSelectors.slice(0, 4).join(", ")}…) · 2048-bit` },
+    { label: "DMARC · TXT", value: ex.dmarc },
+    { label: "MX", value: ex.mx.join(" · ") },
+  ];
+  const stampsDetail = [
+    { name: "SPF", pass: g.spf === "pass", detail: g.spf },
+    { name: "DKIM", pass: g.dkim === "pass", detail: g.dkim === "pass" ? "signed" : "no signature" },
+    { name: "DMARC", pass: g.dmarc, detail: g.dmarc ? "aligned DKIM" : "no aligned pass" },
+  ];
+  const o = OUT[g.outcome];
+  const genuine = sender === "forwarded";
+  const verdictWord = genuine && g.outcome === "inbox" ? "Delivered." : o.word;
+  const verdictTone = genuine ? "text-pass" : o.tone;
+  const verdictWhy = genuine ? "DMARC passes on the aligned DKIM signature alone, so SPF failing at the forwarder doesn't matter." : o.why;
+
+  const SIDE = "lg:left-[6%] lg:right-auto";
+  const PHONE_POS = "inset-x-4 bottom-[4.5rem] lg:bottom-auto";
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
-      {/* Hero */}
-      <motion.section ref={hero.ref} style={hero.style} className="relative grid origin-top items-center gap-4 pb-16 pt-14 text-center will-change-transform sm:pt-20 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:gap-8 lg:pb-24 lg:pt-10 lg:text-left">
-        <div>
-        {/* Letters flip up in 3D; .split-flip adds the glint on the violet phrase (index.css) */}
-        <h1 className="split-flip mx-auto max-w-4xl text-balance font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[60px] lg:mx-0 lg:text-[72px] xl:text-[84px]">
-          <RiseText
-            by="char"
-            flip
-            parts={[
-              ["Is your domain ", "text-white"],
-              ["actually protected?", "text-violet-soft"],
-            ]}
-          />
-        </h1>
-
-        <motion.p
-          className="mx-auto mt-6 max-w-2xl text-[16px] leading-relaxed text-ink-muted sm:text-[17px] lg:mx-0 lg:max-w-xl"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.18 }}
-        >
-          Having an SPF record isn't the same as being protected. MailGuard Pro checks SPF, DKIM, DMARC, MX and blocklists and tells you exactly what to fix before spoofed mail reaches anyone's inbox.
-        </motion.p>
-
-        <motion.div
-          className="mx-auto mt-10 max-w-3xl text-left lg:mx-0"
-          initial={{ opacity: 0, y: 20, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <DomainSearch autoFocus magnetic />
-        </motion.div>
-
-        <motion.p
-          className="mt-5 inline-flex items-center gap-2 text-[12.5px] text-ink-dim"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-        >
-          <Lock className="h-3.5 w-3.5" /> Public DNS records only. No login, no credentials, no mailbox access.
-        </motion.p>
+    <div ref={container} className="relative" style={{ height: `calc(${(N - 1) * STEP_VH}vh + 100dvh - 3.5rem)` }}>
+      <div ref={stageRef} className="sticky top-14 h-[calc(100dvh-3.5rem)] overflow-hidden">
+        {/* ---------- photographs, one per stretch of the story, crossing through each hand-off ---------- */}
+        <div aria-hidden className="absolute inset-0">
+          <Backdrop c={c} show src={passportClosed} fade={[-1, 0, 0.6, 0.9]} position={phone ? "8% 50%" : "50% 50%"} mirror={!phone} blur={phone ? 4 : 5} opacity={0.55} />
+          <Backdrop c={c} show={reached >= 0} src={networkFiber} fade={[0.45, 0.85, 2.5, 2.8]} position={phone ? "35% 50%" : "center"} opacity={0.85} />
+          <Backdrop c={c} show={reached >= 1} src={gatesCorridor} fade={[2.45, 2.8, 3.55, 3.85]} position={phone ? "50% 50%" : "34% 50%"} opacity={0.95} />
+          <Backdrop c={c} show={reached >= 4} src={rolloutSteps} fade={[4.5, 4.9, 5.55, 5.85]} position={phone ? "80% 100%" : "70% 100%"} opacity={0.8} />
+          <Backdrop c={c} show={reached >= 5} src={passportStamped} fade={[6.45, 6.9, 7, 7]} position={phone ? "85% 50%" : "70% 50%"} blur={3} opacity={0.6} />
+          {/* scrims only where unpanelled copy sits: the left on wide screens, the bottom on phones */}
+          <motion.div className="absolute inset-0 hidden lg:block" style={{ opacity: leadScrimO, background: "linear-gradient(90deg, rgb(10 10 15 / 0.9) 0%, rgb(10 10 15 / 0.6) 34%, transparent 56%)" }} />
+          <motion.div className="absolute inset-0 lg:hidden" style={{ opacity: leadScrimO, background: "linear-gradient(0deg, rgb(10 10 15 / 0.97) 0%, rgb(10 10 15 / 0.88) 42%, transparent 64%)" }} />
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9, filter: "blur(12px)" }}
-          animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
-          transition={{ duration: 1.2, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <HeroLayerStack className="mx-auto h-[300px] w-full scale-[0.62] sm:h-[440px] sm:scale-90 lg:h-[600px] lg:scale-[1.12]" />
+        {/* ---------- beside the passport: the real product (wide screens) ---------- */}
+        {reached >= 3 && (
+          <motion.div aria-hidden className="absolute right-[4%] top-[12%] hidden w-[19%] xl:block" style={{ opacity: scoreShotO, y: scoreShotY }}>
+            <BrowserFrame src={SCORE_SHOT[domain]} width={1100} height={domain === "github.com" ? 1402 : 1346} url={`mailguard-pro/results/${domain}`} alt="" />
+          </motion.div>
+        )}
+        {reached >= 4 && (
+          <motion.div aria-hidden className="absolute bottom-[5%] right-[3%] hidden w-[46%] lg:block" style={{ opacity: fixesO, clipPath: fixesClip }}>
+            <BrowserFrame src={ghFixes} width={1800} height={778} url="mailguard-pro/results/github.com · Priority fixes" alt="" />
+          </motion.div>
+        )}
+
+        {/* ---------- the domain passport: one object carried through every chapter ---------- */}
+        <motion.div className="pointer-events-none absolute inset-0 z-10" style={{ x: tx, y: ty }}>
+          <motion.div className="absolute left-0 top-0" style={{ scale: ts, rotate: tr }}>
+            <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2" aria-hidden={opened}>
+              <Passport domain={domain} open={openAmt} claimDim={claimDim} coverStamp={coverStamp} stampText={`Checked · ${ex.score}/100 ${ex.grade}`}>
+                {!opened && (
+                  <button
+                    type="button"
+                    onClick={open}
+                    aria-label={`Open the domain passport of ${domain}`}
+                    className="pointer-events-auto absolute top-0 rounded-r-[14px] rounded-l-[4px] outline-offset-8 transition-transform duration-200 hover:scale-[1.015] active:scale-[0.99]"
+                    style={{ left: P, width: P, height: H }}
+                  />
+                )}
+                <Trails c={c} dns={dns} phone={phone} />
+                <DnsNode c={c} dns={dns} domain={domain} big={phone} />
+                <ClaimChip c={c} dns={dns} domain={domain} big={phone} />
+                {records.map((r, i) => <RecordVisa key={r.label} i={i} c={c} dns={dns} label={r.label} value={r.value} />)}
+                {stampsDetail.map((s, i) => <Stamp key={s.name} i={i} c={c} walk={walk} {...s} />)}
+                <Plate c={c}>
+                  <motion.div className="absolute inset-0 grid place-items-center" style={{ opacity: ringO }}>
+                    <div className="text-center">
+                      <p className="label-tech text-ink-dim">Score · {domain}</p>
+                      <div className="mt-3">
+                        <ScoreRing key={`${ringKey}-${domain}`} score={ex.score} size={150} stroke={11} tone={gradeTone(ex.grade)}>
+                          <div>
+                            <p className="font-display text-[40px] font-bold leading-none text-white">{ex.score}</p>
+                            <p className="mt-1 font-mono text-[12px] text-ink-dim">/100 · {ex.grade}</p>
+                          </div>
+                        </ScoreRing>
+                      </div>
+                      <div className="mx-auto mt-4 flex h-1.5 w-[170px] overflow-hidden rounded-full">
+                        {LAYERS.slice(0, 4).map((l) => <span key={l.key} className="h-full" style={{ width: `${l.pts}%`, background: l.color, opacity: layer === l.key || layer === "caps" ? 1 : 0.35 }} />)}
+                      </div>
+                    </div>
+                  </motion.div>
+                  <motion.div className="absolute inset-0 px-5 pt-6" style={{ opacity: ladderO }}>
+                    <p className="label-tech text-ink-dim">Rollout · DMARC</p>
+                    <div className="mt-6 flex h-[200px] items-end gap-2.5">
+                      {ROLLOUT.map((r, i) => (
+                        <div key={r.policy} className="flex flex-1 flex-col items-center gap-2">
+                          {i > stage && <Lock className="h-3.5 w-3.5 text-ink-dim" />}
+                          <div className={`w-full rounded-md border transition-colors duration-300 ${i <= stage ? "border-violet-soft/60 bg-violet/50" : "border-white/12 bg-white/[0.05]"}`} style={{ height: 50 + i * 55 }} />
+                          <span className={`font-mono text-[10.5px] ${i === stage ? "text-white" : "text-ink-dim"}`}>p={r.policy}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-4 text-center font-mono text-[10px] text-ink-muted">next step waits for rua reports</p>
+                  </motion.div>
+                  <motion.div className="absolute inset-0 grid place-items-center" style={{ opacity: sealO, scale: sealScale }}>
+                    <div className="grid h-[170px] w-[170px] -rotate-6 place-items-center rounded-full border-[3px] border-violet-soft/80 text-center shadow-[0_0_0_6px_rgb(196_192_255_/_0.08)]">
+                      <div>
+                        <p className="font-mono text-[9px] tracking-[0.2em] text-violet-soft">LABELED FAULTS</p>
+                        <p className="font-display text-[40px] font-bold leading-none text-white">35/35</p>
+                        <p className="mt-1 font-mono text-[9.5px] text-violet-soft">0 FALSE POSITIVES</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                </Plate>
+              </Passport>
+            </div>
+          </motion.div>
         </motion.div>
-      </motion.section>
 
-      <Scoreboard />
-
-      <ScanSequence />
-
-      {/* Inspection demo */}
-      <section className="mt-28">
-        <Reveal>
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-[36px]">
-                <SplitReveal text="Every protocol, explained and fixable" />
-              </h2>
-            </div>
-            <p className="max-w-md text-[14px] text-ink-muted">Pick a protocol to see the kind of finding MailGuard produces. Your own report uses live DNS.</p>
+        {/* ---------- chapter copy ---------- */}
+        <Chapter k={0} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(36rem,40%)] lg:-translate-y-1/2`}>
+          <Eyebrow>Free · reads public DNS only</Eyebrow>
+          <h1 id="ch-0" className="mt-3 font-display text-[clamp(1.75rem,1rem+2.4vw,3.4rem)] font-semibold leading-[1.02] tracking-tight text-balance">
+            <RiseText parts={[["A message from ", "text-hero"], [`billing@${domain}`, "text-violet-soft"], [" just arrived. Can it prove who sent it?", "text-hero"]]} />
+          </h1>
+          <p className={`mt-3 max-w-md ${BODY}`}>Every domain carries a passport in public DNS. Open it and follow the checks a receiving server runs.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={open} disabled={opened} className="btn btn-primary h-11 px-5 text-[14px]">
+              <BookOpen aria-hidden className="h-4 w-4" /> {opened ? "Opened" : "Open it"}
+            </button>
+            <Link to={`/results/${domain}`} className="text-[13px] text-ink-muted underline-offset-4 hover:text-white hover:underline">Skip to the real report</Link>
           </div>
-        </Reveal>
-        <Reveal delay={0.05} from="scale">
-          <InspectionDemo />
-        </Reveal>
-      </section>
+        </Chapter>
 
-      <Comparison />
+        <Chapter k={1} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-[9%] lg:w-[min(31rem,36%)]`}>
+          <div className={PANEL}>
+            <span className="label-tech text-violet-soft">1 · The question</span>
+            <h2 id="ch-1" className={`mt-3 ${H2}`}>The receiving server asks DNS who may send for {domain}.</h2>
+            <p className={`mt-3 ${BODY}`}>Before it trusts the From line it looks up four public records: the allowed senders, the signing keys, the policy, and where mail goes. MailGuard asks the same questions.</p>
+          </div>
+        </Chapter>
 
-      {/* API strip */}
-      <section className="mt-10">
-        <Reveal>
-          <Tilt>
-          <Card className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-violet-soft">
-                <Terminal className="h-[18px] w-[18px]" />
-              </span>
-              <div>
-                <h3 className="font-display text-[16px] font-semibold text-white">Add MailGuard to your CI/CD</h3>
-                <p className="text-[13px] text-ink-dim">
-                  Use the JSON API to catch DNS changes before they break delivery. <Link to="/docs" className="text-violet-soft hover:text-white">API docs →</Link>
-                </p>
+        <Chapter k={2} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(30rem,34%)] lg:-translate-y-1/2`}>
+          <div className={PANEL}>
+            <span className="label-tech text-violet-soft">2 · The answer</span>
+            <h2 id="ch-2" className={`mt-3 ${H2}`}>Four records come back as its visa pages.</h2>
+            <p className={`mt-3 ${BODY}`}>{domain}'s real records, recorded from a MailGuard scan on {RECORDED_ON}.</p>
+            <dl className="mt-3 space-y-1.5 font-mono text-[11.5px] leading-snug">
+              {records.map((r) => (
+                <div key={r.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
+                  <dt className="text-violet-soft">{r.label}</dt>
+                  <dd className="truncate text-ink-muted" title={r.value}>{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Chapter>
+
+        <Chapter k={3} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-[7%] lg:w-[min(30rem,34%)]`}>
+          <div className={PANEL}>
+            <span className="label-tech text-violet-soft">3 · The checks</span>
+            <h2 id="ch-3" className={`mt-2 ${H2}`}>Three checkpoints stamp it.</h2>
+            <p className={`mt-2 hidden lg:block ${BODY}`}>DMARC passes only if SPF or DKIM passes aligned with the From domain (RFC 7489 §4.2). Otherwise the domain's policy decides.</p>
+            <div className="mt-3 grid gap-2">
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Recorded example domain">
+                <span className="w-14 text-[12px] text-ink-dim">Domain</span>
+                {RECORDED.map((r) => (
+                  <button key={r.domain} type="button" aria-pressed={domain === r.domain} onClick={() => setDomain(r.domain)} className={`rounded-lg border px-2.5 py-1 font-mono text-[12px] transition-colors ${domain === r.domain ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
+                    {r.domain}
+                  </button>
+                ))}
               </div>
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Who really sent it">
+                <span className="w-14 text-[12px] text-ink-dim">Sender</span>
+                {(Object.keys(SENDERS) as Sender[]).map((s) => (
+                  <button key={s} type="button" aria-pressed={sender === s} onClick={() => setSender(s)} className={`rounded-lg border px-2.5 py-1 text-[12px] transition-colors ${sender === s ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
+                    {SENDERS[s].label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[12px] leading-snug text-ink-dim">The {SENDERS[sender].label.toLowerCase()} {SENDERS[sender].detail}.</p>
             </div>
-            <div className="flex min-w-0 items-center gap-2">
-              <code className="scrollbar-thin min-w-0 overflow-x-auto whitespace-nowrap rounded-lg bg-black/50 px-3 py-2 font-mono text-[12px] text-violet-soft">GET /api/check/example.com</code>
-              <CopyButton text={apiExample} label="Copy curl" className="shrink-0 border border-white/10" />
+            <div className="mt-3 border-t border-white/[0.07] pt-3" aria-live="polite" aria-atomic="true">
+              <p className={`font-display text-2xl font-bold leading-none tracking-tight lg:text-3xl ${verdictTone}`}>{verdictWord}</p>
+              <p className="mt-1.5 text-[12.5px] leading-snug text-ink-muted">
+                <span className="font-mono">SPF {g.spf} · DKIM {g.dkim} · DMARC {g.dmarc ? "pass" : "fail"}</span>. {verdictWhy}
+                <span className="hidden lg:inline"> Recorded policy: p={policy}; receivers make the final call.</span>
+              </p>
             </div>
-          </Card>
-          </Tilt>
-        </Reveal>
-      </section>
-
-      {/* Closing call to action */}
-      <section className="relative mt-40 pb-8 text-center">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-72 max-w-3xl rounded-full bg-violet/20 blur-[120px]" />
-        <h2 className="relative mx-auto max-w-4xl text-balance font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] text-white sm:text-[64px] lg:text-[80px]">
-          <SplitReveal text="Find the gap before a spoofer does." />
-        </h2>
-        <Reveal delay={0.15} className="relative mx-auto mt-10 max-w-2xl">
-          <div className="text-left">
-            <DomainSearch />
           </div>
-        </Reveal>
-      </section>
+        </Chapter>
+
+        <Chapter k={4} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(30rem,32%)] lg:-translate-y-1/2`}>
+          <div className={PANEL}>
+            <span className="label-tech text-violet-soft">4 · The score</span>
+            <h2 id="ch-4" className={`mt-2 ${H2}`}>The stamps add up to {ex.score}/100, grade {ex.grade}.</h2>
+            <div className="mt-3 grid grid-cols-5 gap-1.5" role="group" aria-label="How the score is weighted">
+              {LAYERS.map((l) => (
+                <button
+                  key={l.key}
+                  type="button"
+                  aria-pressed={layer === l.key}
+                  onClick={() => setLayer(l.key)}
+                  onMouseEnter={() => setLayer(l.key)}
+                  onFocus={() => setLayer(l.key)}
+                  className={`rounded-xl border px-1.5 py-2 text-left transition-colors ${layer === l.key ? "border-violet/50 bg-violet/[0.16]" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}
+                >
+                  <span className="block h-1 w-5 rounded-full" style={{ background: l.color }} />
+                  <span className="mt-1.5 block font-display text-[13px] font-semibold text-white">{l.name}</span>
+                  <span className="block font-mono text-[10.5px] text-ink-muted">{l.pts}{l.key === "caps" ? "" : " pts"}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 min-h-[4.5rem] text-[13px] leading-snug text-ink-muted" aria-live="polite">{cur.body}</p>
+          </div>
+        </Chapter>
+
+        <Chapter k={5} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(30rem,34%)] lg:-translate-y-1/2`}>
+          <div className={PANEL}>
+            <span className="label-tech text-violet-soft">5 · The fix</span>
+            <h2 id="ch-5" className={`mt-2 ${H2}`}>Fixes in order, and a rollout that waits for evidence.</h2>
+            <p className={`mt-2 hidden lg:block ${BODY}`}>DNS can't show who sends mail for you, so each tightening step unlocks only when your aggregate (rua) reports show legitimate senders passing aligned SPF or DKIM.</p>
+            <div className="mt-3 flex gap-1.5" role="group" aria-label="DMARC rollout stage">
+              {ROLLOUT.map((r, i) => (
+                <button key={r.policy} type="button" aria-pressed={stage === i} disabled={i > stage} onClick={() => { setStage(i); setEvidence(false); }} className={`flex-1 rounded-xl border px-2 py-1.5 text-left transition-colors disabled:opacity-45 ${stage === i ? "border-violet/50 bg-violet/[0.16]" : "border-white/[0.1] bg-white/[0.03] hover:border-white/25"}`}>
+                  <span className="flex items-center gap-1 label-tech text-ink-muted">{i > stage && <Lock aria-hidden className="h-3 w-3" />}Step {i + 1}</span>
+                  <span className="mt-0.5 block font-mono text-[12px] text-white">p={r.policy}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2.5" aria-live="polite">
+              <p className="text-[13px] text-white"><b className="font-semibold">{ROLLOUT[stage].verb}.</b> <span className="text-ink-muted">{ROLLOUT[stage].what}</span></p>
+            </div>
+            {next >= 0 ? (
+              <div className="mt-2.5 border-t border-white/[0.07] pt-2.5">
+                <label className="flex cursor-pointer items-start gap-2.5 text-[12.5px] leading-snug text-ink-muted">
+                  <input type="checkbox" checked={evidence} onChange={(e) => setEvidence(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#6c63ff]" />
+                  <span>{ROLLOUT[stage].gate}</span>
+                </label>
+                <button type="button" disabled={!evidence} onClick={() => { setStage(next); setEvidence(false); }} className="btn btn-primary mt-2.5 h-9 px-4 text-[13px]">
+                  Unlock p={ROLLOUT[next].policy} <ArrowRight aria-hidden className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => { setStage(0); setEvidence(false); }} className="btn btn-glass mt-2.5 h-9 px-3 text-[13px]">
+                <RotateCcw aria-hidden className="h-4 w-4" /> Start over
+              </button>
+            )}
+          </div>
+        </Chapter>
+
+        <Chapter k={6} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(32rem,38%)] lg:-translate-y-1/2`}>
+          <div className={PANEL}>
+            <span className="label-tech text-violet-soft">6 · The proof</span>
+            <h2 id="ch-6" className={`mt-2 ${H2}`}>We planted faults on purpose, then counted.</h2>
+            <Tilt max={3}>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                  <p className="font-display text-4xl font-semibold text-white tabular-nums"><CountUp value={35} /><span className="text-xl text-ink-dim"> / 35</span></p>
+                  <p className="mt-1 text-[12.5px] leading-snug text-ink-muted">labeled faults detected by MailGuard, with 0 false positives</p>
+                </div>
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                  <p className="font-display text-4xl font-semibold text-ink-muted tabular-nums"><CountUp value={23} /><span className="text-xl text-ink-dim"> / 27</span></p>
+                  <p className="mt-1 text-[12.5px] leading-snug text-ink-muted">detected by checkdmarc, of the faults it covers</p>
+                </div>
+              </div>
+            </Tilt>
+            <p className="mt-3 text-[13px] leading-snug text-ink-muted"><span className="text-white">100%</span> agreement with checkdmarc on 8 DNS facts across 20 domains. <Link to="/benchmark" className="text-violet-soft underline-offset-4 hover:underline">See the benchmark</Link></p>
+            <p className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-3 text-[12px] text-ink-dim">
+              <Badge tone="violet">Coming soon</Badge> Blocklist health · Message check · Monitoring
+            </p>
+          </div>
+        </Chapter>
+
+        <Chapter k={7} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(34rem,42%)] lg:-translate-y-1/2`}>
+          <span className="label-tech text-violet-soft">7 · Your turn</span>
+          <h2 id="ch-7" className="mt-3 font-display text-[clamp(1.9rem,1.1rem+2.6vw,3.6rem)] font-semibold leading-[1.02] tracking-tight text-white text-balance">Now check your own domain's passport.</h2>
+          <p className={`mt-3 ${BODY}`}>Free, public DNS only, no login. Every finding comes with the record to publish.</p>
+          <div className="mt-5">
+            <DomainSearch size="lg" magnetic />
+          </div>
+        </Chapter>
+
+        {/* ---------- chapter progress ---------- */}
+        <nav aria-label="Chapters" className="absolute inset-x-0 bottom-2 z-30 flex justify-center lg:inset-x-auto lg:bottom-auto lg:right-5 lg:top-1/2 lg:-translate-y-1/2">
+          <ol className="flex flex-row items-center gap-0 rounded-full bg-void/60 px-1.5 py-1 backdrop-blur lg:flex-col lg:px-1 lg:py-1.5">
+            {CHAPTERS.map((t, i) => (
+              <li key={t} className="relative">
+                <button
+                  type="button"
+                  onClick={() => { if (i > 0) setOpened(true); go(i); }}
+                  aria-label={`Chapter ${i + 1}: ${t}`}
+                  aria-current={active === i ? "step" : undefined}
+                  className="group grid h-7 w-6 place-items-center rounded-full lg:w-7"
+                >
+                  <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-1.5 w-4 bg-gradient-to-r from-violet-soft to-pink lg:h-4 lg:w-1.5" : "h-1.5 w-1.5 bg-white/40 group-hover:bg-white/80"}`} />
+                </button>
+                {active === i && <span aria-hidden className="pointer-events-none absolute right-9 top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-void/70 px-2 py-0.5 font-mono text-[11px] text-ink-muted lg:block">{t}</span>}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </div>
     </div>
   );
 }
+

@@ -147,7 +147,7 @@ def detect_dmarc_issues(tags: dict) -> list:
         issues.append(
             {
                 "type": "no_reporting",
-                "severity": "low",
+                "severity": "medium",
                 "description": "No rua= tag — DMARC reports not configured.",
             }
         )

@@ -121,6 +121,15 @@ def generate_fix_advice(issue: dict) -> str:
     )
 
 
+# DNS shows the policy, not who sends for the domain: only aggregate reports can
+# show that tightening won't block legitimate mail (RFC 7489 §4.2: DMARC passes
+# on aligned SPF or aligned DKIM)
+EVIDENCE_GATE = ("Only once your aggregate (rua) reports show every legitimate sender passing "
+                 "aligned SPF or aligned DKIM (RFC 7489 §4.2).")
+NO_REPORTS_GATE = ("Blocked until rua reports arrive: without them there is no evidence "
+                   "that legitimate mail would still pass.")
+
+
 def generate_rollout_plan(dmarc_result: dict) -> list:
     analysis = dmarc_result.get("analysis", {})
     policy = analysis.get("policy", "none")
@@ -182,5 +191,17 @@ def generate_rollout_plan(dmarc_result: dict) -> list:
                 "goal": "Start with p=none to begin monitoring",
             }
         )
+
+    if policy in ("none", "quarantine"):
+        tags = analysis.get("tags", {})
+        has_reports = analysis.get("has_reporting", "rua" in tags)
+        for p in plan[1:]:
+            p["gate"] = EVIDENCE_GATE if has_reports else NO_REPORTS_GATE
+        if not has_reports:
+            plan[0]["gate"] = NO_REPORTS_GATE
+            plan.insert(0, {"action": "Add rua= reporting to your DMARC record",
+                            "goal": "Receive aggregate reports that show every service sending as your domain"})
+            for n, p in enumerate(plan, 1):
+                p["phase"] = n
 
     return plan
