@@ -553,8 +553,10 @@ def check_heuristics(parsed: dict) -> dict:
         bulk_phrases.append("generic greeting")
 
     # Bulk mailers tag subjects with per-recipient codes ("Offer 6537DW-6") or pad them with spaces
-    tag = re.search(r"(?=[a-z\d-]*\d[a-z\d-]*\d[a-z\d-]*\d)(?=[\d-]*[a-z])[a-z\d-]{6,}\s*$", subject)
-    if tag or re.search(r"\S {8,}\S", raw_subject):
+    # Only the tail is searched and the token bounded, so a huge subject can't cause backtracking (ReDoS)
+    tag = re.search(r"(?<![a-z\d-])[a-z\d-]{6,40}\s*$", subject[-80:])
+    tag = tag and sum(ch.isdigit() for ch in tag.group()) >= 3 and re.search(r"[a-z]", tag.group())
+    if tag or re.search(r"\S {8,}\S", raw_subject[:998]):
         spam_score += 10
         indicators.append({"type": "subject_tracking_code", "severity": "medium"})
         _signal(signals, "subject_tracking_code", "Random tracking code in the subject", "medium", 10,
