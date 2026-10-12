@@ -306,3 +306,33 @@ export interface MonitorStatus {
   interval_hours: number;
   events: { at: number; kind: "baseline" | "change" | "error"; summary: string; changes: MonitorChange[] }[];
 }
+
+export interface DmarcReportSource {
+  source_ip: string;
+  count: number;
+  spf_aligned_pass: number;
+  dkim_aligned_pass: number;
+  dmarc_pass: number;
+  dmarc_fail: number;
+  header_from: string[];
+  envelope_from: string[];
+  auth_results: {
+    dkim: { domain: string | null; result: string | null; selector: string | null }[];
+    spf: { domain: string | null; result: string | null }[];
+  };
+  classification: "pass" | "misaligned" | "unauthenticated";
+  explanation: string;
+  fix: string | null;
+}
+
+export interface DmarcReportSummary {
+  metadata: { org_name: string | null; email: string | null; report_id: string | null; begin: number | null; end: number | null };
+  policy: { domain: string | null; adkim: string | null; aspf: string | null; p: string | null; sp: string | null; pct: number | null };
+  total_messages: number;
+  dmarc_pass: number;
+  dmarc_pass_rate: number;
+  failing_sources: number;
+  sources: DmarcReportSource[];
+  /** blocked: likely legitimate (misaligned) sources p=reject would block; spoofing_stopped: unauthenticated ones it is meant to stop */
+  readiness: { ready: boolean; blocked: string[]; spoofing_stopped: string[]; summary: string };
+}

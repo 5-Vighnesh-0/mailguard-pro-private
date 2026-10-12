@@ -782,7 +782,12 @@ function Rollout({ report }: { report: ScanReport }) {
               {p.gate ? (
                 <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-warn">
                   <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  {p.gate}
+                  <span>
+                    {p.gate}{" "}
+                    <Link to="/reports" className="whitespace-nowrap text-violet-soft underline-offset-4 hover:underline print:hidden">
+                      Have reports? Analyze them →
+                    </Link>
+                  </span>
                 </p>
               ) : (
                 <p className="mt-4 flex items-center gap-2 font-mono text-[11px] text-ink-dim">

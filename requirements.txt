@@ -22,5 +22,8 @@ psycopg[binary]==3.3.6
 # Shared state across workers (used only when REDIS_URL is set)
 redis==8.1.0
 
+# Untrusted XML (uploaded DMARC aggregate reports): refuses DTDs, entities, XXE
+defusedxml==0.7.1
+
 # Utilities
 python-dotenv==1.2.2

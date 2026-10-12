@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC SAMPLE for demonstration only. Not a real report: example.com,
+     documentation IP ranges (RFC 5737) and a made-up reporter. -->
+<feedback>
+  <report_metadata>
+    <org_name>Sample Mailbox Provider</org_name>
+    <email>noreply-dmarc@mailbox-provider.example</email>
+    <report_id>sample-ready-0001</report_id>
+    <date_range>
+      <begin>1760313600</begin>
+      <end>1760399999</end>
+    </date_range>
+  </report_metadata>
+  <policy_published>
+    <domain>example.com</domain>
+    <adkim>r</adkim>
+    <aspf>r</aspf>
+    <p>quarantine</p>
+    <sp>quarantine</sp>
+    <pct>100</pct>
+  </policy_published>
+  <!-- Your own mail service: aligned DKIM and SPF -->
+  <record>
+    <row>
+      <source_ip>192.0.2.10</source_ip>
+      <count>1180</count>
+      <policy_evaluated>
+        <disposition>none</disposition>
+        <dkim>pass</dkim>
+        <spf>pass</spf>
+      </policy_evaluated>
+    </row>
+    <identifiers>
+      <header_from>example.com</header_from>
+    </identifiers>
+    <auth_results>
+      <dkim>
+        <domain>example.com</domain>
+        <result>pass</result>
+        <selector>s1</selector>
+      </dkim>
+      <spf>
+        <domain>example.com</domain>
+        <result>pass</result>
+      </spf>
+    </auth_results>
+  </record>
+  <!-- Newsletter tool after setup: signs with d=example.com, so DKIM aligns -->
+  <record>
+    <row>
+      <source_ip>198.51.100.25</source_ip>
+      <count>320</count>
+      <policy_evaluated>
+        <disposition>none</disposition>
+        <dkim>pass</dkim>
+        <spf>fail</spf>
+      </policy_evaluated>
+    </row>
+    <identifiers>
+      <header_from>example.com</header_from>
+      <envelope_from>bounce.newsletter-tool.example</envelope_from>
+    </identifiers>
+    <auth_results>
+      <dkim>
+        <domain>example.com</domain>
+        <result>pass</result>
+        <selector>nl1</selector>
+      </dkim>
+      <spf>
+        <domain>bounce.newsletter-tool.example</domain>
+        <result>pass</result>
+      </spf>
+    </auth_results>
+  </record>
+  <!-- Second outbound server of your own mail service -->
+  <record>
+    <row>
+      <source_ip>192.0.2.11</source_ip>
+      <count>45</count>
+      <policy_evaluated>
+        <disposition>none</disposition>
+        <dkim>pass</dkim>
+        <spf>pass</spf>
+      </policy_evaluated>
+    </row>
+    <identifiers>
+      <header_from>example.com</header_from>
+    </identifiers>
+    <auth_results>
+      <dkim>
+        <domain>example.com</domain>
+        <result>pass</result>
+        <selector>s1</selector>
+      </dkim>
+      <spf>
+        <domain>example.com</domain>
+        <result>pass</result>
+      </spf>
+    </auth_results>
+  </record>
+</feedback>

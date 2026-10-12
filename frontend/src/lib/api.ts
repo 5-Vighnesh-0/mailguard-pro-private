@@ -1,4 +1,4 @@
-import type { BenchmarkData, EmailVerdict, MonitorStatus, PropagationResult, ScanReport } from "./types";
+import type { BenchmarkData, DmarcReportSummary, EmailVerdict, MonitorStatus, PropagationResult, ScanReport } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -13,7 +13,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(path, {
       ...init,
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...init?.headers },
+      // FormData bodies set their own multipart Content-Type
+      headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), Accept: "application/json", ...init?.headers },
     });
   } catch {
     throw new ApiError("Network error: the MailGuard API is unreachable.", 0);
@@ -43,6 +44,11 @@ export const api = {
     ),
   analyzeEmail: (raw_email: string) =>
     request<EmailVerdict>("/api/analyze-email", { method: "POST", body: JSON.stringify({ raw_email }) }),
+  dmarcReport: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<DmarcReportSummary>("/api/dmarc-report", { method: "POST", body });
+  },
   benchmark: () => request<BenchmarkData>("/api/benchmark"),
   monitorSubscribe: (domain: string, email: string) =>
     request<{ status: string; message: string }>("/api/monitor", { method: "POST", body: JSON.stringify({ domain, email }) }),
