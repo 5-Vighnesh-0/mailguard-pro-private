@@ -25,29 +25,29 @@ const BODY = "text-[13.5px] leading-relaxed text-ink-muted lg:text-[15px]";
 const PANEL = "glass-overlay rounded-3xl p-5 lg:p-7";
 const PHONE_Q = "(max-width: 1023px)";
 
-/* The passport's path through the story: x/y are % of the stage, s its scale. */
+/* The passport's path through the story: x/y are % of the stage, s its scale (sized large so its pages are readable). */
 const DESKTOP: Pose[] = [
-  { c: 0, x: 68, y: 50, s: 1.2 }, { c: 0.45, x: 68, y: 50, s: 1.2 },
-  { c: 1, x: 52, y: 64, s: 0.8 }, { c: 1.72, x: 52, y: 64, s: 0.8 },
-  { c: 2, x: 62, y: 52, s: 1.05 }, { c: 2.45, x: 62, y: 52, s: 1.05 },
-  { c: 2.72, x: 62, y: 58, s: 0.95 }, { c: 3, x: 62, y: 46, s: 0.72 }, { c: 3.45, x: 62, y: 46, s: 0.72 },
-  { c: 4, x: 60, y: 50, s: 1 }, { c: 4.45, x: 60, y: 50, s: 1 },
-  { c: 5, x: 62, y: 33, s: 0.82 }, { c: 5.45, x: 62, y: 33, s: 0.82 },
-  { c: 6, x: 66, y: 46, s: 0.95 }, { c: 6.45, x: 66, y: 46, s: 0.95 },
-  { c: 7, x: 72, y: 52, s: 1.15 },
+  { c: 0, x: 68, y: 50, s: 1.68 }, { c: 0.45, x: 68, y: 50, s: 1.68 },
+  { c: 1, x: 59.9, y: 64, s: 1.12 }, { c: 1.72, x: 59.9, y: 64, s: 1.12 },
+  { c: 2, x: 65.5, y: 52, s: 1.47 }, { c: 2.45, x: 65.5, y: 52, s: 1.47 },
+  { c: 2.72, x: 63.2, y: 58, s: 1.33 }, { c: 3, x: 62, y: 46, s: 1.01 }, { c: 3.45, x: 62, y: 46, s: 1.01 },
+  { c: 4, x: 61.2, y: 50, s: 1.2 }, { c: 4.45, x: 61.2, y: 50, s: 1.2 },
+  { c: 5, x: 62, y: 33, s: 1.15 }, { c: 5.45, x: 62, y: 33, s: 1.15 },
+  { c: 6, x: 66, y: 46, s: 1.33 }, { c: 6.45, x: 66, y: 46, s: 1.33 },
+  { c: 7, x: 72, y: 52, s: 1.61 },
 ];
 const PHONE: Pose[] = [
-  { c: 0, x: 50, y: 23, s: 0.8 }, { c: 0.45, x: 50, y: 23, s: 0.8 },
-  { c: 1, x: 50, y: 17, s: 0.48 }, { c: 1.72, x: 50, y: 17, s: 0.48 },
-  { c: 2, x: 50, y: 22, s: 0.74 }, { c: 2.45, x: 50, y: 22, s: 0.74 },
-  { c: 2.72, x: 50, y: 24, s: 0.68 }, { c: 3, x: 50, y: 19, s: 0.56 }, { c: 3.45, x: 50, y: 19, s: 0.56 },
-  { c: 4, x: 50, y: 20, s: 0.62 }, { c: 4.45, x: 50, y: 20, s: 0.62 },
-  { c: 5, x: 50, y: 18, s: 0.56 }, { c: 5.45, x: 50, y: 18, s: 0.56 },
-  { c: 6, x: 50, y: 20, s: 0.62 }, { c: 6.45, x: 50, y: 20, s: 0.62 },
-  { c: 7, x: 50, y: 22, s: 0.8 },
+  { c: 0, x: 50, y: 23, s: 1.08 }, { c: 0.45, x: 50, y: 23, s: 1.08 },
+  { c: 1, x: 50, y: 17, s: 0.65 }, { c: 1.72, x: 50, y: 17, s: 0.65 },
+  { c: 2, x: 50, y: 22, s: 0.8 }, { c: 2.45, x: 50, y: 22, s: 0.8 },
+  { c: 2.72, x: 50, y: 24, s: 0.8 }, { c: 3, x: 50, y: 19, s: 0.76 }, { c: 3.45, x: 50, y: 19, s: 0.76 },
+  { c: 4, x: 50, y: 20, s: 0.8 }, { c: 4.45, x: 50, y: 20, s: 0.8 },
+  { c: 5, x: 50, y: 18, s: 0.76 }, { c: 5.45, x: 50, y: 18, s: 0.76 },
+  { c: 6, x: 50, y: 20, s: 0.8 }, { c: 6.45, x: 50, y: 20, s: 0.8 },
+  { c: 7, x: 50, y: 22, s: 1.08 },
 ];
 /** Where DNS answers from, in passport coordinates (it travels with the passport). */
-const DNS_DESKTOP: Pt = [720, -230];
+const DNS_DESKTOP: Pt = [440, -130];
 const DNS_PHONE: Pt = [P, 500];
 
 /** The flight from the "billing@" line to DNS: trails and the travelling line share it. */
