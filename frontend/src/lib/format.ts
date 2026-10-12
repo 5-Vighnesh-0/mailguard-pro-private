@@ -49,6 +49,8 @@ export function gradeTone(grade: Grade | string): Tone {
       return "violet";
     case "D":
       return "warn";
+    case "?":
+      return "neutral";
     default:
       return "fail";
   }
@@ -71,6 +73,8 @@ export function gradeFor(score: number): Grade {
 
 export function postureLabel(grade: Grade): { label: string; blurb: string } {
   switch (grade) {
+    case "?":
+      return { label: "Grade unknown", blurb: "A check couldn't be completed, so no grade is given. Rescan for a complete result." };
     case "A":
       return { label: "Strong protection", blurb: "Enforced policies across the core protocols. Keep monitoring reports." };
     case "B":

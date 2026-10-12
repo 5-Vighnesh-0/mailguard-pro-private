@@ -79,6 +79,17 @@ class TestSpfParsing:
         types = [i["type"] for i in detect_spf_issues("", parsed)]
         assert "softfail_all" in types and "no_all_mechanism" not in types
 
+    def test_unknown_mechanism_is_permerror(self):
+        # RFC 7208 §5: an unknown mechanism makes evaluation a PermError;
+        # unknown modifiers (name=value) are ignored
+        parsed = [parse_mechanism(x) for x in ["ip4:192.0.2.1", "foo:bar", "bogus=1", "-all"]]
+        issues = [i for i in detect_spf_issues("", parsed) if i["type"] == "unknown_mechanism"]
+        assert len(issues) == 1 and issues[0]["severity"] == "high" and "foo" in issues[0]["description"]
+
+    def test_neutral_all_is_flagged(self):
+        parsed = [parse_mechanism(x) for x in ["ip4:192.0.2.1", "?all"]]
+        assert "neutral_all" in [i["type"] for i in detect_spf_issues("", parsed)]
+
 
 # ---------------------------------------------------------------- DKIM
 
@@ -159,6 +170,11 @@ class TestDmarcInheritance:
     def test_missing_p_is_flagged(self):
         types = [i["type"] for i in dmarc_analyzer.detect_dmarc_issues({"v": "DMARC1"})]
         assert "missing_policy" in types
+
+    def test_no_reporting_is_medium(self):
+        # Without rua there is no evidence for tightening the policy safely
+        issue = next(i for i in dmarc_analyzer.detect_dmarc_issues({"v": "DMARC1", "p": "reject"}) if i["type"] == "no_reporting")
+        assert issue["severity"] == "medium"
 
 
 # ---------------------------------------------------------------- DNSBL

@@ -1,0 +1,828 @@
+{
+  "checkdmarc_version": "6.0.3",
+  "summary": {
+    "error": {
+      "cases": 24,
+      "mailguard": {
+        "detected": 24,
+        "of": 24,
+        "pct": 100.0
+      },
+      "checkdmarc": {
+        "detected": 18,
+        "of": 19,
+        "pct": 94.7
+      },
+      "checkdmarc_not_covered": 5
+    },
+    "weakness": {
+      "cases": 11,
+      "mailguard": {
+        "detected": 11,
+        "of": 11,
+        "pct": 100.0
+      },
+      "checkdmarc": {
+        "detected": 5,
+        "of": 8,
+        "pct": 62.5
+      },
+      "checkdmarc_not_covered": 3
+    },
+    "all_faults": {
+      "cases": 35,
+      "mailguard": {
+        "detected": 35,
+        "of": 35,
+        "pct": 100.0
+      },
+      "checkdmarc": {
+        "detected": 23,
+        "of": 27,
+        "pct": 85.2
+      }
+    },
+    "clean": {
+      "cases": 8,
+      "mailguard_false_positives": 0,
+      "checkdmarc_false_positives": 0
+    },
+    "head_to_head": {
+      "both": 23,
+      "mailguard_only": 12,
+      "checkdmarc_only": 0,
+      "neither": 0
+    }
+  },
+  "rows": [
+    {
+      "domain": "case00.mglab.test",
+      "label": "spf_missing",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "no_spf_record"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: An SPF record does not exist."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case01.mglab.test",
+      "label": "spf_duplicate_records",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "multiple_spf_records"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: The domain has multiple SPF TXT records"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case02.mglab.test",
+      "label": "spf_over_10_lookups",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "too_many_lookups"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: Parsing the SPF record requires 11/10 maximum DNS lookups (RFC 7208 \u00a7 4.6.4)"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case03.mglab.test",
+      "label": "spf_include_without_spf",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "include_without_spf"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: The include target nospf.case03.mglab.test has no SPF record, which RFC 7208 \u00a7 5.2 defines as a permanent error (permerror): An SPF record does not exist."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case04.mglab.test",
+      "label": "spf_void_lookups",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "too_many_void_lookups"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: Parsing the SPF record has 3/2 maximum void DNS lookups (RFC 7208 \u00a7 4.6.4)"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case05.mglab.test",
+      "label": "spf_invalid_ip",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "invalid_ip"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: 999.1.1.1 is not a valid IPv4 value."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case06.mglab.test",
+      "label": "spf_unknown_mechanism",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "unknown_mechanism"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "error: case06.mglab.test: foo is not a valid SPF mechanism or modifier"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case07.mglab.test",
+      "label": "spf_plus_all",
+      "category": "error",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "permissive_all"
+        ]
+      },
+      "checkdmarc": {
+        "spf": []
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": false
+    },
+    {
+      "domain": "case08.mglab.test",
+      "label": "spf_no_all",
+      "category": "weakness",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "no_all_mechanism"
+        ]
+      },
+      "checkdmarc": {
+        "spf": []
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": false
+    },
+    {
+      "domain": "case09.mglab.test",
+      "label": "spf_neutral_all",
+      "category": "weakness",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "neutral_all"
+        ]
+      },
+      "checkdmarc": {
+        "spf": []
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": false
+    },
+    {
+      "domain": "case10.mglab.test",
+      "label": "spf_ptr_mechanism",
+      "category": "weakness",
+      "record": "spf",
+      "mailguard": {
+        "spf": [
+          "deprecated_ptr"
+        ]
+      },
+      "checkdmarc": {
+        "spf": [
+          "warning: Error when processing case10.mglab.test: The ptr mechanism should not be used (RFC 7208 \u00a7 5.5)"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case11.mglab.test",
+      "label": "dmarc_missing",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "no_dmarc_record"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "error: A DMARC record does not exist for this domain or its parent domains."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case12.mglab.test",
+      "label": "dmarc_duplicate_records",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "multiple_dmarc_records",
+          "no_reporting"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "error: Multiple DMARC policy records are not permitted - https://www.rfc-editor.org/rfc/rfc9989.html#section-4.10"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case13.mglab.test",
+      "label": "dmarc_invalid_policy",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "invalid_policy"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "error: Tag p must have one of the following values: none,quarantine,reject - not rejct"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case14.mglab.test",
+      "label": "dmarc_missing_policy_tag",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "missing_policy"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: A missing p tag is equivalent to p=none in RFC 9989, but a p tag is required in older versions of DMARC.",
+          "warning: A p tag value of none makes DMARC unenforced on email sent as case14.mglab.test."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case15.mglab.test",
+      "label": "dmarc_bad_version",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "no_dmarc_record"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "error: Unrelated TXT records were discovered. These should be removed, as some receivers may not expect to find unrelated TXT records at _dmarc.case15.mglab.test\n\nv=DMARC2; p=reject; rua=mailto:dmarc@case15.mglab.test"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case16.mglab.test",
+      "label": "dmarc_invalid_pct",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "invalid_pct"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: Support for the pct tag was removed in RFC 9989"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case17.mglab.test",
+      "label": "dmarc_invalid_rua_uri",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "invalid_rua"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "error: dmarc@case17.mglab.test is not a valid DMARC report URI - please make sure that the URI begins with a scheme such as mailto:"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case18.mglab.test",
+      "label": "dmarc_invalid_sp",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "invalid_subdomain_policy"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "error: Tag sp must have one of the following values: none,quarantine,reject - not maybe"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case19.mglab.test",
+      "label": "dmarc_unauthorized_external_rua",
+      "category": "error",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "unauthorized_external_rua"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: reports.example.net does not indicate that it accepts DMARC reports about case19.mglab.test - Authorization record not found: case19.mglab.test._report._dmarc.reports.example.net IN TXT \"v=DMARC1\""
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case20.mglab.test",
+      "label": "dmarc_p_none",
+      "category": "weakness",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "monitoring_only"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: A p tag value of none makes DMARC unenforced on email sent as case20.mglab.test."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case21.mglab.test",
+      "label": "dmarc_partial_pct",
+      "category": "weakness",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "partial_enforcement"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: Support for the pct tag was removed in RFC 9989"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case22.mglab.test",
+      "label": "dmarc_no_reporting",
+      "category": "weakness",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "no_reporting"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: rua tag (destination for aggregate reports) not found."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case23.mglab.test",
+      "label": "dmarc_weak_subdomain_policy",
+      "category": "weakness",
+      "record": "dmarc",
+      "mailguard": {
+        "dmarc": [
+          "weak_subdomain_policy"
+        ]
+      },
+      "checkdmarc": {
+        "dmarc": [
+          "warning: An sp tag value of none makes DMARC unenforced on email sent as a subdomain of case23.mglab.test."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case24.mglab.test",
+      "label": "dkim_missing",
+      "category": "error",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "no_dkim_record"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case25.mglab.test",
+      "label": "dkim_revoked_only",
+      "category": "error",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "only_revoked_dkim"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case26.mglab.test",
+      "label": "dkim_invalid_key",
+      "category": "error",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "invalid_key"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case27.mglab.test",
+      "label": "dkim_bad_version",
+      "category": "error",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "invalid_dkim_version"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case28.mglab.test",
+      "label": "dkim_512_bit_key",
+      "category": "error",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "weak_key_critical"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case29.mglab.test",
+      "label": "dkim_1024_bit_key",
+      "category": "weakness",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "weak_key"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case30.mglab.test",
+      "label": "dkim_testing_mode",
+      "category": "weakness",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "testing_mode"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case31.mglab.test",
+      "label": "dkim_sha1_only",
+      "category": "weakness",
+      "record": "dkim",
+      "mailguard": {
+        "dkim": [
+          "weak_hash"
+        ]
+      },
+      "checkdmarc": {
+        "dkim": null
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": null
+    },
+    {
+      "domain": "case32.mglab.test",
+      "label": "mx_missing",
+      "category": "error",
+      "record": "mx",
+      "mailguard": {
+        "mx": [
+          "no_mx_record"
+        ]
+      },
+      "checkdmarc": {
+        "mx": [
+          "warning: case32.mglab.test has no MX records; mail could still be delivered to the address of an A or AAAA record for the domain, if one exists (the implicit MX rule in RFC 5321 section 5.1)"
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case33.mglab.test",
+      "label": "mx_target_unresolvable",
+      "category": "error",
+      "record": "mx",
+      "mailguard": {
+        "mx": [
+          "unreachable_mx"
+        ]
+      },
+      "checkdmarc": {
+        "mx": [
+          "warning: The domain ghost.case33.mglab.test does not exist.",
+          "warning: The domain ghost2.case33.mglab.test does not exist."
+        ]
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": true
+    },
+    {
+      "domain": "case34.mglab.test",
+      "label": "mx_single_host",
+      "category": "weakness",
+      "record": "mx",
+      "mailguard": {
+        "mx": [
+          "single_mx"
+        ]
+      },
+      "checkdmarc": {
+        "mx": []
+      },
+      "mailguard_detected": true,
+      "checkdmarc_detected": false
+    },
+    {
+      "domain": "case35.mglab.test",
+      "label": "clean_baseline",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case36.mglab.test",
+      "label": "clean_google_selector",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case37.mglab.test",
+      "label": "clean_includes_within_limit",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case38.mglab.test",
+      "label": "clean_quarantine_full_pct",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case39.mglab.test",
+      "label": "clean_three_mx",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case40.mglab.test",
+      "label": "clean_authorized_external_rua",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case41.mglab.test",
+      "label": "clean_two_selectors",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    },
+    {
+      "domain": "case42.mglab.test",
+      "label": "clean_ipv6_spf",
+      "category": "clean",
+      "record": null,
+      "mailguard": {
+        "spf": [],
+        "dkim": [],
+        "dmarc": [],
+        "mx": []
+      },
+      "checkdmarc": {
+        "spf": [],
+        "dkim": null,
+        "dmarc": [],
+        "mx": []
+      },
+      "mailguard_fp": false,
+      "checkdmarc_fp": false
+    }
+  ]
+}

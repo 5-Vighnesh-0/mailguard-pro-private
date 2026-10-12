@@ -168,6 +168,8 @@ export interface RolloutPhase {
   phase: number;
   action: string;
   goal: string;
+  /** Evidence required before this phase (tightening waits for rua reports) */
+  gate?: string;
 }
 
 export interface ScanReport {
@@ -207,7 +209,8 @@ export interface ScanReport {
   dkim_selectors: string[];
 }
 
-export type Grade = "A" | "B" | "C" | "D" | "F";
+// "?" = a scored check couldn't be completed, so no grade is given
+export type Grade = "A" | "B" | "C" | "D" | "F" | "?";
 
 export interface BenchmarkRow {
   domain: string;
