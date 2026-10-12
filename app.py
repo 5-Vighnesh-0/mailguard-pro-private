@@ -525,6 +525,23 @@ def api_analyze_email():
     return jsonify(result)
 
 
+@app.route("/api/dmarc-report", methods=["POST"])
+@limiter.limit("20 per minute")
+def api_dmarc_report():
+    """Summarize an uploaded DMARC aggregate report. Read in memory, never stored or logged."""
+    from email_checker.dmarc_reports import ReportError, summarize_report
+
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return _json_error("Choose a DMARC aggregate report to upload.", 400)
+    if not upload.filename.lower().endswith((".xml", ".gz", ".zip")):
+        return _json_error("Upload a .xml, .xml.gz or .zip DMARC aggregate report.", 400)
+    try:
+        return jsonify(summarize_report(upload.read(), upload.filename))
+    except ReportError as e:
+        return _json_error(str(e), 400)
+
+
 # Benchmark results are shared by all visitors (and workers, with Redis) and
 # refreshed every 6 hours.
 _benchmark_lock = threading.Lock()
@@ -1059,7 +1076,7 @@ def ratelimit_handler(e):
 
 @app.errorhandler(413)
 def too_large_handler(e):
-    return _json_error("Request body too large.", 413)
+    return _json_error("Request body too large (1 MB limit).", 413)
 
 
 # ============================================

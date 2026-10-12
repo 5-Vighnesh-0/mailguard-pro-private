@@ -28,5 +28,8 @@ pyjwt[crypto]==2.15.1
 # Error tracking (only active when SENTRY_DSN is set)
 sentry-sdk[flask]==2.71.0
 
+# Untrusted XML (uploaded DMARC aggregate reports): refuses DTDs, entities, XXE
+defusedxml==0.7.1
+
 # Utilities
 python-dotenv==1.2.2

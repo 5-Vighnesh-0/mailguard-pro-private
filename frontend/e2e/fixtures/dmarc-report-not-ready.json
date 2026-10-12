@@ -1,0 +1,119 @@
+{
+  "metadata": {
+    "org_name": "Sample Mailbox Provider",
+    "email": "noreply-dmarc@mailbox-provider.example",
+    "report_id": "sample-not-ready-0001",
+    "begin": 1759708800,
+    "end": 1759795199
+  },
+  "policy": {
+    "domain": "example.com",
+    "adkim": "r",
+    "aspf": "r",
+    "p": "none",
+    "sp": "none",
+    "pct": 100
+  },
+  "total_messages": 1627,
+  "dmarc_pass": 1230,
+  "dmarc_pass_rate": 75.6,
+  "failing_sources": 2,
+  "sources": [
+    {
+      "source_ip": "192.0.2.10",
+      "count": 1230,
+      "spf_aligned_pass": 1200,
+      "dkim_aligned_pass": 1230,
+      "dmarc_pass": 1230,
+      "dmarc_fail": 0,
+      "header_from": [
+        "example.com"
+      ],
+      "envelope_from": [
+        "example.com"
+      ],
+      "auth_results": {
+        "dkim": [
+          {
+            "domain": "example.com",
+            "result": "pass",
+            "selector": "s1"
+          }
+        ],
+        "spf": [
+          {
+            "domain": "example.com",
+            "result": "pass"
+          },
+          {
+            "domain": "example.com",
+            "result": "softfail"
+          }
+        ]
+      },
+      "classification": "pass",
+      "explanation": "Passes DMARC: aligned SPF or DKIM.",
+      "fix": null
+    },
+    {
+      "source_ip": "198.51.100.25",
+      "count": 340,
+      "spf_aligned_pass": 0,
+      "dkim_aligned_pass": 0,
+      "dmarc_pass": 0,
+      "dmarc_fail": 340,
+      "header_from": [
+        "example.com"
+      ],
+      "envelope_from": [
+        "bounce.newsletter-tool.example"
+      ],
+      "auth_results": {
+        "dkim": [],
+        "spf": [
+          {
+            "domain": "bounce.newsletter-tool.example",
+            "result": "pass"
+          }
+        ]
+      },
+      "classification": "misaligned",
+      "explanation": "Passes SPF or DKIM, but for a domain other than the one in From. Usually a legitimate service (newsletter, CRM, help desk) that hasn't been set up for your domain.",
+      "fix": "Turn on DKIM signing with your domain in that service (custom DKIM) or give it a custom return-path on your domain so SPF aligns."
+    },
+    {
+      "source_ip": "203.0.113.66",
+      "count": 57,
+      "spf_aligned_pass": 0,
+      "dkim_aligned_pass": 0,
+      "dmarc_pass": 0,
+      "dmarc_fail": 57,
+      "header_from": [
+        "example.com"
+      ],
+      "envelope_from": [],
+      "auth_results": {
+        "dkim": [],
+        "spf": [
+          {
+            "domain": "example.com",
+            "result": "fail"
+          }
+        ]
+      },
+      "classification": "unauthenticated",
+      "explanation": "Passes neither SPF nor DKIM for any domain. Likely spoofing, or a server of yours with no authentication.",
+      "fix": "If you don't recognise it, this is exactly what p=reject blocks. If it's yours, add it to SPF and sign its mail with DKIM."
+    }
+  ],
+  "readiness": {
+    "ready": false,
+    "blocked": [
+      "198.51.100.25"
+    ],
+    "spoofing_stopped": [
+      "203.0.113.66"
+    ],
+    "summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set up the misaligned services first."
+  }
+}

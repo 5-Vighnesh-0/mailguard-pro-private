@@ -12,6 +12,7 @@ async function mockApi(page: Page) {
       return route.fulfill({ contentType: "application/json", body: fixture(`scan-${domain}.json`) });
     }
     if (url.pathname === "/api/analyze-email") return route.fulfill({ contentType: "application/json", body: fixture("verdict.json") });
+    if (url.pathname === "/api/dmarc-report") return route.fulfill({ contentType: "application/json", body: fixture("dmarc-report-not-ready.json") });
     return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: `not mocked: ${url.pathname}` }) });
   });
 }
@@ -322,4 +323,13 @@ test("without DMARC reports the rollout adds rua first and blocks tightening", a
   await page.goto("/results/norua.example");
   await expect(page.getByText("Add rua= reporting to your DMARC record").filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Blocked until rua reports arrive/).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a DMARC aggregate report shows the p=reject verdict and a misaligned sender", async ({ page }) => {
+  await page.goto("/reports");
+  await page.getByRole("button", { name: /Load sample \(not ready\)/ }).click();
+  await expect(page.getByRole("heading", { name: "Not ready: 1 legitimate source would be blocked" })).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: "198.51.100.25" });
+  await expect(row).toContainText("Misaligned");
+  await expect(row).toContainText("340");
 });

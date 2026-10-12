@@ -38,6 +38,7 @@ const loaders = {
   results: () => import("./pages/Results"),
   message: () => import("./pages/MessageCheck"),
   verdict: () => import("./pages/Verdict"),
+  reports: () => import("./pages/DmarcReports"),
   benchmark: () => import("./pages/Benchmark"),
   compare: () => import("./pages/Compare"),
   learn: () => import("./pages/Learn"),
@@ -50,6 +51,7 @@ const loaders = {
 const Results = lazyPage(loaders.results);
 const MessageCheck = lazyPage(loaders.message);
 const Verdict = lazyPage(loaders.verdict);
+const DmarcReports = lazyPage(loaders.reports);
 const Benchmark = lazyPage(loaders.benchmark);
 const Compare = lazyPage(loaders.compare);
 const Learn = lazyPage(loaders.learn);
@@ -130,6 +132,7 @@ export default function App() {
                   <Route path="/results/:domain" element={<Results />} />
                   <Route path="/message" element={<MessageCheck />} />
                   <Route path="/message/verdict" element={<Verdict />} />
+                  <Route path="/reports" element={<DmarcReports />} />
                   <Route path="/benchmark" element={<Benchmark />} />
                   <Route path="/compare" element={<Compare />} />
                   <Route path="/learn" element={<Learn />} />

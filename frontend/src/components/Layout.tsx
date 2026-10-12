@@ -9,6 +9,7 @@ import { scrollToY, useLenis } from "./SmoothScroll";
 const NAV = [
   { to: "/", label: "Analyze", match: (p: string) => p === "/" || p.startsWith("/results") },
   { to: "/message", label: "Message Check", match: (p: string) => p.startsWith("/message") },
+  { to: "/reports", label: "Reports", match: (p: string) => p.startsWith("/reports") },
   { to: "/benchmark", label: "Benchmark", match: (p: string) => p.startsWith("/benchmark") },
   { to: "/compare", label: "Compare", match: (p: string) => p.startsWith("/compare") },
   { to: "/learn", label: "Learn", match: (p: string) => p.startsWith("/learn") },
