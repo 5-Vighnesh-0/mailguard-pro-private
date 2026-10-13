@@ -109,3 +109,17 @@ class TestMetrics:
         metrics.inc("mailguard_cache_total", result="hit")
         assert 'mailguard_cache_total{result="hit"} 1' in metrics.render()
         metrics.reset()
+
+
+def test_redis_url_survives_common_paste_mistakes(monkeypatch):
+    # A pasted `redis-cli ...` line or a non-redis URL used to crash startup
+    from email_checker.store import redis_url
+
+    for raw, want in [
+        ("", ""),
+        ("rediss://default:pw@h.upstash.io:6379", "rediss://default:pw@h.upstash.io:6379"),
+        ("redis-cli --tls -u redis://default:pw@h.upstash.io:6379", "rediss://default:pw@h.upstash.io:6379"),
+        ("https://h.upstash.io", ""),
+    ]:
+        monkeypatch.setenv("REDIS_URL", raw)
+        assert redis_url() == want, raw

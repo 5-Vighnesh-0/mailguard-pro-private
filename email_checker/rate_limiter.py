@@ -3,10 +3,11 @@ rate_limiter.py — Rate limiting configuration for MailGuard Pro.
 """
 
 import logging
-import os
 
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+
+from email_checker.store import redis_url
 
 logger = logging.getLogger(__name__)
 
@@ -16,8 +17,8 @@ logger = logging.getLogger(__name__)
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["30 per minute", "500 per day"],
-    storage_uri=os.getenv("REDIS_URL") or "memory://",
-    in_memory_fallback_enabled=bool(os.getenv("REDIS_URL")),
+    storage_uri=redis_url() or "memory://",
+    in_memory_fallback_enabled=bool(redis_url()),
     strategy="fixed-window",
 )
 

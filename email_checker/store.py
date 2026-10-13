@@ -13,6 +13,7 @@ per-domain limiter fails open, with a warning in the log.
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import defaultdict
@@ -24,6 +25,25 @@ _client_lock = threading.Lock()
 _client_checked = False
 
 
+def redis_url() -> str:
+    """REDIS_URL as a usable redis:// or rediss:// URL, or "".
+
+    Pasting Upstash's whole `redis-cli --tls -u redis://...` line used to crash startup (the
+    limiter rejects unknown schemes), so the URL is picked out of it; anything else is ignored
+    with a log line instead of taking the service down.
+    """
+    raw = os.getenv("REDIS_URL", "").strip()
+    if not raw:
+        return ""
+    m = re.search(r"rediss?://\S+", raw)
+    if not m:
+        logger.error("REDIS_URL must start with redis:// or rediss://; ignoring it and using per-process memory.")
+        return ""
+    url = m.group(0)
+    # redis-cli --tls with a redis:// URL means TLS; the Python client needs rediss:// for that
+    return "rediss://" + url[len("redis://"):] if "--tls" in raw and url.startswith("redis://") else url
+
+
 def redis_client():
     """The shared Redis client, or None when REDIS_URL is unset/unreachable."""
     global _client, _client_checked
@@ -32,7 +52,7 @@ def redis_client():
     with _client_lock:
         if _client_checked:
             return _client
-        url = os.getenv("REDIS_URL", "").strip()
+        url = redis_url()
         if url:
             try:
                 import redis
