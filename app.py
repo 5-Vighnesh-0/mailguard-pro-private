@@ -1101,17 +1101,59 @@ def monitor_backup_command():
 @app.route("/api/health")
 @limiter.exempt
 def health():
-    """Liveness: fails only on what a restart fixes (a worker running out of file descriptors)."""
+    """Liveness: fails only on what a restart fixes (a worker running out of file descriptors).
+
+    ?deep=1 also checks each dependency (for an uptime monitor, every 30-60 minutes, not every
+    few seconds: it wakes the database). Deep results never change the status code, so a slow
+    database can't make the platform restart a healthy service; they say only ok/off/error.
+    """
     fds = metrics.open_files()
     leaking = bool(fds and fds[0] >= 0.8 * fds[1])
-    return jsonify(
-        {
-            "status": "unhealthy" if leaking else "healthy",
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "dns": active_resolver_info(),
-            **({"open_files": f"{fds[0]}/{fds[1]}"} if fds else {}),
-        }
-    ), 503 if leaking else 200
+    body = {
+        "status": "unhealthy" if leaking else "healthy",
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "dns": active_resolver_info(),
+        **({"open_files": f"{fds[0]}/{fds[1]}"} if fds else {}),
+    }
+    if request.args.get("deep") == "1":
+        body["checks"] = _deep_checks()
+    return jsonify(body), 503 if leaking else 200
+
+
+_deep = {"at": 0.0, "checks": {}}
+
+
+def _deep_checks() -> dict:
+    """ok / off (not configured) / error per dependency; cached 30 s so it can't be hammered."""
+    if time.time() - _deep["at"] < 30:
+        return _deep["checks"]
+    from email_checker.db import connect, is_sqlite
+    from email_checker.store import redis_url
+
+    checks = {}
+    try:
+        with connect() as conn:
+            conn.execute("SELECT 1")
+        checks["database"] = "ok (sqlite)" if is_sqlite() else "ok"
+    except Exception as e:
+        logger.error(f"Health: database check failed: {e.__class__.__name__}")
+        checks["database"] = "error"
+    if not redis_url():
+        checks["redis"] = "error (REDIS_URL not a redis:// URL)" if os.getenv("REDIS_URL", "").strip() else "off"
+    else:
+        try:
+            import redis
+
+            redis.Redis.from_url(redis_url(), socket_timeout=2, socket_connect_timeout=2).ping()
+            checks["redis"] = "ok"
+        except Exception as e:
+            # the exception class says what's wrong (auth, DNS, TLS) without echoing the URL
+            logger.error(f"Health: Redis check failed: {e.__class__.__name__}: {str(e)[:120]}")
+            checks["redis"] = f"error ({e.__class__.__name__})"
+    backend = os.getenv("MAIL_BACKEND", "console").lower()
+    checks["mail"] = backend if backend != "brevo" or os.getenv("BREVO_API_KEY") else "error (BREVO_API_KEY missing)"
+    _deep.update(at=time.time(), checks=checks)
+    return checks
 
 
 @app.errorhandler(429)

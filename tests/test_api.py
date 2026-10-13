@@ -159,3 +159,16 @@ def test_report_has_four_scored_checks_plus_blocklists(monkeypatch):
     assert "blacklisted" in {c["id"] for c in report["overall"]["caps"]}
     assert {r["source"] for r in report["recommendations"]} <= four | {"blacklist"}
     assert {g["id"] for g in report["generated_records"]} <= {"spf", "dmarc"}
+
+
+def test_deep_health_reports_dependencies_without_failing_liveness(client, monkeypatch):
+    import app as app_module
+
+    app_module._deep["at"] = 0
+    monkeypatch.setenv("REDIS_URL", "https://not-redis.example")
+    r = client.get("/api/health?deep=1")
+    assert r.status_code == 200
+    checks = r.get_json()["checks"]
+    assert checks["database"].startswith("ok") and checks["redis"].startswith("error")
+    assert "not-redis" not in r.get_data(as_text=True)  # never echoes the configured value
+    assert "checks" not in client.get("/api/health").get_json()

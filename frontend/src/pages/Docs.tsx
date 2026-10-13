@@ -16,7 +16,7 @@ const ENDPOINTS = [
   { method: "GET", path: "/api/benchmark", auth: false, limit: "30 / min", desc: "Live scores for the 20-domain benchmark cohort. Cached for 6 hours." },
   { method: "GET", path: "/api/propagation", auth: false, limit: "20 / min", desc: "One record (?domain=&record=spf|dmarc|mx|dkim|ns) across Google, Cloudflare, Quad9, OpenDNS and the authoritative server." },
   { method: "POST", path: "/api/monitor", auth: false, limit: "5 / min", desc: "Start monitoring: { \"domain\", \"email\" }. Sends a double-opt-in confirmation link." },
-  { method: "GET", path: "/api/health", auth: false, limit: "—", desc: "Liveness probe, including which DNS resolvers are in use and any benched as unhealthy." },
+  { method: "GET", path: "/api/health", auth: false, limit: "—", desc: "Liveness probe, including which DNS resolvers are in use and any benched as unhealthy. Add ?deep=1 to also check the database, Redis and email (ok / off / error)." },
   { method: "GET", path: "/api/ready", auth: false, limit: "—", desc: "Readiness: DNS, Redis (if configured) and the monitoring database. 503 when degraded." },
   { method: "GET", path: "/api/metrics", auth: true, limit: "—", desc: "Prometheus metrics. Send Authorization: Bearer $METRICS_TOKEN (localhost only when unset)." },
 ];
