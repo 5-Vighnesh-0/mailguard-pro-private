@@ -1,0 +1,81 @@
+name: Database backup
+
+# Weekly encrypted dump of the production database, kept 30 days as a private artifact,
+# and restored into a throwaway Postgres every time so the restore itself is tested.
+# Needs repository secrets: DATABASE_URL (same as monitor.yml) and BACKUP_PASSPHRASE
+# (a long random passphrase kept somewhere other than GitHub, e.g. a password manager).
+# Manual restore steps: docs/runbooks/backup-restore.md
+
+on:
+  schedule:
+    - cron: "41 6 * * 1" # Mondays 06:41 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      scratch: # the restore test target; thrown away with the runner
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: scratch
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Postgres 17 client (as the runner user, so it can shred what it writes)
+        run: echo "PG=docker run --rm --network host --user $(id -u):$(id -g) -v $PWD:/w -w /w postgres:17" >> "$GITHUB_ENV"
+
+      - name: Check secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$DATABASE_URL" ] || { echo "::error::DATABASE_URL secret is missing"; exit 1; }
+          [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE secret is missing or shorter than 20 characters"; exit 1; }
+
+      - name: Dump (custom format, compressed)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          # The app's SQLAlchemy URL says postgresql+psycopg://; pg_dump wants postgresql://
+          url="${DATABASE_URL/+psycopg/}"
+          $PG pg_dump --format=custom --no-owner --no-privileges --file=/w/db.dump "$url"
+          ls -l db.dump
+
+      - name: Restore test into a scratch database
+        run: |
+          $PG pg_restore --no-owner --no-privileges --exit-on-error \
+            --dbname=postgresql://postgres:scratch@127.0.0.1:5432/postgres /w/db.dump
+          # Counts only, never contents: proves the tables came back
+          $PG psql -At postgresql://postgres:scratch@127.0.0.1:5432/postgres -c "
+            SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_schema = 'public';
+            SELECT 'users=' || count(*) FROM users;
+            SELECT 'watches=' || count(*) FROM watches;
+            SELECT 'scans=' || count(*) FROM scans;" | tee counts.txt
+          grep -q '^users=' counts.txt
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            --output "mailguard-db-$stamp.dump.gpg" db.dump <<< "$BACKUP_PASSPHRASE"
+          shred -u db.dump
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mailguard-db-${{ env.STAMP }}
+          path: mailguard-db-${{ env.STAMP }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

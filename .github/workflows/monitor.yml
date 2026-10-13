@@ -2,7 +2,7 @@ name: Monitor watched domains
 
 # Re-checks every watched domain and emails owners about changes. Render's free plan
 # has no cron jobs, so this runs on GitHub Actions against the same Neon database.
-# Needs repository secrets: DATABASE_URL, PUBLIC_BASE_URL, BREVO_API_KEY, SMTP_FROM
+# Needs repository secrets: DATABASE_URL, PUBLIC_BASE_URL, RESEND_API_KEY, SMTP_FROM
 # (Settings -> Secrets and variables -> Actions).
 
 on:
@@ -36,8 +36,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}
-          MAIL_BACKEND: brevo
-          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          MAIL_BACKEND: resend
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           DNS_RESOLVERS: system
         run: flask --app wsgi monitor-run
