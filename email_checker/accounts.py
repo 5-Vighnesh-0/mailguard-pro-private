@@ -105,15 +105,35 @@ def sign_up(email: str, password: str) -> dict:
     return session
 
 
+LOGIN_FREE_FAILURES = 5  # wrong passwords per email before backoff starts
+LOGIN_MAX_WAIT = 3600
+
+
+def _login_wait(count: int) -> int:
+    """Seconds to wait after `count` wrong passwords: 1, 2, 4... minutes, capped at an hour."""
+    return 0 if count < LOGIN_FREE_FAILURES else min(LOGIN_MAX_WAIT, 60 * 2 ** (count - LOGIN_FREE_FAILURES))
+
+
 def sign_in(email: str, password: str) -> dict:
     email = email.strip().lower()
+    now = int(time.time())
     with connect() as conn:
+        # Per-email throttle, shared by every worker and IP (audit L6: per-IP limits alone don't
+        # slow credential stuffing). Counted for unknown emails too, so it reveals nothing.
+        fail = conn.execute("SELECT count, last_at FROM login_failures WHERE email = ?", (email,)).fetchone()
+        wait = _login_wait(fail["count"]) - (now - fail["last_at"]) if fail else 0
+        if wait > 0:
+            raise AccountError(f"Too many wrong passwords. Try again in {max(1, round(wait / 60))} min, or reset your password.")
         user = conn.execute("SELECT id, email, password_hash FROM users WHERE email = ?", (email,)).fetchone()
         # Provider-only accounts have no password ("")
         ok = check_password_hash(user["password_hash"] if user and user["password_hash"] else _DUMMY_HASH, password)
         if not user or not ok:
+            n = (fail["count"] if fail else 0) + 1
+            conn.execute("DELETE FROM login_failures WHERE email = ?", (email,))
+            conn.execute("INSERT INTO login_failures (email, count, last_at) VALUES (?, ?, ?)", (email, n, now))
             raise AccountError("Email or password is incorrect.")
-        return {"token": _new_session(conn, user["id"], int(time.time())), "user": _user(conn, user["id"])}
+        conn.execute("DELETE FROM login_failures WHERE email = ?", (email,))
+        return {"token": _new_session(conn, user["id"], now), "user": _user(conn, user["id"])}
 
 
 def user_for(token: str) -> dict | None:
@@ -318,6 +338,7 @@ def reset_password(email: str, code: str, password: str, source: str = "") -> di
         if not user or not _take_code(conn, email, "reset", code, source):
             raise AccountError("That code is wrong or has expired. Request a new one.")
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), user["id"]))
+        conn.execute("DELETE FROM login_failures WHERE email = ?", (email,))  # the owner proved themselves
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))  # sign out every other device
         _mark_verified(conn, user["id"])  # the code proved the address
         return {"token": _new_session(conn, user["id"], int(time.time())), "user": _user(conn, user["id"])}

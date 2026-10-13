@@ -136,6 +136,13 @@ Table(
 )
 
 Table(
+    "login_failures", metadata,  # wrong passwords per email, for backoff across workers and IPs (audit L6)
+    Column("email", Text, primary_key=True),
+    Column("count", Integer, nullable=False),
+    Column("last_at", BigInteger, nullable=False),
+)
+
+Table(
     "mail_log", metadata,  # every outbound email, for per-recipient and daily budgets (audit M2)
     Column("id", Integer, primary_key=True),
     Column("recipient_hash", Text, nullable=False),  # SHA-256 of the lowercased address

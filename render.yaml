@@ -58,3 +58,7 @@ services:
         sync: false
       - key: VITE_TURNSTILE_SITE_KEY
         sync: false
+      # Shared rate-limit counters across workers and restarts (audit L6), e.g. a free Upstash
+      # Redis: rediss://default:<password>@<host>:6379. Unset = per-process limits.
+      - key: REDIS_URL
+        sync: false

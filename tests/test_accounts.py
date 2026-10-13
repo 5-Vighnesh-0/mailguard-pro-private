@@ -1,6 +1,7 @@
 import app as app_module
 import pytest
 from email_checker.rate_limiter import limiter
+from email_checker import accounts
 
 
 @pytest.fixture
@@ -71,3 +72,23 @@ def test_profile_name_methods_and_password_change(client):
     assert client.get("/api/auth/me", headers=auth(t)).status_code == 200  # this device stays signed in
     assert client.get("/api/auth/me", headers=auth(other)).status_code == 401  # other devices signed out
     assert client.post("/api/auth/login", json={"email": "p@example.com", "password": "second password"}).status_code == 200
+
+
+def test_wrong_passwords_back_off_per_email(monkeypatch):
+    # audit L6: a per-email throttle that holds across IPs and workers
+    t = [1_000_000]
+    monkeypatch.setattr(accounts.time, "time", lambda: t[0])
+    accounts.sign_up("s@example.com", "right password")
+    for _ in range(accounts.LOGIN_FREE_FAILURES):
+        with pytest.raises(accounts.AccountError, match="incorrect"):
+            accounts.sign_in("s@example.com", "wrong password")
+    with pytest.raises(accounts.AccountError, match="Too many"):
+        accounts.sign_in("s@example.com", "right password")  # even the right one waits
+    t[0] += 61
+    assert accounts.sign_in("s@example.com", "right password")["token"]
+    # unknown emails get the same treatment, so the throttle reveals nothing
+    for _ in range(accounts.LOGIN_FREE_FAILURES):
+        with pytest.raises(accounts.AccountError, match="incorrect"):
+            accounts.sign_in("nobody@example.com", "x" * 10)
+    with pytest.raises(accounts.AccountError, match="Too many"):
+        accounts.sign_in("nobody@example.com", "x" * 10)
