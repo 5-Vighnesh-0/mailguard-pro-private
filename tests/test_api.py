@@ -172,3 +172,10 @@ def test_deep_health_reports_dependencies_without_failing_liveness(client, monke
     assert checks["database"].startswith("ok") and checks["redis"].startswith("error")
     assert "not-redis" not in r.get_data(as_text=True)  # never echoes the configured value
     assert "checks" not in client.get("/api/health").get_json()
+
+
+def test_client_error_reports_are_capped_and_never_fail(client, caplog):
+    r = client.post("/api/client-error", json={"source": "web", "message": "x" * 5000, "path": "/monitor/secret?confirm=1"})
+    assert r.status_code == 204
+    assert client.post("/api/client-error", data="not json").status_code == 204
+    assert "secret" not in caplog.text and "/monitor/[token]" in caplog.text

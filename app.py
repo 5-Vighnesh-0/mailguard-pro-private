@@ -1098,6 +1098,37 @@ def monitor_backup_command():
     print(f"Backup written to {dest}")
 
 
+@app.route("/api/client-error", methods=["POST"])
+@limiter.limit("10 per minute; 200 per day")
+def api_client_error():
+    """Crash reports from the website and the app, forwarded to Sentry (and the log).
+
+    The clients carry no Sentry SDK: one DSN on the server, no third-party script or CSP change.
+    Untrusted input, so every field is a capped string; there's no page content or user data.
+    """
+    p = request.get_json(silent=True) or {}
+
+    def field(k: str, n: int) -> str:
+        return str(p.get(k) or "")[:n]
+
+    source = field("source", 10) if field("source", 10) in ("web", "app") else "unknown"
+    message, stack = field("message", 300) or "Unknown client error", field("stack", 4000)
+    # the page path only (query strings can carry domains), with monitor tokens blanked
+    path = re.sub(r"(/monitor/)[^/?#\s]+", r"\1[token]", field("path", 200).split("?")[0])
+    logger.warning(f"Client error ({source}) on {path}: {message}")
+    if os.getenv("SENTRY_DSN"):
+        import sentry_sdk
+
+        with sentry_sdk.new_scope() as scope:
+            scope.set_tag("source", source)
+            scope.set_tag("release", field("release", 40))
+            scope.set_tag("path", path)
+            scope.set_context("client", {"stack": stack, "platform": field("platform", 40)})
+            scope.fingerprint = [source, message[:120]]
+            sentry_sdk.capture_message(f"[{source}] {message}", level="error")
+    return "", 204
+
+
 @app.route("/api/health")
 @limiter.exempt
 def health():

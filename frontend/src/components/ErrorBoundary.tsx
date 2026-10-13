@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reportError } from "../lib/reportError";
 import { ErrorPanel } from "./ui";
 
 export default class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
@@ -10,6 +11,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Page crashed:", error, info.componentStack);
+    reportError(error, info.componentStack ?? undefined);
   }
 
   componentDidUpdate(prev: { resetKey: string }) {

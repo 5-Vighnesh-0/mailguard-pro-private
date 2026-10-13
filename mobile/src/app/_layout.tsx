@@ -1,13 +1,14 @@
 import { Archivo_700Bold, Archivo_800ExtraBold, Archivo_900Black } from "@expo-google-fonts/archivo";
 import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { ErrorBoundary as RouterErrorBoundary, Stack, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { Walkthrough } from "../components/Walkthrough";
 import { restoreSession } from "../lib/account";
+import { listenForErrors, reportError } from "../lib/reportError";
 import { loadWalkthrough, useWalkthrough } from "../lib/onboarding";
 import { color } from "../lib/theme";
 
@@ -15,8 +16,13 @@ import { color } from "../lib/theme";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
-// expo-router renders this when a route throws
-export { ErrorBoundary } from "expo-router";
+listenForErrors();
+
+/** expo-router renders this when a route throws: report it, then show the standard retry screen. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  useEffect(() => reportError(props.error), [props.error]);
+  return <RouterErrorBoundary {...props} />;
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
