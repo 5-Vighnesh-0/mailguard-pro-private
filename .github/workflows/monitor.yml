@@ -10,6 +10,9 @@ on:
     - cron: "17 */3 * * *" # every 3 hours (each watch is re-checked once its interval has passed)
   workflow_dispatch: {} # "Run workflow" button for a manual run
 
+permissions:
+  contents: read
+
 concurrency:
   group: monitor
   cancel-in-progress: false

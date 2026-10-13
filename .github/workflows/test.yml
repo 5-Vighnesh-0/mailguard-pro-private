@@ -2,6 +2,10 @@ name: CI
 
 on: [push, pull_request]
 
+# Tests only read the code; a compromised step gets no write token
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
