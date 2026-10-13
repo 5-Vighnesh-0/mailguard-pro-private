@@ -70,6 +70,24 @@ class TestSubscription:
             monitor.status(token)
 
 
+    def test_resubscribing_adds_a_link_instead_of_breaking_the_owners(self):
+        # audit L2: a stranger re-subscribing a confirmed watch must not invalidate the owner's link
+        monitor.subscribe("example.com", "owner@example.org")
+        owner = token_from_last_mail()
+        monitor.confirm(owner)
+        monitor.subscribe("example.com", "owner@example.org")
+        extra = token_from_last_mail()
+        assert monitor.status(owner)["domain"] == monitor.status(extra)["domain"] == "example.com"
+        for _ in range(monitor.EXTRA_TOKENS):
+            monitor.subscribe("example.com", "owner@example.org")
+        with pytest.raises(monitor.MonitorError):
+            monitor.status(extra)  # only the newest extra links are kept
+        assert monitor.status(owner)["domain"] == "example.com"  # the original never expires this way
+        monitor.unsubscribe(owner)
+        with monitor.connect() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM watch_tokens").fetchone()[0] == 0
+
+
 class TestChecks:
     def _confirmed(self):
         monitor.subscribe("example.com", "owner@example.org")

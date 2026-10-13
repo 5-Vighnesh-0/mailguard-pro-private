@@ -35,6 +35,14 @@ Table(
 )
 
 Table(
+    "watch_tokens", metadata,  # extra manage links for a confirmed watch (re-subscribing adds one; audit L2)
+    Column("token_hash", Text, primary_key=True),
+    Column("watch_id", Integer, ForeignKey("watches.id", ondelete="CASCADE"), nullable=False),
+    Column("created_at", BigInteger, nullable=False),
+    Index("watch_tokens_watch", "watch_id", "created_at"),
+)
+
+Table(
     "events", metadata,
     Column("id", Integer, primary_key=True),
     Column("watch_id", Integer, ForeignKey("watches.id", ondelete="CASCADE"), nullable=False),

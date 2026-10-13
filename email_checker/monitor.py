@@ -26,6 +26,8 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,253}\.[A-Za-z]
 MAX_WATCHES_PER_EMAIL = 3
 MAX_WATCHES_TOTAL = int(os.getenv("MONITOR_MAX_WATCHES", "1000"))
 UNCONFIRMED_TTL = 24 * 3600
+# Extra manage links kept per confirmed watch (each re-subscribe mails a new one; oldest go first)
+EXTRA_TOKENS = 5
 
 _lock = threading.Lock()
 
@@ -120,8 +122,12 @@ def subscribe(domain: str, email: str) -> None:
         conn.execute("DELETE FROM watches WHERE confirmed = 0 AND created_at < ?", (now - UNCONFIRMED_TTL,))
         existing = conn.execute("SELECT id, confirmed FROM watches WHERE domain = ? AND email = ?", (domain, email)).fetchone()
         if existing and existing["confirmed"]:
-            # Don't reveal subscription state; resend a manage link instead
-            conn.execute("UPDATE watches SET token_hash = ? WHERE id = ?", (_hash(token), existing["id"]))
+            # Don't reveal subscription state; mail a manage link. It's an extra link, not a
+            # replacement, so a stranger re-subscribing can't break the owner's (audit L2).
+            conn.execute("INSERT INTO watch_tokens (token_hash, watch_id, created_at) VALUES (?, ?, ?)", (_hash(token), existing["id"], now))
+            stale = conn.execute("SELECT token_hash FROM watch_tokens WHERE watch_id = ? ORDER BY created_at DESC", (existing["id"],)).fetchall()[EXTRA_TOKENS:]
+            for t in stale:
+                conn.execute("DELETE FROM watch_tokens WHERE token_hash = ?", (t["token_hash"],))
         elif existing:
             conn.execute("UPDATE watches SET token_hash = ?, created_at = ? WHERE id = ?", (_hash(token), now, existing["id"]))
         else:
@@ -148,7 +154,10 @@ def subscribe(domain: str, email: str) -> None:
 
 
 def _row(conn, token: str):
-    row = conn.execute("SELECT * FROM watches WHERE token_hash = ?", (_hash(token),)).fetchone()
+    h = _hash(token)
+    row = conn.execute("SELECT * FROM watches WHERE token_hash = ?", (h,)).fetchone() or conn.execute(
+        "SELECT w.* FROM watch_tokens t JOIN watches w ON w.id = t.watch_id WHERE t.token_hash = ?", (h,)
+    ).fetchone()
     if row is None:
         raise MonitorError("This monitoring link is invalid or has been removed.")
     return row
@@ -166,6 +175,7 @@ def unsubscribe(token: str) -> None:
     with connect() as conn:
         row = _row(conn, token)
         conn.execute("DELETE FROM events WHERE watch_id = ?", (row["id"],))
+        conn.execute("DELETE FROM watch_tokens WHERE watch_id = ?", (row["id"],))
         conn.execute("DELETE FROM watches WHERE id = ?", (row["id"],))
 
 
