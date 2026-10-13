@@ -2,11 +2,12 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, LayoutAnimation, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, LayoutAnimation, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Aurora } from "../../../../components/Aurora";
 import { Icon } from "../../../../components/Icon";
 import { FixRecords } from "../../../../components/FixRecords";
 import { ReportHero, ReportNav } from "../../../../components/ReportHero";
+import { BOTTOM_SCRIM, Eyebrow, PHOTO, PhotoPlane } from "../../../../components/PhotoHeader";
 import { Reveal } from "../../../../components/Reveal";
 import { ScanShield } from "../../../../components/ScanShield";
 import { SignInGate } from "../../../../components/SignInGate";
@@ -19,7 +20,7 @@ import { buildRows, SCAN_STEPS, timeAgo, type CheckRow } from "../../../../lib/c
 import { FREE_SCANS, claimScan } from "../../../../lib/gate";
 import { openLearn } from "../../../../lib/nav";
 import { pushRecent } from "../../../../lib/recent";
-import { color, font, isWeb, radius, severityColor, toneColor, type } from "../../../../lib/theme";
+import { color, font, gradient, isWeb, radius, severityColor, toneColor, type } from "../../../../lib/theme";
 import type { HistoryPoint, Recommendation, ScanReport } from "../../../../lib/types";
 
 export default function Results() {
@@ -34,6 +35,7 @@ export default function Results() {
   const [locked, setLocked] = useState(false);
   const [scrollY] = useState(() => new Animated.Value(0));
   const { user } = useAccount();
+  const { width } = useWindowDimensions();
 
   const load = useCallback(
     (fresh = false) =>
@@ -129,6 +131,14 @@ export default function Results() {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={rescan} tintColor={color.accentSoft} />}
       >
+        {/* The website's results hero: the stamped passport, drifting behind the shield as you scroll */}
+        <View pointerEvents="none" style={{ position: "absolute", left: -(width - Math.min(width, 620)) / 2, top: 0, width, height: 460 }}>
+          <PhotoPlane photo={PHOTO.passportStamped} width={width} height={460} focus={0.72} opacity={0.42} scrollY={scrollY} />
+          <View style={[StyleSheet.absoluteFill, gradient(BOTTOM_SCRIM)]} />
+        </View>
+        <View style={{ alignItems: "center", marginBottom: -4 }}>
+          <Eyebrow>Domain passport · Public DNS</Eyebrow>
+        </View>
         <ReportHero report={report} scrollY={scrollY} onFix={() => scroll.current?.scrollTo({ y: Math.max(0, fixesY - 12), animated: true })} />
         <Text style={[type.caption, { textAlign: "center", marginTop: 16 }]}>
           Scanned {timeAgo(report.scanned_at)}
@@ -149,27 +159,33 @@ export default function Results() {
         <View onLayout={(e) => setFixesY(e.nativeEvent.layout.y)}>
           <Heading aside={report.generated_records?.length ? `${report.generated_records.length} record${report.generated_records.length === 1 ? "" : "s"}` : undefined}>Records to publish</Heading>
         </View>
-        <FixRecords report={report} />
+        <Reveal scrollY={scrollY}>
+          <FixRecords report={report} />
+        </Reveal>
 
-        <Heading>Get alerts</Heading>
-        <WatchCard domain={report.domain} />
+        <Reveal scrollY={scrollY}>
+          <Heading>Get alerts</Heading>
+          <WatchCard domain={report.domain} />
+        </Reveal>
 
-        <Heading aside={`${passing} of ${scored.length + health.length} passing`}>Scored layers</Heading>
-        <Card style={{ paddingVertical: 4 }}>
-          {scored.map((c, i) => (
-            <CheckItem key={c.key} row={c} report={report} first={i === 0} index={i} />
-          ))}
-        </Card>
+        <Reveal scrollY={scrollY}>
+          <Heading aside={`${passing} of ${scored.length + health.length} passing`}>Scored layers</Heading>
+          <Card style={{ paddingVertical: 4 }}>
+            {scored.map((c, i) => (
+              <CheckItem key={c.key} row={c} report={report} first={i === 0} index={i} />
+            ))}
+          </Card>
+        </Reveal>
 
         {health.length > 0 && (
-          <>
+          <Reveal scrollY={scrollY}>
             <Heading aside="Not weighted">Health checks</Heading>
             <Card style={{ paddingVertical: 4 }}>
               {health.map((c, i) => (
                 <CheckItem key={c.key} row={c} report={report} first={i === 0} index={scored.length + i} />
               ))}
             </Card>
-          </>
+          </Reveal>
         )}
 
         {/* Only real history: at least two different days or scores, never a row of identical bars */}

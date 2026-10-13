@@ -35,7 +35,7 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
               ] as const
             ).map(([k, label]) => (
               <button key={k} onClick={() => setFormat(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${format === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                {format === k && <motion.span layoutId="rec-format" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                {format === k && <motion.span layoutId="rec-format" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                 <span className="relative">{label}</span>
               </button>
             ))}

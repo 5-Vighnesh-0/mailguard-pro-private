@@ -1,16 +1,18 @@
 import { useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
 import { Icon } from "../../../components/Icon";
+import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
 import { Reveal } from "../../../components/Reveal";
 import { Tap } from "../../../components/ui";
 import { openLearn } from "../../../lib/nav";
 import { PROTOCOLS } from "../../../lib/protocols";
-import { color, font, radius, type } from "../../../lib/theme";
+import { color, font, isWeb, radius, type } from "../../../lib/theme";
 
 export default function Learn() {
   const [q, setQ] = useState("");
+  const [scrollY] = useState(() => new Animated.Value(0));
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return s ? PROTOCOLS.filter((p) => `${p.short} ${p.name} ${p.rfc} ${p.keywords}`.toLowerCase().includes(s)) : PROTOCOLS;
@@ -20,15 +22,23 @@ export default function Learn() {
     <View style={s.screen}>
       <Aurora accent={0.3} />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-      <FlatList
+      <Animated.FlatList
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
         data={list}
         keyExtractor={(p) => p.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, paddingBottom: 32 }}
+        contentContainerStyle={{ width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, paddingTop: 0, paddingBottom: 32 }}
         ListHeaderComponent={
           <>
-            <Text style={s.title}>Learn</Text>
-            <Text style={s.lead}>Plain-English guides to all {PROTOCOLS.length} checks: what each record does, common mistakes and how to fix them.</Text>
+            <PhotoHeader
+              photo={PHOTO.learn}
+              scrollY={scrollY}
+              eyebrow="Learn & reference · RFC guide"
+              title="Learn"
+              lead={`Plain-English guides to all ${PROTOCOLS.length} checks: what each record does, common mistakes and how to fix them.`}
+              opacity={0.7}
+            />
             <View style={s.search}>
               <Icon ios="magnifyingglass" material="search" size={18} color={color.inkDim} />
               <TextInput
@@ -66,8 +76,6 @@ export default function Learn() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
-  title: { ...type.title, paddingTop: 0 },
-  lead: { ...type.small, marginTop: 6 },
   search: { flexDirection: "row", alignItems: "center", gap: 10, height: 48, marginTop: 20, marginBottom: 16, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   searchInput: { flex: 1, minWidth: 0, height: "100%", color: "#fff", fontSize: 15, ...font.body },
   card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, marginBottom: 10, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },

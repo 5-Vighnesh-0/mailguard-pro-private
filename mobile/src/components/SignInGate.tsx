@@ -1,8 +1,9 @@
 import type { AndroidSymbol, SFSymbol } from "expo-symbols";
 import { router } from "expo-router";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { color, font, gradient, type } from "../lib/theme";
 import { Icon } from "./Icon";
+import { BOTTOM_SCRIM, PhotoPlane, type Photo } from "./PhotoHeader";
 import { PrimaryButton, Tap } from "./ui";
 
 const SHIELD = require("../../assets/plates/hero-shield.png");
@@ -16,8 +17,17 @@ const PERKS: { ios: SFSymbol; material: AndroidSymbol; text: string }[] = [
 ];
 
 /** Shown in place of a signed-in feature; unlocks by itself once the user signs in. */
-export function SignInGate({ title, body, onDismiss }: { title: string; body: string; onDismiss?: () => void }) {
+export function SignInGate({ title, body, onDismiss, photo }: { title: string; body: string; onDismiss?: () => void; photo?: Photo }) {
+  const { width } = useWindowDimensions();
   return (
+    <View style={{ flex: 1 }}>
+      {/* the screen's photograph (as on its signed-in page), fading out behind the copy */}
+      {photo && (
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height: 300 }}>
+          <PhotoPlane photo={photo} width={width} height={300} opacity={0.7} />
+          <View style={[StyleSheet.absoluteFill, gradient(BOTTOM_SCRIM)]} />
+        </View>
+      )}
     <View style={s.wrap}>
       <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 180px at 50% 50%, rgba(47,107,255,0.30) 0%, rgba(47,107,255,0.08) 55%, rgba(47,107,255,0) 100%)")]} />
       <Image source={SHIELD} style={s.shield} resizeMode="contain" accessible={false} />
@@ -38,6 +48,7 @@ export function SignInGate({ title, body, onDismiss }: { title: string; body: st
         </Tap>
       )}
       <Text style={s.free}>Free. Scanning is public DNS only; we never touch your mailbox.</Text>
+    </View>
     </View>
   );
 }

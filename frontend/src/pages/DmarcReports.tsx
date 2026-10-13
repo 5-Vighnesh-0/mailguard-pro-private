@@ -2,7 +2,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { FileUp, Loader2, Lock, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Card, Reveal, RiseText } from "../components/ui";
+import Turnstile from "../components/Turnstile";
+import PageHero, { HERO_TITLE } from "../components/PageHero";
+import { Badge, Card, CountUp, GradeStamp, Reveal, RiseText } from "../components/ui";
+import heroPhoto from "../assets/pages/reports.webp";
 import { api, ApiError } from "../lib/api";
 import type { Tone } from "../lib/format";
 import type { DmarcReportSource, DmarcReportSummary } from "../lib/types";
@@ -64,18 +67,11 @@ export default function DmarcReports() {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-10 sm:px-6 lg:px-12">
-      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
+      <PageHero photo={heroPhoto} position="80% 50%" eyebrow="Not stored · RFC 7489 aggregate reports · p=reject readiness" className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
-          <motion.span
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Not stored · RFC 7489 aggregate reports · p=reject readiness
-          </motion.span>
-          <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-            <RiseText by="char" flip parts={[["Read your ", "text-hero"], ["DMARC reports", "text-gradient"]]} />
+          <h1 className={HERO_TITLE}>
+            <RiseText parts={[["Read your ", "text-hero"], ["DMARC reports", "text-gradient"]]} />
           </h1>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-4 space-y-3 text-[16px] leading-relaxed text-ink-muted">
             <p>
@@ -93,12 +89,12 @@ export default function DmarcReports() {
         </div>
         <div className="flex flex-wrap gap-2">
           {SAMPLES.map((s) => (
-            <button key={s.file} className="btn btn-glass h-10 px-4 text-[13px]" disabled={busy} onClick={() => loadSample(s.file)}>
+            <button key={s.file} className="btn btn-secondary h-10 px-4 text-[13px]" disabled={busy} onClick={() => loadSample(s.file)}>
               <Zap className="h-4 w-4 text-pink-soft" /> {s.label}
             </button>
           ))}
         </div>
-      </section>
+      </PageHero>
 
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.15, ease: EASE }}>
         <Card className="mt-8 p-4 sm:p-8">
@@ -112,11 +108,16 @@ export default function DmarcReports() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             disabled={busy}
-            className={`flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-white/[0.02] px-4 py-12 text-[14px] text-ink-muted transition-colors hover:border-violet/40 hover:text-white ${
-              dragging ? "border-violet shadow-[0_0_0_2px_#6c63ff]" : "border-white/10"
+            className={`group relative flex w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border-2 border-dashed bg-[radial-gradient(60%_80%_at_50%_0%,rgb(123_92_255_/_0.16),transparent_70%)] px-4 py-14 text-[14px] text-ink-muted transition-[border-color,transform,box-shadow] duration-300 ease-out-expo hover:border-violet-soft/50 hover:text-white sm:py-20 ${
+              dragging ? "scale-[1.01] border-signal shadow-[0_0_0_4px_rgb(212_255_63_/_0.15),0_30px_60px_-30px_rgb(123_92_255_/_0.8)]" : "border-white/12"
             }`}
           >
-            {busy ? <Loader2 className="h-6 w-6 animate-spin text-violet-soft" /> : <FileUp className="h-6 w-6 text-violet-soft" />}
+            <span className={`grid h-16 w-16 place-items-center rounded-2xl border border-violet-soft/30 bg-violet/20 shadow-[inset_0_1px_0_rgb(255_255_255_/_0.12),0_16px_32px_-16px_rgb(123_92_255_/_0.9)] transition-transform duration-300 ease-out-expo group-hover:-translate-y-1 ${dragging ? "-translate-y-1.5" : ""}`}>
+              {busy ? <Loader2 className="h-7 w-7 animate-spin text-violet-soft" /> : <FileUp className="h-7 w-7 text-violet-soft" />}
+            </span>
+            <span aria-hidden className="display-wide font-display text-[clamp(1.4rem,1rem+1.4vw,2rem)] font-extrabold tracking-[-0.02em] text-white">
+              {busy ? "Reading the report…" : dragging ? "Let go to analyse" : "Drop a DMARC report"}
+            </span>
             <span>
               {busy ? "Analyzing report…" : <>Drop a <code className="font-mono text-violet-soft">.xml</code>, <code className="font-mono text-violet-soft">.xml.gz</code> or <code className="font-mono text-violet-soft">.zip</code> report here, or click to browse</>}
             </span>
@@ -132,6 +133,7 @@ export default function DmarcReports() {
               e.target.value = "";
             }}
           />
+          <Turnstile className="mt-3" />
           {error && (
             <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} role="alert" className="mt-3 text-[13px] text-fail-ink">
               {error}
@@ -187,19 +189,22 @@ function ReportView({ data, sample }: { data: DmarcReportSummary; sample: boolea
           <Reveal key={s.label} delay={i * 0.05}>
             <Card className="p-5">
               <p className="label-tech text-ink-dim">{s.label}</p>
-              <p className="mt-2 font-display text-[32px] font-bold text-white">{s.value}</p>
+              <p className="display-wide mt-2 font-display text-[36px] font-extrabold tracking-[-0.03em] text-white tabular-nums">
+                {typeof s.value === "number" ? <CountUp value={s.value} /> : s.value}
+              </p>
             </Card>
           </Reveal>
         ))}
       </div>
 
-      <Card className={`p-6 sm:p-8 ${r.ready ? "border-pass/30" : "border-warn/30"}`}>
-        <div className="flex items-start gap-4">
-          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${r.ready ? "bg-pass/15 text-pass" : "bg-warn/15 text-warn"}`}>
-            {r.ready ? <ShieldCheck className="h-6 w-6" /> : <ShieldAlert className="h-6 w-6" />}
+      <Card className={`relative overflow-hidden p-6 sm:p-9 ${r.ready ? "border-pass/30" : "border-warn/30"}`}>
+        <div aria-hidden className={`pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full blur-3xl ${r.ready ? "bg-pass/12" : "bg-warn/12"}`} />
+        <div className="relative flex flex-col items-start gap-5 sm:flex-row">
+          <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${r.ready ? "bg-pass/15 text-pass" : "bg-warn/15 text-warn"}`}>
+            {r.ready ? <ShieldCheck className="h-7 w-7" /> : <ShieldAlert className="h-7 w-7" />}
           </span>
-          <div>
-            <h2 className="font-display text-[24px] font-bold text-white sm:text-[28px]">
+          <div className="min-w-0 flex-1">
+            <h2 className="display-wide font-display text-[clamp(1.5rem,1.1rem+1.4vw,2.3rem)] font-extrabold leading-[1.05] tracking-[-0.025em] text-white">
               {r.ready ? "Ready for p=reject in this report" : `Not ready: ${n} legitimate source${n === 1 ? "" : "s"} would be blocked`}
             </h2>
             <p className="mt-2 max-w-3xl text-[14.5px] leading-relaxed text-ink-muted">{r.summary}</p>
@@ -209,6 +214,7 @@ function ReportView({ data, sample }: { data: DmarcReportSummary; sample: boolea
               </p>
             )}
           </div>
+          <GradeStamp grade={r.ready ? "ready" : "not ready"} label="p=reject" tone={r.ready ? "pass" : "warn"} className="shrink-0 self-start sm:self-center" />
         </div>
       </Card>
 

@@ -2,7 +2,9 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowRight, ArrowUpDown, BarChart3, Braces, Download, FlaskConical, KeyRound, Search, ServerCog, ShieldCheck, Stamp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import PageHero, { HERO_TITLE } from "../components/PageHero";
 import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, Tilt, stagger } from "../components/ui";
+import heroPhoto from "../assets/pages/benchmark.webp";
 import { api, ApiError } from "../lib/api";
 import { dmarcTone, downloadFile, gradeTone, initials, scoreTone, timeAgo, toCsv, toneText } from "../lib/format";
 import type { BenchmarkData, BenchmarkRow, Grade } from "../lib/types";
@@ -142,17 +144,11 @@ export default function Benchmark() {
         };
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-10 sm:px-6 lg:px-12">
-      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
+      <PageHero photo={heroPhoto} position="60% 50%" eyebrow={<>Live benchmark · Public DNS <span className="text-ink-dim">· RFC 7208 / 6376 / 7489</span></>} className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
-              <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Live benchmark · Public DNS
-            </span>
-            <span className="label-tech text-ink-dim">RFC 7208 / 6376 / 7489</span>
-          </div>
-          <h1 className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-            <RiseText by="char" flip parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
+          <h1 className={HERO_TITLE}>
+            <RiseText parts={[["How the ", "text-hero"], ["top 20 domains", "text-gradient"], [" score", "text-hero"]]} />
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Live results from the same engine that scans your domain: SPF lookup depth, DMARC enforcement, DKIM key strength and MX redundancy. Refreshed every 6 hours.
@@ -164,15 +160,15 @@ export default function Benchmark() {
               <span className="h-1.5 w-1.5 rounded-full bg-pass shadow-[0_0_6px_#3fb950]" /> Updated {timeAgo(data.generated_at)}
             </span>
           )}
-          <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={exportCsv} disabled={!data}>
+          <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={exportCsv} disabled={!data}>
             <Download className="h-4 w-4" /> Export CSV
           </button>
         </div>
-      </section>
+      </PageHero>
 
       {error && (
         <div className="mt-12">
-          <ErrorPanel title="Benchmark unavailable" message={error.message} action={<button className="btn btn-glass h-10 px-4" onClick={() => window.location.reload()}>Retry</button>} />
+          <ErrorPanel title="Benchmark unavailable" message={error.message} action={<button className="btn btn-secondary h-10 px-4" onClick={() => window.location.reload()}>Retry</button>} />
         </div>
       )}
       {!data && !error && <Loading />}
@@ -194,7 +190,7 @@ export default function Benchmark() {
                       </span>
                     </div>
                     <div className="mt-6 flex items-baseline gap-2">
-                      <span className={`font-display text-5xl font-bold tracking-tight ${s.tone}`}>
+                      <span className={`display-wide font-display text-[56px] font-extrabold leading-none tracking-[-0.04em] ${s.tone}`}>
                         <CountUp value={pct} />%
                       </span>
                       <span className={`font-mono text-[11px] ${s.accent}`}>
@@ -213,7 +209,7 @@ export default function Benchmark() {
             <Reveal from="left">
               <Card className="h-full p-6 sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
+                  <h2 className="flex items-center gap-2 font-display text-xl font-extrabold tracking-[-0.02em] text-white">
                     <BarChart3 className="h-5 w-5 text-violet-soft" /> Grade distribution
                   </h2>
                   <span className="label-tech text-ink-dim">
@@ -256,7 +252,7 @@ export default function Benchmark() {
                   </Badge>
                   <span className="label-tech text-ink-dim">{alert.rfc}</span>
                 </div>
-                <h2 className="relative mt-5 font-display text-[22px] font-semibold leading-snug text-white">{alert.title}</h2>
+                <h2 className="relative mt-5 font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] text-white">{alert.title}</h2>
                 <p className="relative mt-3 text-[14px] leading-relaxed text-ink-muted">{alert.body}</p>
                 <div className="relative mt-5 flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-black/30 p-4">
                   {alert.bullets.map((b, i) => (
@@ -281,14 +277,14 @@ export default function Benchmark() {
             {rows.slice(0, 3).map((r, i) => (
               <Reveal key={r.domain} delay={i * 0.08}>
                 <Tilt max={8}>
-                  <Card hover className="flex items-center gap-4 p-5">
-                    <span className="font-display text-3xl font-bold text-gradient">#{i + 1}</span>
+                  <Card hover className={`flex items-center gap-4 p-5 sm:p-6 ${i === 0 ? "!border-signal/40 shadow-[0_24px_50px_-30px_rgb(212_255_63_/_0.45)]" : ""}`}>
+                    <span className={`display-wide font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] ${i === 0 ? "text-signal" : "text-white/80"}`}>#{i + 1}</span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-mono text-[13.5px] text-white">{r.domain}</div>
                       <div className="text-[11.5px] text-ink-dim">{rowNote(r)}</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-display text-2xl font-semibold text-white">{r.score}</div>
+                      <div className="font-display text-3xl font-extrabold tracking-[-0.03em] text-white">{r.score}</div>
                       <span className={`font-mono text-[12px] font-bold ${toneText[gradeTone(r.grade)]}`}>Grade {r.grade}</span>
                     </div>
                   </Card>
@@ -309,7 +305,7 @@ export default function Benchmark() {
                   <span className="px-2 label-tech text-ink-dim">DMARC</span>
                   {(["all", "reject", "quarantine", "none"] as DmarcFilter[]).map((f) => (
                     <button key={f} onClick={() => setDmarc(f)} className={`relative rounded-md px-2.5 py-1 text-[12.5px] capitalize ${dmarc === f ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                      {dmarc === f && <motion.span layoutId="dmarc-filter" className="absolute inset-0 rounded-md bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                      {dmarc === f && <motion.span layoutId="dmarc-filter" className="seg-pill absolute inset-0 rounded-md" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                       <span className="relative">{f}</span>
                     </button>
                   ))}
@@ -318,7 +314,7 @@ export default function Benchmark() {
                   <span className="px-2 label-tech text-ink-dim">Grade</span>
                   {(["all", ...GRADES] as const).map((g) => (
                     <button key={g} onClick={() => setGrade(g)} className={`relative rounded-md px-2.5 py-1 text-[12.5px] capitalize ${grade === g ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                      {grade === g && <motion.span layoutId="grade-filter" className="absolute inset-0 rounded-md bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                      {grade === g && <motion.span layoutId="grade-filter" className="seg-pill absolute inset-0 rounded-md" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                       <span className="relative">{g}</span>
                     </button>
                   ))}
@@ -378,7 +374,7 @@ export default function Benchmark() {
                           >
                             <td className="px-5 py-3.5">
                               <div className="flex items-center gap-3">
-                                <span className="w-5 text-right font-mono text-[12px] text-ink-dim">{rank}</span>
+                                <span className={`w-6 text-right font-display text-[15px] font-extrabold ${rank <= 3 ? "text-signal" : "text-ink-dim"}`}>{rank}</span>
                                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.05] font-mono text-[10.5px] font-bold text-ink-muted">{initials(r.domain)}</span>
                                 <div>
                                   <div className="font-mono text-[13.5px] text-white">{r.domain}</div>
@@ -388,9 +384,9 @@ export default function Benchmark() {
                             </td>
                             <td className="px-4 py-3.5">
                               <div className="flex items-center gap-3">
-                                <span className="w-8 font-display text-lg font-semibold text-white">{reduce ? r.score : (<><CountUp value={r.score} className="print:hidden" /><span className="hidden print:inline">{r.score}</span></>)}</span>
-                                <div className="w-16">
-                                  <Bar pct={r.score} tone={scoreTone(r.score)} />
+                                <span className="w-9 font-display text-xl font-extrabold tracking-[-0.02em] text-white">{reduce ? r.score : (<><CountUp value={r.score} className="print:hidden" /><span className="hidden print:inline">{r.score}</span></>)}</span>
+                                <div className="w-24">
+                                  <Bar pct={r.score} tone={scoreTone(r.score)} className="h-2" delay={Math.min(idx, 12) * 0.04} />
                                 </div>
                               </div>
                             </td>
@@ -501,10 +497,10 @@ export default function Benchmark() {
   "domains": [ … ]
 }`}
                 </pre>
-                <button onClick={() => downloadFile("mailguard-benchmark.json", JSON.stringify(data, null, 2))} className="btn mt-4 h-10 bg-violet-soft text-[13px] font-semibold text-[#1b0091] hover:brightness-105">
+                <button onClick={() => downloadFile("mailguard-benchmark.json", JSON.stringify(data, null, 2))} className="btn btn-primary mt-4 h-10 text-[13px]">
                   <Braces className="h-4 w-4" /> Download JSON
                 </button>
-                <Link to="/docs" className="btn btn-glass mt-2 h-9 text-[12.5px]">
+                <Link to="/docs" className="btn btn-secondary mt-2 h-9 text-[12.5px]">
                   API documentation →
                 </Link>
               </div>

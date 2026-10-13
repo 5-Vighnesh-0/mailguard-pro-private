@@ -5,6 +5,20 @@ import { copyText, toneClasses, toneHex, type Tone } from "../lib/format";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
+/* ---------- Buttons ---------- */
+
+/**
+ * The button system (styles in index.css): primary = the signal CTA (one per view),
+ * secondary = raised plate, ghost = text until hovered, danger = destructive.
+ * All share press depth, the designed focus ring and arrow nudges.
+ */
+export const btn = {
+  primary: "btn btn-primary",
+  secondary: "btn btn-secondary",
+  ghost: "btn btn-ghost",
+  danger: "btn btn-danger",
+} as const;
+
 /* ---------- Badge ---------- */
 
 export function Badge({
@@ -22,7 +36,7 @@ export function Badge({
   className?: string;
 }) {
   return (
-    <span className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 label-tech ${keepCase ? "!normal-case" : ""} ${toneClasses[tone]} ${className}`}>
+    <span className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 label-tech !font-semibold shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)] ${keepCase ? "!normal-case" : ""} ${toneClasses[tone]} ${className}`}>
       {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
@@ -31,8 +45,8 @@ export function Badge({
 
 /* ---------- Card ---------- */
 
-export function Card({ children, className = "", hover = false }: { children: ReactNode; className?: string; hover?: boolean }) {
-  return <div className={`glass rounded-3xl ${hover ? "glass-hover" : ""} ${className}`}>{children}</div>;
+export function Card({ children, className = "", hover = false, id }: { children: ReactNode; className?: string; hover?: boolean; id?: string }) {
+  return <div id={id} className={`glass rounded-3xl ${hover ? "glass-hover" : ""} ${className}`}>{children}</div>;
 }
 
 /* ---------- Tilt ---------- */
@@ -49,7 +63,7 @@ export function Tilt({ children, max = 6, className = "" }: { children: ReactNod
   const gx = useMotionValue(50);
   const gy = useMotionValue(50);
   const glareOpacity = useSpring(0, spring);
-  const glare = useMotionTemplate`radial-gradient(520px circle at ${gx}% ${gy}%, rgb(196 192 255 / 0.13), transparent 60%)`;
+  const glare = useMotionTemplate`radial-gradient(520px circle at ${gx}% ${gy}%, rgb(205 191 255 / 0.13), transparent 60%)`;
   if (reduce) return <div className={className}>{children}</div>;
   return (
     <motion.div
@@ -84,11 +98,11 @@ export function Tilt({ children, max = 6, className = "" }: { children: ReactNod
 type RevealFrom = "up" | "down" | "left" | "right" | "scale";
 
 const revealOffsets: Record<RevealFrom, { x?: number; y?: number; scale?: number }> = {
-  up: { y: 28 },
-  down: { y: -28 },
-  left: { x: -36 },
-  right: { x: 36 },
-  scale: { scale: 0.94, y: 12 },
+  up: { y: 48, scale: 0.97 },
+  down: { y: -40 },
+  left: { x: -56 },
+  right: { x: 56 },
+  scale: { scale: 0.9, y: 20 },
 };
 
 /**
@@ -248,10 +262,10 @@ export function Parallax({ children, speed = 0.15, className = "" }: { children:
 }
 
 export const stagger = {
-  container: { hidden: {}, show: { transition: { staggerChildren: 0.08 } } },
+  container: { hidden: {}, show: { transition: { staggerChildren: 0.09 } } },
   item: {
-    hidden: { opacity: 0, y: 24, scale: 0.97 },
-    show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring" as const, stiffness: 90, damping: 18 } },
+    hidden: { opacity: 0, y: 40, scale: 0.94 },
+    show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring" as const, stiffness: 110, damping: 17 } },
   },
 };
 
@@ -412,6 +426,30 @@ export function Bar({ pct, tone, className = "h-1.5", delay = 0 }: { pct: number
   );
 }
 
+/* ---------- Grade stamp ---------- */
+
+/**
+ * A grade inked like the passport's checkpoint stamps: it slams down (oversized, then a
+ * squash and settle) once it scrolls into view. Still under reduced motion.
+ */
+export function GradeStamp({ grade, tone, label, className = "" }: { grade: string; tone: Tone; label?: string; className?: string }) {
+  const reduce = useReducedMotion();
+  const color = toneHex[tone];
+  return (
+    <motion.span
+      className={`inline-flex -rotate-[7deg] flex-col items-center whitespace-nowrap rounded-lg border-[3px] px-2.5 pb-1 pt-0.5 leading-none ${className}`}
+      style={{ borderColor: color, color, boxShadow: `0 0 0 1px ${color}33, inset 0 0 18px ${color}22` }}
+      initial={reduce ? false : { scale: 2.4, opacity: 0 }}
+      whileInView={{ scale: [2.4, 0.92, 1.05, 1], opacity: 1 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.7, times: [0, 0.55, 0.78, 1], ease: EASE, opacity: { duration: 0.2 } }}
+    >
+      <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em]">{label ?? "MailGuard"}</span>
+      <span className={`font-display text-[19px] font-extrabold tracking-wide ${label ? "uppercase" : ""}`}>{label ? grade : `Grade ${grade}`}</span>
+    </motion.span>
+  );
+}
+
 /* ---------- Section heading ---------- */
 
 export function Eyebrow({ children, tone = "violet" }: { children: ReactNode; tone?: "violet" | "pink" | "sky" }) {
@@ -484,10 +522,16 @@ export function CopyButton({ text, label = "Copy", toast, className = "" }: { te
           setTimeout(() => setDone(false), 1500);
         }
       }}
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 label-tech text-ink-muted transition-colors hover:bg-white/5 hover:text-white print:hidden ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 label-tech transition-colors print:hidden ${done ? "bg-signal/10 text-signal" : "text-ink-muted hover:bg-white/5 hover:text-white"} ${className}`}
     >
-      {done ? <Check className="h-3.5 w-3.5 text-pass" /> : <Copy className="h-3.5 w-3.5" />}
-      {label}
+      {done ? (
+        <motion.span initial={{ scale: 0.4, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 520, damping: 14 }} className="inline-flex">
+          <Check className="h-3.5 w-3.5" />
+        </motion.span>
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
+      {label && (done ? "Copied" : label)}
     </button>
   );
 }

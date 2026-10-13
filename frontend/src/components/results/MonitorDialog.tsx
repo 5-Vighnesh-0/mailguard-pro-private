@@ -76,7 +76,7 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-pass" />
                   Check your inbox. We sent a confirmation link. Monitoring starts once you click it.
                 </p>
-                <button onClick={onClose} className="btn btn-glass mt-5 h-10 w-full text-[13px]">
+                <button onClick={onClose} className="btn btn-secondary mt-5 h-10 w-full text-[13px]">
                   Done
                 </button>
               </motion.div>

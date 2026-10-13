@@ -49,8 +49,8 @@ void main() {
   float glow1 = 1.0 - smoothstep(0.0, 1.4, length(p - vec2(-0.5 + u_accent * 0.4, 0.55 + sin(t*0.7)*0.2)));
   float glow2 = 1.0 - smoothstep(0.0, 1.6, length(p - vec2(0.7 - u_accent * 0.2, -0.3 + cos(t*0.5)*0.2)));
 
-  vec3 base   = vec3(0.039, 0.039, 0.059);
-  vec3 violet = vec3(0.424, 0.388, 1.0);
+  vec3 base   = vec3(0.027, 0.024, 0.051);
+  vec3 violet = vec3(0.482, 0.361, 1.0);
   vec3 pink   = vec3(0.957, 0.447, 0.714);
   vec3 cyan   = vec3(0.18, 0.62, 0.95);
 

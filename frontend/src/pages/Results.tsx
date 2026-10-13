@@ -11,6 +11,7 @@ import {
   Info,
   Lock,
   RefreshCw,
+  RotateCcw,
   Route,
   Share2,
   ShieldCheck,
@@ -23,7 +24,10 @@ import MonitorDialog from "../components/results/MonitorDialog";
 import Propagation from "../components/results/Propagation";
 import SuggestedRecords from "../components/results/SuggestedRecords";
 import { useSectionOrder } from "../lib/sectionOrder";
-import { Badge, Bar, Card, CopyButton, ErrorPanel, Reveal, RiseText, ScoreRing, ScrambleNumber, SplitReveal, Tilt, useToast } from "../components/ui";
+import PageHero from "../components/PageHero";
+import SectionRail from "../components/SectionRail";
+import { Badge, Bar, Card, CopyButton, ErrorPanel, GradeStamp, Reveal, RiseText, ScoreRing, ScrambleNumber, SplitReveal, Tilt, useToast } from "../components/ui";
+import heroPhoto from "../assets/pages/results.webp";
 import {
   copyText,
   dmarcTone,
@@ -287,7 +291,7 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5">
           <ShieldCheck className="h-5 w-5 shrink-0 text-violet-soft" />
-          <h1 className="truncate font-mono text-xl text-white sm:text-[28px]">
+          <h1 className="truncate font-mono text-xl font-semibold tracking-tight text-white sm:text-[34px]">
             <RiseText text={report.domain} by="char" />
           </h1>
         </div>
@@ -304,18 +308,18 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={onRescan} disabled={rescanning}>
+        <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={onRescan} disabled={rescanning}>
           <RefreshCw className={`h-4 w-4 ${rescanning ? "animate-spin" : ""}`} /> {rescanning ? "Rescanning…" : "Rescan"}
         </button>
-        <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={() => setMonitorOpen(true)}>
+        <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => setMonitorOpen(true)}>
           <BellRing className="h-4 w-4 text-violet-soft" /> Monitor
         </button>
         <MonitorDialog domain={report.domain} open={monitorOpen} onClose={() => setMonitorOpen(false)} />
-        <Link to={`/compare?d=${encodeURIComponent(report.domain)}`} className="btn btn-glass h-10 px-4 text-[13px]">
+        <Link to={`/compare?d=${encodeURIComponent(report.domain)}`} className="btn btn-secondary h-10 px-4 text-[13px]">
           <GitCompareArrows className="h-4 w-4" /> Compare
         </Link>
         <button
-          className="btn btn-glass h-10 px-4 text-[13px]"
+          className="btn btn-secondary h-10 px-4 text-[13px]"
           onClick={async () => {
             const url = `${window.location.origin}/results/${report.domain}`;
             if (navigator.share) {
@@ -359,14 +363,14 @@ function ScorePanel({ report }: { report: ScanReport }) {
           <p className="label-tech text-ink-dim">Overall domain score</p>
           <h2 className="mt-1.5 font-display text-xl font-semibold text-white">Email protection score</h2>
         </div>
-        <Badge tone="pink">Grade {grade}</Badge>
+        <GradeStamp grade={grade} tone={tone} />
       </div>
 
       <div className="my-8 flex justify-center">
-        <ScoreRing score={overall_score} tone={tone} size={216}>
+        <ScoreRing score={overall_score} tone={tone} size={244} stroke={16}>
           <div>
             <div className="flex items-baseline justify-center">
-              <ScrambleNumber value={overall_score} duration={1.2} className="font-display text-6xl font-bold tracking-tight text-white" />
+              <ScrambleNumber value={overall_score} duration={1.2} className="display-wide font-display text-7xl font-extrabold tracking-[-0.04em] text-white" />
               <span className="ml-1 font-mono text-sm text-ink-dim">/100</span>
             </div>
             <div className={`font-mono text-2xl font-bold ${toneText[tone]}`}>{grade}</div>
@@ -650,7 +654,7 @@ function SeverityStrip({ report }: { report: ScanReport }) {
 
 const effortTone: Record<Recommendation["effort"], Tone> = { easy: "info", medium: "neutral", hard: "pink" };
 
-function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
+function FixCard({ rec, index, done, onToggle }: { rec: Recommendation; index: number; done: boolean; onToggle: () => void }) {
   const sevTone = severityTone[rec.severity];
   const numberCls =
     sevTone === "fail" ? "border-fail/40 bg-fail/10 text-fail-ink" : sevTone === "warn" ? "border-warn/30 bg-warn/10 text-warn" : "border-sky/30 bg-sky/10 text-sky";
@@ -665,22 +669,30 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
       viewport={{ once: true, margin: "-30px" }}
       transition={{ duration: 0.5, ease: EASE, delay: Math.min(index, 4) * 0.05 }}
     >
-      <Card hover className="flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:p-6 print:break-inside-avoid">
-        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-display text-lg font-semibold ${numberCls}`}>{rec.priority}</span>
+      <Card hover className={`flex flex-col gap-4 rounded-2xl p-5 transition-opacity sm:flex-row sm:items-center sm:p-6 print:break-inside-avoid ${done ? "opacity-55 print:opacity-100" : ""}`}>
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border font-display text-xl font-extrabold ${done ? "border-pass/40 bg-pass/10 text-pass" : numberCls}`}>
+          {done ? <Check aria-hidden className="h-5 w-5" /> : rec.priority}
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={sevTone}>{rec.severity === "high" ? "high risk" : rec.severity}</Badge>
             <Badge tone="neutral">{rec.source}</Badge>
           </div>
-          <p className="mt-2 text-[15px] font-medium text-white">{rec.description}</p>
+          <p className={`mt-2 text-[15px] font-medium text-white ${done ? "line-through decoration-ink-dim" : ""}`}>{rec.description}</p>
           <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/[0.06] bg-black/40 px-3 py-2">
             <code className="min-w-0 flex-1 break-words font-mono text-[12.5px] text-sky-soft">{rec.fix}</code>
             <CopyButton text={rec.fix} label="" toast="Fix copied" className="!px-1.5" />
           </div>
         </div>
-        <Badge tone={effortTone[rec.effort]} className="self-start !normal-case !tracking-normal !font-sans !text-[12px] sm:self-center">
-          Effort: {rec.effort}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-2 self-start sm:flex-col sm:items-end sm:self-center">
+          <Badge tone={effortTone[rec.effort]} className="!normal-case !tracking-normal !font-sans !text-[12px]">
+            Effort: {rec.effort}
+          </Badge>
+          <button type="button" aria-pressed={done} onClick={onToggle} className={`btn h-8 px-3 text-[12px] print:hidden ${done ? "btn-ghost" : "btn-secondary"}`}>
+            {done ? <RotateCcw aria-hidden className="h-3.5 w-3.5" /> : <Check aria-hidden className="h-3.5 w-3.5" />}
+            {done ? "Undo" : "Mark done"}
+          </button>
+        </div>
       </Card>
       {/* brief flash in the severity colour as the card arrives; opacity isn't a transform, so skip it for reduced motion */}
       {!reduce && (
@@ -697,9 +709,38 @@ function FixCard({ rec, index }: { rec: Recommendation; index: number }) {
   );
 }
 
+const fixKey = (r: Recommendation) => `${r.source}:${r.issue_type}:${r.fix}`;
+
+/** Fixes ticked off on this device, per domain (a convenience; it may be unavailable). */
+function useDoneFixes(domain: string) {
+  const storeKey = `mailguard:fixes-done:${domain}`;
+  const [done, setDone] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(storeKey) ?? "[]"));
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = (k: string) =>
+    setDone((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(k)) next.add(k);
+      try {
+        localStorage.setItem(storeKey, JSON.stringify([...next]));
+      } catch {
+        /* private mode: keep it in memory */
+      }
+      return next;
+    });
+  return [done, toggle] as const;
+}
+
 function Fixes({ report }: { report: ScanReport }) {
   const [showAll, setShowAll] = useState(false);
-  const recs = report.recommendations;
+  const [done, toggle] = useDoneFixes(report.domain);
+  // The queue: open fixes in priority order, ticked-off ones sink to the bottom
+  const recs = [...report.recommendations].sort((a, b) => Number(done.has(fixKey(a))) - Number(done.has(fixKey(b))));
+  const doneCount = recs.filter((r) => done.has(fixKey(r))).length;
   const target = report.overall.grade === "A" || report.overall.grade === "?" ? null : "A";
 
   return (
@@ -707,31 +748,46 @@ function Fixes({ report }: { report: ScanReport }) {
       <Reveal>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="flex items-center gap-3 font-display text-[28px] font-semibold tracking-tight text-white">
+            <h2 className="flex items-center gap-3 font-display text-[clamp(1.8rem,1.2rem+1.6vw,2.6rem)] font-extrabold tracking-[-0.03em] text-white">
               Priority fixes <Badge tone="violet">Work queue</Badge>
             </h2>
             <p className="mt-1 text-[14px] text-ink-muted">
               {recs.length ? "Sorted by severity. Work from the top down." : "Nothing to fix. This domain passes every check we run."}
             </p>
           </div>
-          {target && recs.length > 0 && (
-            <span className="rounded-lg border border-sky/25 bg-sky/10 px-3 py-1.5 text-[12.5px] text-sky-soft">
-              Grade {report.overall.grade} → {target} path
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {recs.length > 0 && (
+              <div className="w-44" aria-live="polite">
+                <p className="mb-1.5 flex justify-between font-mono text-[11.5px] text-ink-muted">
+                  <span>Queue</span>
+                  <span className={doneCount === recs.length ? "text-pass" : "text-white"}>
+                    {doneCount} / {recs.length} done
+                  </span>
+                </p>
+                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+                  <motion.div className="h-full origin-left rounded-full bg-signal" animate={{ scaleX: doneCount / recs.length }} initial={false} transition={{ type: "spring", stiffness: 160, damping: 24 }} />
+                </div>
+              </div>
+            )}
+            {target && recs.length > 0 && (
+              <span className="rounded-lg border border-sky/25 bg-sky/10 px-3 py-1.5 text-[12.5px] text-sky-soft">
+                Grade {report.overall.grade} → {target} path
+              </span>
+            )}
+          </div>
         </div>
       </Reveal>
       <div className="flex flex-col gap-3">
         {/* All fixes are rendered so the PDF report has every one; past 5 they're print-only until "Show all" */}
         {recs.map((rec, i) => (
-          <div key={`${rec.source}-${rec.issue_type}-${i}`} className={i >= 5 && !showAll ? "hidden print:block" : undefined}>
-            <FixCard rec={rec} index={i} />
+          <div key={fixKey(rec)} className={i >= 5 && !showAll ? "hidden print:block" : undefined}>
+            <FixCard rec={rec} index={i} done={done.has(fixKey(rec))} onToggle={() => toggle(fixKey(rec))} />
           </div>
         ))}
       </div>
       {recs.length > 5 && (
         <div className="mt-4 flex justify-center print:hidden">
-          <button className="btn btn-glass h-10 px-5 text-[13px]" onClick={() => setShowAll((v) => !v)}>
+          <button className="btn btn-secondary h-10 px-5 text-[13px]" onClick={() => setShowAll((v) => !v)}>
             {showAll ? "Show fewer" : `Show all ${recs.length} fixes`}
             <ChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
           </button>
@@ -1293,6 +1349,8 @@ const SECTIONS = {
   live: "Live DNS check",
 } as const;
 type SectionId = keyof typeof SECTIONS;
+/** Shorter names for the section rail */
+const RAIL_LABELS: Partial<Record<SectionId, string>> = { overview: "Overview", live: "Live DNS" };
 const SECTION_IDS = Object.keys(SECTIONS) as SectionId[];
 
 /** A report section the reader can drag by its handle, or move with ↑/↓ on the focused handle. */
@@ -1357,7 +1415,7 @@ export default function Results() {
           message={error.message}
           action={
             <>
-              <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={() => navigate("/")}>
+              <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => navigate("/")}>
                 Try another domain
               </button>
               {error.status !== 400 && (
@@ -1375,9 +1433,12 @@ export default function Results() {
   if (!data) return <Scanning domain={d} />;
 
   return (
-    <div key={data.domain} className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-8 sm:px-6 lg:px-12">
+    <div key={data.domain} className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
       <PrintSummary report={data} />
-      <Header report={data} onRescan={rescan} rescanning={loading} />
+      <SectionRail items={layout.order.filter((id) => id !== "severity").map((id) => ({ label: RAIL_LABELS[id as SectionId] ?? SECTIONS[id as SectionId], target: `[data-section="${id}"]` }))} />
+      <PageHero photo={heroPhoto} position="70% 45%" opacity={0.7} eyebrow="Domain passport · Public DNS">
+        <Header report={data} onRescan={rescan} rescanning={loading} />
+      </PageHero>
       {error && <p className="mt-3 text-center text-[13px] text-fail-ink">Rescan failed: {error.message}</p>}
 
       {layout.customised && (

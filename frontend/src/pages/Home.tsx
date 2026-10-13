@@ -9,6 +9,7 @@ import ghScore from "../assets/story/gh-score.webp";
 import passportClosed from "../assets/story/passport-closed.webp";
 import passportStamped from "../assets/story/passport-stamped.webp";
 import rolloutSteps from "../assets/story/rollout-steps.webp";
+import scoreRing from "../assets/pages/results.webp";
 import stripeScore from "../assets/story/stripe-score.webp";
 import DomainSearch from "../components/DomainSearch";
 import { scrollToY, useLenis } from "../components/SmoothScroll";
@@ -17,10 +18,10 @@ import Passport, { CLAIM, H, P, SLOT_W, SLOT_X, slotTop } from "../components/st
 import { Badge, CountUp, Eyebrow, RiseText, ScoreRing, Tilt } from "../components/ui";
 import { dmarcPolicy, gates, nextStep, RECORDED, RECORDED_ON, ROLLOUT, SENDERS, type Outcome, type Sender } from "../lib/forgery";
 import { gradeTone } from "../lib/format";
-import { bezier, CHAPTERS, chapterAt, chapterWindow, N, scrollForChapter, span, STEP_VH, track, type Pose, type Pt } from "../lib/story";
+import { bezier, CHAPTERS, chapterAt, chapterWindow, HOLD, N, scrollForChapter, span, STEP_VH, track, type Pose, type Pt } from "../lib/story";
 import { usePageTitle } from "../lib/usePageTitle";
 
-const H2 = "font-display text-[clamp(1.5rem,1rem+1.6vw,2.6rem)] font-semibold leading-[1.05] tracking-tight text-white text-balance";
+const H2 = "font-display text-[clamp(1.5rem,1rem+1.6vw,2.6rem)] font-bold leading-[1.02] tracking-[-0.025em] text-white text-balance";
 const BODY = "text-[13.5px] leading-relaxed text-ink-muted lg:text-[15px]";
 const PANEL = "glass-overlay rounded-3xl p-5 lg:p-7";
 const PHONE_Q = "(max-width: 1023px)";
@@ -82,7 +83,10 @@ const useFade = (c: MotionValue<number>, a0: number, a1: number, b0 = 99, b1 = 1
 
 function Backdrop({ c, src, fade, position, mirror = false, blur = 0, opacity = 1, show }: { c: MotionValue<number>; src: string; fade: [number, number, number, number]; position: string; mirror?: boolean; blur?: number; opacity?: number; show: boolean }) {
   const o = useTransform(c, fade, [0, opacity, opacity, 0]);
-  const scale = useTransform(c, [fade[0], (fade[1] + fade[2]) / 2, fade[3]], [1.1, 1.03, 1.08]);
+  // Each photo arrives zoomed in and settles while it holds, then pushes on as it leaves: depth on every hand-off
+  const scale = useTransform(c, [fade[0], (fade[1] + fade[2]) / 2, fade[3]], [1.24, 1.04, 1.14]);
+  // ...and opens out from a centre band as it fades in, so hand-offs read as a cut, not a dissolve
+  const clipPath = useTransform(c, [fade[0], fade[1]], ["inset(32% 0% 32% 0%)", "inset(0% 0% 0% 0%)"]);
   if (!show) return null;
   return (
     <motion.img
@@ -90,7 +94,7 @@ function Backdrop({ c, src, fade, position, mirror = false, blur = 0, opacity = 
       alt=""
       decoding="async"
       className="absolute inset-0 h-full w-full max-w-none object-cover"
-      style={{ opacity: o, scale, scaleX: mirror ? -1 : 1, objectPosition: position, filter: blur ? `blur(${blur}px)` : undefined }}
+      style={{ opacity: o, scale, clipPath, scaleX: mirror ? -1 : 1, objectPosition: position, filter: blur ? `blur(${blur}px)` : undefined }}
     />
   );
 }
@@ -129,16 +133,23 @@ function Stamp({ i, c, walk, name, pass, detail }: { i: number; c: MotionValue<n
   const collapse = useTransform(c, [3.5, 3.85], [0, 1]);
   const x = useTransform(collapse, (k) => at[0] + (P * 1.5 - at[0]) * k);
   const y = useTransform(collapse, (k) => at[1] + (H / 2 - at[1]) * k);
-  const scale = useTransform([land, collapse], ([l, k]: number[]) => (1.5 - 0.5 * l) * (1 - 0.6 * k));
-  const opacity = useTransform([land, collapse], ([l, k]: number[]) => l * (1 - k));
+  // Drops in from well above the page, hits (slightly squashed), springs back: a stamp, not a fade
+  const hit = useTransform(land, [0, 0.6, 0.8, 1], [2.7, 0.9, 1.05, 1]);
+  const scale = useTransform([hit, collapse], ([h, k]: number[]) => h * (1 - 0.6 * k));
+  const opacity = useTransform([land, collapse], ([l, k]: number[]) => Math.min(1, l * 3) * (1 - k));
+  const rotate = useTransform(land, [0, 0.6], [at[2] - 16, at[2]]);
+  // the ink ring that spreads from the impact
+  const ringScale = useTransform(land, [0.55, 1], [0.7, 1.9]);
+  const ringO = useTransform([land, collapse], ([l, k]: number[]) => (l < 0.55 ? 0 : Math.sin(((l - 0.55) / 0.45) * Math.PI) * 0.7 * (1 - k)));
   const ink = pass ? PASS_INK : FAIL_INK;
   return (
     <motion.div className="absolute left-0 top-0" style={{ x, y, scale, opacity }}>
-      <div className="-translate-x-1/2 -translate-y-1/2 rounded-lg border-[3px] px-3 py-1 text-center" style={{ borderColor: ink, color: ink, rotate: `${at[2]}deg`, background: "rgb(251 248 241 / 0.82)" }}>
+      <motion.div aria-hidden className="absolute left-0 top-0 h-[64px] w-[120px] -translate-x-1/2 -translate-y-1/2 rounded-xl border-2" style={{ borderColor: ink, scale: ringScale, opacity: ringO, rotate }} />
+      <motion.div className="-translate-x-1/2 -translate-y-1/2 rounded-lg border-[3px] px-3 py-1 text-center" style={{ borderColor: ink, color: ink, rotate, background: "rgb(251 248 241 / 0.82)" }}>
         <p className="font-mono text-[9px] font-bold tracking-[0.18em]">{name}</p>
         <p className="font-display text-[22px] font-extrabold leading-none tracking-wide">{pass ? "PASS" : "FAIL"}</p>
         <p className="font-mono text-[8.5px] font-semibold">{detail}</p>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -154,13 +165,13 @@ function Trails({ c, dns, phone }: { c: MotionValue<number>; dns: Pt; phone: boo
     <motion.svg aria-hidden className="absolute left-0 top-0 overflow-visible" width={1} height={1} style={{ opacity: o }}>
       <defs>
         <linearGradient id="story-trail" gradientUnits="userSpaceOnUse" x1={CLAIM[0]} y1={CLAIM[1]} x2={dns[0]} y2={dns[1]}>
-          <stop offset="0" stopColor="#c4c0ff" stopOpacity="0.3" />
-          <stop offset="0.6" stopColor="#8781ff" />
-          <stop offset="1" stopColor="#f472b6" />
+          <stop offset="0" stopColor="#cdbfff" stopOpacity="0.3" />
+          <stop offset="0.6" stopColor="#9b84ff" />
+          <stop offset="1" stopColor="#ff5fae" />
         </linearGradient>
       </defs>
       {paths.map((d, k) => (
-        <motion.path key={k} d={d} fill="none" stroke="url(#story-trail)" strokeWidth={k === 0 ? 3 : 1.5} strokeLinecap="round" style={{ pathLength: draw, filter: "drop-shadow(0 0 6px #8781ff)" }} />
+        <motion.path key={k} d={d} fill="none" stroke="url(#story-trail)" strokeWidth={k === 0 ? 3 : 1.5} strokeLinecap="round" style={{ pathLength: draw, filter: "drop-shadow(0 0 6px #9b84ff)" }} />
       ))}
     </motion.svg>
   );
@@ -220,11 +231,16 @@ const OUT: Record<Outcome, { word: string; tone: string; why: string }> = {
 
 /* ------------------------------------------------------------------ chapter panel */
 
+const OPEN = "inset(-20% -20% -20% -20%)";
 function Chapter({ k, c, active, className, children }: { k: number; c: MotionValue<number>; active: number; className: string; children: ReactNode }) {
   const o = useWin(c, k);
-  const y = useTransform(o, [0, 1], [16, 0]);
+  // In from below while a wipe uncovers it top to bottom, then lifts away during the hand-off
+  const inAt: [number, number] = [k - 0.3, k - 0.04];
+  const outAt: [number, number] = [k + HOLD + 0.05, k + HOLD + 0.21];
+  const y = useTransform(c, k === 0 ? [0, ...outAt] : k === N - 1 ? inAt : [...inAt, ...outAt], k === 0 ? [0, 0, -56] : k === N - 1 ? [72, 0] : [72, 0, 0, -56]);
+  const clipPath = useTransform(c, inAt, [k === 0 ? OPEN : "inset(-20% -20% 100% -20%)", OPEN]);
   return (
-    <motion.section aria-labelledby={`ch-${k}`} inert={active !== k} style={{ opacity: o, y }} className={`absolute z-20 ${active === k ? "" : "pointer-events-none"} ${className}`}>
+    <motion.section aria-labelledby={`ch-${k}`} inert={active !== k} style={{ opacity: o, y, clipPath }} className={`absolute z-20 ${active === k ? "" : "pointer-events-none"} ${className}`}>
       {children}
     </motion.section>
   );
@@ -347,6 +363,8 @@ export default function Home() {
   const claimDim = useTransform(c, [0.5, 0.6, 1.5, 1.8], [0, 1, 1, 0]);
   const coverStamp = useTransform(c, [6.9, 7], [0, 1]);
   const walk = useTransform(c, (v) => span(v, 2.72, 3));
+  // The booklet dips a few px each time a stamp hits it (impact lands at 0.6 of each stamp's drop)
+  const thump = useTransform(walk, (w) => [0, 1, 2].reduce((d, i) => d + 9 * Math.max(0, 1 - Math.abs(w - (0.204 + i * 0.3)) / 0.045), 0));
   const ringO = useFade(c, 3.7, 3.95, 4.5, 4.7);
   const ladderO = useFade(c, 4.6, 4.9, 5.5, 5.7);
   const sealO = useFade(c, 5.62, 5.9, 6.4, 6.52);
@@ -364,9 +382,9 @@ export default function Home() {
   const leadScrimO = useTransform(c, [0, 0.55, 0.8, 6.3, 6.7], [1, 1, 0, 0, 1]);
 
   const LAYERS = [
-    { key: "spf", name: "SPF", pts: "30", color: "#8781ff", icon: ShieldCheck, body: "Which servers may send for the domain. Every include is followed and DNS lookups are counted against the limit of 10." },
+    { key: "spf", name: "SPF", pts: "30", color: "#9b84ff", icon: ShieldCheck, body: "Which servers may send for the domain. Every include is followed and DNS lookups are counted against the limit of 10." },
     { key: "dkim", name: "DKIM", pts: "25", color: "#58a6ff", icon: KeyRound, body: "Signing keys that prove a message is genuine. A selector MailGuard can't discover shows as unverified, not missing." },
-    { key: "dmarc", name: "DMARC", pts: "30", color: "#f472b6", icon: ShieldHalf, body: "What receivers do when neither SPF nor DKIM passes aligned with the From domain, and where reports go." },
+    { key: "dmarc", name: "DMARC", pts: "30", color: "#ff5fae", icon: ShieldHalf, body: "What receivers do when neither SPF nor DKIM passes aligned with the From domain, and where reports go." },
     { key: "mx", name: "MX", pts: "15", color: "#3fb950", icon: Workflow, body: "Where inbound mail goes, and whether a second host takes over." },
     { key: "caps", name: "Caps", pts: "max", color: "#f59e0b", icon: Lock, body: "Critical flaws cap the grade whatever the points say: DMARC not enforced or no SPF caps it at 69, SPF ending in +all or a blocklisted mail server at 59. A failed lookup shows “?”, never a confident letter." },
   ];
@@ -399,11 +417,12 @@ export default function Home() {
           <Backdrop c={c} show src={passportClosed} fade={[-1, 0, 0.6, 0.9]} position={phone ? "8% 50%" : "50% 50%"} mirror={!phone} blur={phone ? 4 : 5} opacity={0.55} />
           <Backdrop c={c} show={reached >= 0} src={networkFiber} fade={[0.45, 0.85, 2.5, 2.8]} position={phone ? "35% 50%" : "center"} opacity={0.85} />
           <Backdrop c={c} show={reached >= 1} src={gatesCorridor} fade={[2.45, 2.8, 3.55, 3.85]} position={phone ? "50% 50%" : "34% 50%"} opacity={0.95} />
+          <Backdrop c={c} show={reached >= 3} src={scoreRing} fade={[3.55, 3.95, 4.5, 4.85]} position={phone ? "62% 30%" : "64% 50%"} opacity={0.6} />
           <Backdrop c={c} show={reached >= 4} src={rolloutSteps} fade={[4.5, 4.9, 5.55, 5.85]} position={phone ? "80% 100%" : "70% 100%"} opacity={0.8} />
           <Backdrop c={c} show={reached >= 5} src={passportStamped} fade={[6.45, 6.9, 7, 7]} position={phone ? "85% 50%" : "70% 50%"} blur={3} opacity={0.6} />
           {/* scrims only where unpanelled copy sits: the left on wide screens, the bottom on phones */}
-          <motion.div className="absolute inset-0 hidden lg:block" style={{ opacity: leadScrimO, background: "linear-gradient(90deg, rgb(10 10 15 / 0.9) 0%, rgb(10 10 15 / 0.6) 34%, transparent 56%)" }} />
-          <motion.div className="absolute inset-0 lg:hidden" style={{ opacity: leadScrimO, background: "linear-gradient(0deg, rgb(10 10 15 / 0.97) 0%, rgb(10 10 15 / 0.88) 42%, transparent 64%)" }} />
+          <motion.div className="absolute inset-0 hidden lg:block" style={{ opacity: leadScrimO, background: "linear-gradient(90deg, rgb(7 6 13 / 0.9) 0%, rgb(7 6 13 / 0.6) 34%, transparent 56%)" }} />
+          <motion.div className="absolute inset-0 lg:hidden" style={{ opacity: leadScrimO, background: "linear-gradient(0deg, rgb(7 6 13 / 0.97) 0%, rgb(7 6 13 / 0.88) 42%, transparent 64%)" }} />
         </div>
 
         {/* ---------- beside the passport: the real product (wide screens) ---------- */}
@@ -420,7 +439,7 @@ export default function Home() {
 
         {/* ---------- the domain passport: one object carried through every chapter ---------- */}
         <motion.div className="pointer-events-none absolute inset-0 z-10" style={{ x: tx, y: ty }}>
-          <motion.div className="absolute left-0 top-0" style={{ scale: ts, rotate: tr }}>
+          <motion.div className="absolute left-0 top-0" style={{ scale: ts, rotate: tr, y: thump }}>
             <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2" aria-hidden={opened}>
               <Passport domain={domain} open={openAmt} claimDim={claimDim} coverStamp={coverStamp} stampText={`Checked · ${ex.score}/100 ${ex.grade}`}>
                 {!opened && (
@@ -468,7 +487,7 @@ export default function Home() {
                     <p className="mt-4 text-center font-mono text-[10px] text-ink-muted">next step waits for rua reports</p>
                   </motion.div>
                   <motion.div className="absolute inset-0 grid place-items-center" style={{ opacity: sealO, scale: sealScale }}>
-                    <div className="grid h-[170px] w-[170px] -rotate-6 place-items-center rounded-full border-[3px] border-violet-soft/80 text-center shadow-[0_0_0_6px_rgb(196_192_255_/_0.08)]">
+                    <div className="grid h-[170px] w-[170px] -rotate-6 place-items-center rounded-full border-[3px] border-violet-soft/80 text-center shadow-[0_0_0_6px_rgb(205_191_255_/_0.08)]">
                       <div>
                         <p className="font-mono text-[9px] tracking-[0.2em] text-violet-soft">LABELED FAULTS</p>
                         <p className="font-display text-[40px] font-bold leading-none text-white">35/35</p>
@@ -485,7 +504,7 @@ export default function Home() {
         {/* ---------- chapter copy ---------- */}
         <Chapter k={0} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(36rem,40%)] lg:-translate-y-1/2`}>
           <Eyebrow>Free · reads public DNS only</Eyebrow>
-          <h1 id="ch-0" className="mt-3 font-display text-[clamp(1.75rem,1rem+2.4vw,3.4rem)] font-semibold leading-[1.02] tracking-tight text-balance">
+          <h1 id="ch-0" className="mt-3 font-display text-[clamp(1.85rem,1rem+2.5vw,3.6rem)] font-extrabold leading-[0.98] tracking-[-0.03em] text-balance">
             <RiseText parts={[["A message from ", "text-hero"], [`billing@${domain}`, "text-violet-soft"], [" just arrived. Can it prove who sent it?", "text-hero"]]} />
           </h1>
           <p className={`mt-3 max-w-md ${BODY}`}>Every domain carries a passport in public DNS. Open it and follow the checks a receiving server runs.</p>
@@ -599,7 +618,7 @@ export default function Home() {
             {next >= 0 ? (
               <div className="mt-2.5 border-t border-white/[0.07] pt-2.5">
                 <label className="flex cursor-pointer items-start gap-2.5 text-[12.5px] leading-snug text-ink-muted">
-                  <input type="checkbox" checked={evidence} onChange={(e) => setEvidence(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#6c63ff]" />
+                  <input type="checkbox" checked={evidence} onChange={(e) => setEvidence(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#7b5cff]" />
                   <span>{ROLLOUT[stage].gate}</span>
                 </label>
                 <button type="button" disabled={!evidence} onClick={() => { setStage(next); setEvidence(false); }} className="btn btn-primary mt-2.5 h-9 px-4 text-[13px]">
@@ -607,7 +626,7 @@ export default function Home() {
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={() => { setStage(0); setEvidence(false); }} className="btn btn-glass mt-2.5 h-9 px-3 text-[13px]">
+              <button type="button" onClick={() => { setStage(0); setEvidence(false); }} className="btn btn-secondary mt-2.5 h-9 px-3 text-[13px]">
                 <RotateCcw aria-hidden className="h-4 w-4" /> Start over
               </button>
             )}
@@ -639,7 +658,7 @@ export default function Home() {
 
         <Chapter k={7} c={c} active={active} className={`${PHONE_POS} ${SIDE} lg:top-1/2 lg:w-[min(34rem,42%)] lg:-translate-y-1/2`}>
           <span className="label-tech text-violet-soft">7 · Your turn</span>
-          <h2 id="ch-7" className="mt-3 font-display text-[clamp(1.9rem,1.1rem+2.6vw,3.6rem)] font-semibold leading-[1.02] tracking-tight text-white text-balance">Now check your own domain's passport.</h2>
+          <h2 id="ch-7" className="display-wide mt-3 font-display text-[clamp(2.1rem,1.1rem+3vw,4.2rem)] font-extrabold leading-[0.96] tracking-[-0.03em] text-white text-balance">Now check your own domain's passport.</h2>
           <p className={`mt-3 ${BODY}`}>Free, public DNS only, no login. Every finding comes with the record to publish.</p>
           <div className="mt-5">
             <DomainSearch size="lg" magnetic />
@@ -658,7 +677,7 @@ export default function Home() {
                   aria-current={active === i ? "step" : undefined}
                   className="group grid h-7 w-6 place-items-center rounded-full lg:w-7"
                 >
-                  <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-1.5 w-4 bg-gradient-to-r from-violet-soft to-pink lg:h-4 lg:w-1.5" : "h-1.5 w-1.5 bg-white/40 group-hover:bg-white/80"}`} />
+                  <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-1.5 w-4 bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.55)] lg:h-4 lg:w-1.5" : "h-1.5 w-1.5 bg-white/40 group-hover:bg-white/80"}`} />
                 </button>
                 {active === i && <span aria-hidden className="pointer-events-none absolute right-9 top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-void/70 px-2 py-0.5 font-mono text-[11px] text-ink-muted lg:block">{t}</span>}
               </li>

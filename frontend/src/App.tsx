@@ -121,9 +121,9 @@ export default function App() {
               // Opacity + transform only: both run on the compositor. A filter
               // blur here re-rasterised the whole page (and every glass card's
               // backdrop-filter) each frame, which is what dropped frames.
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } }}
-              exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }}
+              exit={{ opacity: 0, y: -12, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
             >
               <ErrorBoundary resetKey={location.pathname}>
               <Suspense fallback={<PageFallback />}>

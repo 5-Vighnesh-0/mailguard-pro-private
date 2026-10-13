@@ -8,7 +8,7 @@ export const H = 320;
 
 const PAPER = "linear-gradient(160deg, #f6f2e8 0%, #ece6d6 100%)";
 // Faint guilloche so the paper reads as a security document, not a card
-const GUILLOCHE = "repeating-radial-gradient(circle at 70% 30%, rgb(108 99 255 / 0.07) 0 1px, transparent 1px 7px)";
+const GUILLOCHE = "repeating-radial-gradient(circle at 70% 30%, rgb(123 92 255 / 0.07) 0 1px, transparent 1px 7px)";
 const INK = "#1f1b2e";
 const INK_SOFT = "#4c4660";
 
@@ -47,6 +47,9 @@ export default function Passport({
   // Closed, the cover is centred on the anchor; open, the spine is.
   const shift = useTransform(open, [0, 1], [-P / 2, 0]);
   const claimO = useTransform(claimDim, [0, 1], [1, 0.25]);
+  // The closing stamp slams down onto the cover rather than fading in
+  const stampScale = useTransform(coverStamp, [0, 0.65, 0.85, 1], [2.6, 0.92, 1.04, 1]);
+  const stampO = useTransform(coverStamp, [0, 0.3], [0, 1]);
 
   return (
     <motion.div className="relative" style={{ width: 2 * P, height: H, x: shift }}>
@@ -77,20 +80,20 @@ export default function Passport({
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
                 background: "radial-gradient(120% 80% at 30% 10%, #3a3290 0%, #221d5c 45%, #14113a 100%)",
-                boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(196 192 255 / 0.12), 0 30px 60px -20px rgb(5 4 20 / 0.9)",
+                boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(205 191 255 / 0.12), 0 30px 60px -20px rgb(5 4 20 / 0.9)",
               }}
             >
               <div className="absolute inset-y-0 left-0 w-3" style={{ background: "linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent)" }} />
-              <div className="absolute inset-x-0 top-[38%] h-px" style={{ background: "linear-gradient(90deg, transparent, rgb(196 192 255 / 0.55), transparent)" }} />
+              <div className="absolute inset-x-0 top-[38%] h-px" style={{ background: "linear-gradient(90deg, transparent, rgb(205 191 255 / 0.55), transparent)" }} />
               <p className="absolute inset-x-0 top-7 text-center font-mono text-[10px] font-semibold uppercase tracking-[0.32em] text-violet-soft">Domain passport</p>
-              <div className="absolute left-1/2 top-[30%] grid h-16 w-16 -translate-x-1/2 place-items-center rounded-full border border-violet-soft/40" style={{ background: "radial-gradient(circle, rgb(196 192 255 / 0.18), transparent 70%)" }}>
+              <div className="absolute left-1/2 top-[30%] grid h-16 w-16 -translate-x-1/2 place-items-center rounded-full border border-violet-soft/40" style={{ background: "radial-gradient(circle, rgb(205 191 255 / 0.18), transparent 70%)" }}>
                 <ShieldCheck className="h-8 w-8 text-violet-soft" strokeWidth={1.5} />
               </div>
               <p className="absolute inset-x-3 top-[58%] text-center font-display text-[22px] font-semibold leading-tight tracking-tight text-white">{domain}</p>
               <p className="absolute inset-x-0 top-[70%] text-center font-mono text-[9px] uppercase tracking-[0.22em] text-violet-soft/80">Issued from public DNS</p>
               <motion.p
-                className="absolute bottom-7 left-1/2 -translate-x-1/2 -rotate-6 whitespace-nowrap rounded-md border-2 border-pink-soft/80 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-pink-soft"
-                style={{ opacity: coverStamp }}
+                className="absolute bottom-7 left-1/2 -translate-x-1/2 -rotate-6 whitespace-nowrap rounded-md border-2 border-signal px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-signal"
+                style={{ opacity: stampO, scale: stampScale }}
               >
                 {stampText}
               </motion.p>
@@ -102,7 +105,7 @@ export default function Passport({
             >
               <div className="absolute inset-y-0 right-0 w-6" style={{ background: "linear-gradient(270deg, rgb(31 27 46 / 0.18), transparent)" }} />
               <p className="absolute left-[14px] top-[18px] font-mono text-[9px] font-semibold uppercase tracking-[0.16em]" style={{ color: INK_SOFT }}>Identity · page 1</p>
-              <div className="absolute left-[14px] top-[44px] grid h-[84px] w-[68px] place-items-center rounded-md" style={{ background: "rgb(108 99 255 / 0.12)", border: "1px solid rgb(76 70 96 / 0.25)" }}>
+              <div className="absolute left-[14px] top-[44px] grid h-[84px] w-[68px] place-items-center rounded-md" style={{ background: "rgb(123 92 255 / 0.12)", border: "1px solid rgb(76 70 96 / 0.25)" }}>
                 <Globe className="h-8 w-8" style={{ color: "#4b3fd0" }} strokeWidth={1.4} />
               </div>
               <dl className="absolute left-[96px] right-[14px] top-[44px] space-y-2 font-mono text-[9px] leading-tight">

@@ -18,7 +18,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Card, CopyButton, Reveal, RiseText, Skeleton, Tilt, useToast } from "../components/ui";
+import PageHero, { HERO_TITLE } from "../components/PageHero";
+import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, Skeleton, Tilt, useToast } from "../components/ui";
+import heroPhoto from "../assets/pages/compare.webp";
 import { ApiError, looksLikeDomain, normalizeDomain } from "../lib/api";
 import { copyText, dmarcTone, downloadFile, gradeTone, initials, toCsv, toneHex, toneText, type Tone } from "../lib/format";
 import type { ScanReport } from "../lib/types";
@@ -100,6 +102,54 @@ function RaceBar({ pct, tone, lane }: { pct: number; tone: Tone; lane: number })
         transition={reduce ? { duration: 0 } : { duration: 0.9 + lane * 0.35, delay: 0.25 + lane * 0.08, ease: [0.45, 0, 0.2, 1] }}
       />
     </div>
+  );
+}
+
+/** Two domains head to head: big scores either side of the VS mark, and a tug bar that splits by score. */
+function Versus({ a, b }: { a: ScanReport; b: ScanReport }) {
+  const reduce = useReducedMotion();
+  const sa = a.overall.overall_score;
+  const sb = b.overall.overall_score;
+  const share = sa + sb ? sa / (sa + sb) : 0.5;
+  const side = (r: ScanReport, align: string) => {
+    const tone = gradeTone(r.overall.grade);
+    return (
+      <div className={align}>
+        <p className="truncate font-mono text-[13px] text-ink-muted sm:text-[15px]">{r.domain}</p>
+        <p className={`display-wide mt-1 font-display text-[clamp(3rem,2rem+4vw,6rem)] font-extrabold leading-none tracking-[-0.05em] tabular-nums ${toneText[tone]}`}>
+          <CountUp value={r.overall.overall_score} />
+        </p>
+        <p className="mt-1 font-mono text-[12px] text-ink-dim">Grade {r.overall.grade}</p>
+      </div>
+    );
+  };
+  return (
+    <figure role="img" aria-label={`${a.domain} scores ${sa}, ${b.domain} scores ${sb}`} className="glass relative mt-10 overflow-hidden rounded-3xl px-5 py-7 sm:px-10 sm:py-9">
+      <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 sm:gap-8">
+        {side(a, "min-w-0")}
+        <motion.span
+          className="grid h-14 w-14 rotate-45 place-items-center rounded-xl border-2 border-signal bg-void shadow-[0_0_30px_-6px_rgb(212_255_63_/_0.6)] sm:h-20 sm:w-20"
+          initial={reduce ? false : { scale: 2, opacity: 0 }}
+          whileInView={{ scale: 1, opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.2 }}
+        >
+          <span className="-rotate-45 font-display text-lg font-extrabold text-signal sm:text-2xl">VS</span>
+        </motion.span>
+        {side(b, "min-w-0 text-right")}
+      </div>
+      <div aria-hidden className="relative mt-7 flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
+        <motion.div
+          className="h-full origin-left rounded-l-full"
+          style={{ width: "100%", background: toneHex[gradeTone(a.overall.grade)] }}
+          initial={reduce ? false : { scaleX: 0.5 }}
+          whileInView={{ scaleX: share }}
+          viewport={{ once: true }}
+          transition={{ type: "spring", stiffness: 70, damping: 14, delay: 0.35 }}
+        />
+        <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
+      </div>
+    </figure>
   );
 }
 
@@ -204,30 +254,27 @@ export default function Compare() {
   const patchLines = patchTarget?.recommendations.slice(0, 4) ?? [];
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-10 sm:px-6 lg:px-12">
-      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
+      <PageHero photo={heroPhoto} position="70% 50%" eyebrow="Vendor risk · Side-by-side audit" className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
-            <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Vendor risk · Side-by-side audit
-          </span>
-          <h1 className="split-rise mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
+          <h1 className={HERO_TITLE}>
             <RiseText parts={[["Compare domain ", "text-hero"], ["security side by side", "text-gradient"]]} />
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">Compare vendors, benchmark yourself against peers, or check every protocol in one matrix before you approve an integration.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-glass h-10 px-4 text-[13px]" disabled={!allLoaded} onClick={exportMatrix}>
+          <button className="btn btn-secondary h-10 px-4 text-[13px]" disabled={!allLoaded} onClick={exportMatrix}>
             <Download className="h-4 w-4" /> Export matrix
           </button>
           <button
-            className="btn h-10 bg-violet-soft px-4 text-[13px] font-semibold text-[#1b0091] hover:brightness-105"
+            className="btn btn-primary h-10 px-4 text-[13px]"
             disabled={!domains.length}
             onClick={async () => (await copyText(window.location.href)) && push("Comparison link copied")}
           >
             <Share2 className="h-4 w-4" /> Share link
           </button>
         </div>
-      </section>
+      </PageHero>
 
       {/* Slots */}
       <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -293,6 +340,8 @@ export default function Compare() {
         </Reveal>
       )}
 
+      {loaded.length === 2 && domains.length === 2 && <Versus a={loaded[0]} b={loaded[1]} />}
+
       {/* Entity cards */}
       {domains.length > 0 && (
         <section className={`mt-10 grid gap-5 ${domains.length === 1 ? "md:grid-cols-1 lg:max-w-md" : domains.length === 2 ? "md:grid-cols-2" : domains.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2 xl:grid-cols-4"}`}>
@@ -325,7 +374,7 @@ export default function Compare() {
                         {isBest && <ShieldCheck className="h-3.5 w-3.5" />}
                         {isBest ? "Recommended baseline" : "Audited domain"}
                       </p>
-                      <h3 className="mt-1.5 truncate font-display text-xl font-semibold text-white">{r.domain}</h3>
+                      <h3 className="mt-1.5 truncate font-display text-2xl font-extrabold tracking-[-0.02em] text-white">{r.domain}</h3>
                     </div>
                     <div className="text-right">
                       {isBest && (
@@ -391,7 +440,7 @@ export default function Compare() {
           <Card className="p-4 sm:p-8">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h2 className="flex items-center gap-2.5 font-display text-2xl font-semibold text-white sm:text-[28px]">
+                <h2 className="flex items-center gap-2.5 font-display text-2xl font-extrabold tracking-[-0.025em] text-white sm:text-[32px]">
                   <SquareTerminal className="h-6 w-6 text-violet-soft" /> Protocol diff matrix
                 </h2>
                 <p className="mt-1 text-[13.5px] text-ink-muted">Every protocol for every domain, side by side.</p>
@@ -405,7 +454,7 @@ export default function Compare() {
                   ] as const
                 ).map(([k, label]) => (
                   <button key={k} onClick={() => setFilter(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${filter === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                    {filter === k && <motion.span layoutId="matrix-filter" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                    {filter === k && <motion.span layoutId="matrix-filter" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                     <span className="relative">{label}</span>
                   </button>
                 ))}

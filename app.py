@@ -53,7 +53,7 @@ from email_checker.domain_limiter import domain_limiter
 from email_checker.domains import registrable_domain
 from email_checker.errors import DNSLookupError, DomainValidationError
 from email_checker.generator import generate_records
-from email_checker import accounts, history, logos, monitor, oauth
+from email_checker import accounts, history, logos, monitor, oauth, turnstile
 from email_checker import metrics
 from email_checker.mx_analyzer import analyze_mx
 # Rate limiting
@@ -64,6 +64,8 @@ from email_checker.scoring import ACTIVE_CHECKS, HEALTH_CHECKS, calculate_overal
 from email_checker.spf_analyzer import analyze_spf
 # Validators and errors
 from email_checker.validators import sanitize_selector, validate_domain, validate_domain_safe
+from functools import wraps
+
 from flask import Flask, jsonify, redirect, request, send_from_directory
 
 # Configure logging (LOG_FORMAT=json for log aggregators)
@@ -151,9 +153,12 @@ def add_security_headers(response):
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     # Domain icons are public images the app shows from another origin (its web build)
     response.headers["Cross-Origin-Resource-Policy"] = "cross-origin" if request.path.startswith("/api/logo/") else "same-origin"
+    # With Turnstile on, its script and challenge iframe come from challenges.cloudflare.com
+    cf = " https://challenges.cloudflare.com" if turnstile.enabled() else ""
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self'; "
+        f"script-src 'self'{cf}; "
+        f"frame-src 'self'{cf}; "
         "style-src 'self' 'unsafe-inline'; "
         "font-src 'self' data:; "
         "img-src 'self' data:; "
@@ -431,6 +436,41 @@ def _json_error(message: str, status: int):
     return jsonify({"error": message}), status
 
 
+def require_turnstile(view):
+    """
+    Cloudflare Turnstile bot check on browser requests, on only when TURNSTILE_SECRET is set.
+
+    The token comes from the X-Turnstile-Token header, a JSON "turnstile" field
+    or the widget's own cf-turnstile-response form field.
+
+    Who is checked: requests from a web page (browsers always send Sec-Fetch-Site
+    or Origin on these POSTs). Requests with a valid account bearer token (the
+    app's sign-in) and non-browser clients (the native mobile app, signed in or
+    not, which can't run the widget) are not. Trade-off: a script that simply
+    omits those headers skips the check too, so for anonymous non-browser
+    clients the per-IP and per-domain rate limits remain the protection; what
+    Turnstile adds is stopping automated browsers driving the website itself.
+    """
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        from_browser = bool(request.headers.get("Sec-Fetch-Site") or request.headers.get("Origin"))
+        if not turnstile.enabled() or not from_browser or (_bearer() and accounts.user_for(_bearer())):
+            return view(*args, **kwargs)
+        payload = request.get_json(silent=True) if request.is_json else None
+        token = (
+            request.headers.get("X-Turnstile-Token")
+            or (payload.get("turnstile") if isinstance(payload, dict) else None)
+            or request.form.get("cf-turnstile-response")
+            or ""
+        )
+        if not turnstile.verify(str(token), get_client_ip()):
+            return _json_error("The bot check failed or expired. Reload the page and try again.", 403)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 # ============================================
 # API ROUTES
 # ============================================
@@ -438,6 +478,7 @@ def _json_error(message: str, status: int):
 
 @app.route("/api/scan", methods=["POST"])
 @limiter.limit("20 per minute")
+@require_turnstile
 def api_scan():
     """Full domain assessment used by the web frontend."""
     payload = request.get_json(silent=True) or {}
@@ -504,6 +545,7 @@ def api_check(domain):
 
 @app.route("/api/analyze-email", methods=["POST"])
 @limiter.limit("20 per minute")
+@require_turnstile
 def api_analyze_email():
     """Rule-based triage of a pasted raw message. Nothing is stored."""
     from email_checker.email_analyzer import analyze_email
@@ -527,6 +569,7 @@ def api_analyze_email():
 
 @app.route("/api/dmarc-report", methods=["POST"])
 @limiter.limit("20 per minute")
+@require_turnstile
 def api_dmarc_report():
     """Summarize an uploaded DMARC aggregate report. Read in memory, never stored or logged."""
     from email_checker.dmarc_reports import ReportError, summarize_report

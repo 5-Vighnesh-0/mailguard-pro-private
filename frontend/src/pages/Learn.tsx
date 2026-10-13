@@ -2,7 +2,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowRight, BookOpen, CheckSquare, ExternalLink, Info, Play, Search, ShieldCheck, Square, Terminal, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import PageHero, { HERO_TITLE } from "../components/PageHero";
+import SectionRail from "../components/SectionRail";
 import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal, Tilt } from "../components/ui";
+import heroPhoto from "../assets/pages/learn.webp";
 import { PROTOCOLS, type Protocol, type TokenKind } from "../data/protocols";
 import { toneText, type Tone } from "../lib/format";
 import { lintDmarc, lintSpf, type Lint } from "../lib/recordLint";
@@ -78,7 +81,7 @@ function Playground({ protocol }: { protocol: Protocol }) {
   const status = fails ? { t: "Invalid", c: "text-fail-ink" } : warns ? { t: "Valid with warnings", c: "text-warn" } : { t: "Compliant", c: "text-pass" };
 
   return (
-    <Card className="rounded-2xl p-5 sm:p-7">
+    <Card id="learn-playground" className="rounded-2xl p-5 sm:p-7">
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
           <Terminal className="h-5 w-5 text-violet-soft" /> {protocol.short} record playground
@@ -156,15 +159,19 @@ export default function Learn() {
   const select = (id: string) => navigate(`/learn/${id}`, { replace: false });
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-8 sm:px-6 lg:px-12">
-      <div className="flex items-center gap-2 label-tech text-ink-dim">
-        <span className="h-1.5 w-1.5 rounded-full bg-violet-soft" />
-        <span className="text-violet-soft">Learn &amp; reference</span> / RFC standards guide
-      </div>
-      <section className="mt-5 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
+      <SectionRail
+        items={[
+          { label: "Overview", target: "#learn-overview" },
+          { label: "Syntax", target: "#learn-syntax" },
+          { label: "Common mistakes", target: "#learn-mistakes" },
+          ...(protocol.id === "spf" || protocol.id === "dmarc" ? [{ label: "Playground", target: "#learn-playground" }] : []),
+        ]}
+      />
+      <PageHero photo={heroPhoto} position="50% 50%" opacity={0.7} eyebrow={<>Learn &amp; reference <span className="text-ink-dim">/ RFC standards guide</span></>} className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="split-rise font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[60px]">
-            <RiseText by="char" flip parts={[["Email authentication \n", "text-hero"], ["reference", "text-gradient"]]} />
+          <h1 className={HERO_TITLE}>
+            <RiseText parts={[["Email authentication \n", "text-hero"], ["reference", "text-gradient"]]} />
           </h1>
           <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Plain-English explanations, record syntax, common mistakes and rollout checklists for every protocol MailGuard checks.</p>
         </div>
@@ -175,7 +182,7 @@ export default function Learn() {
             <div className="text-white">{PROTOCOLS.length} protocols covered</div>
           </div>
         </div>
-      </section>
+      </PageHero>
 
       {/* Search + chips */}
       <Card className="mt-8 flex flex-col gap-3 rounded-2xl p-3 lg:flex-row lg:items-center">
@@ -188,9 +195,9 @@ export default function Learn() {
             <button
               key={p.id}
               onClick={() => select(p.id)}
-              className={`relative shrink-0 rounded-lg px-3 py-2 font-mono text-[11.5px] tracking-wide ${p.id === protocol.id ? "text-[#1b0091]" : "text-ink-muted hover:text-white"}`}
+              className={`relative shrink-0 rounded-lg px-3 py-2 font-mono text-[11.5px] tracking-wide ${p.id === protocol.id ? "font-semibold text-signal-ink" : "text-ink-muted hover:text-white"}`}
             >
-              {p.id === protocol.id && <motion.span layoutId="learn-chip" className="absolute inset-0 rounded-lg bg-violet-soft" transition={{ type: "spring", stiffness: 450, damping: 34 }} />}
+              {p.id === protocol.id && <motion.span layoutId="learn-chip" className="absolute inset-0 rounded-lg bg-signal shadow-[0_6px_18px_-8px_rgb(212_255_63_/_0.7)]" transition={{ type: "spring", stiffness: 450, damping: 34 }} />}
               <span className="relative">{p.short.split(" ")[0]}</span>
             </button>
           ))}
@@ -230,7 +237,7 @@ export default function Learn() {
               <Terminal className="h-3.5 w-3.5" /> Try it on your domain
             </p>
             <p className="mt-2 text-[12.5px] text-ink-muted">See how your own records compare to this guide.</p>
-            <Link to="/" className="btn btn-glass mt-3 h-9 w-full text-[12.5px]">
+            <Link to="/" className="btn btn-secondary mt-3 h-9 w-full text-[12.5px]">
               Run a scan <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Card>
@@ -249,13 +256,13 @@ export default function Learn() {
             style={{ transformPerspective: 1600 }}
             className="flex min-w-0 flex-col gap-6"
           >
-            <Card className="rounded-2xl p-5 sm:p-8">
+            <Card id="learn-overview" className="rounded-2xl p-5 sm:p-8">
               <div className="flex flex-wrap gap-2">
                 <Badge tone="violet">{protocol.rfc}</Badge>
                 <Badge tone="neutral">{protocol.host}</Badge>
                 <Badge tone="pink">{protocol.layer}</Badge>
               </div>
-              <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-white sm:text-[36px]">
+              <h2 className="display-wide mt-5 font-display text-[clamp(1.9rem,1.2rem+2vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-white">
                 {protocol.short.split(" ")[0]} — {protocol.name}
               </h2>
               <p className="mt-3 text-[17px] font-medium leading-relaxed text-violet-soft">{protocol.tagline}</p>
@@ -273,7 +280,7 @@ export default function Learn() {
               </div>
             </Card>
 
-            <Card className="rounded-2xl p-5 sm:p-8">
+            <Card id="learn-syntax" className="rounded-2xl p-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="flex items-center gap-2 font-display text-xl font-semibold text-white">
@@ -337,7 +344,7 @@ export default function Learn() {
               )}
             </Card>
 
-            <Card className="rounded-2xl p-5 sm:p-8">
+            <Card id="learn-mistakes" className="rounded-2xl p-5 sm:p-8">
               <h3 className="flex items-center gap-2 font-display text-xl font-semibold text-white">
                 <AlertTriangle className="h-5 w-5 text-pink-soft" /> Common mistakes
               </h3>
@@ -387,7 +394,7 @@ export default function Learn() {
                   </div>
                 ))}
               </dl>
-              <a href={protocol.rfcUrl} target="_blank" rel="noreferrer" className="btn btn-glass mt-4 h-9 w-full text-[12.5px]">
+              <a href={protocol.rfcUrl} target="_blank" rel="noreferrer" className="btn btn-secondary mt-4 h-9 w-full text-[12.5px]">
                 Read {protocol.rfc} <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </Card>
@@ -470,10 +477,12 @@ export default function Learn() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.07, duration: 0.5, ease: EASE }}
-                  className="glass glass-hover flex flex-col rounded-2xl p-5 text-left"
+                  className="glass glass-hover relative flex flex-col overflow-hidden rounded-2xl p-5 text-left"
                 >
+                  {/* the RFC number as a big watermark behind the card */}
+                  <span aria-hidden className="pointer-events-none absolute -bottom-4 -right-2 font-display text-[72px] font-extrabold leading-none tracking-[-0.05em] text-white/[0.04]">{p.rfc.replace(/\D/g, "")}</span>
                   <div className="flex items-center justify-between">
-                    <span className={`font-display text-lg font-semibold ${h.c}`}>{p.short}</span>
+                    <span className={`display-wide font-display text-2xl font-extrabold tracking-[-0.02em] ${h.c}`}>{p.short}</span>
                     <span className="font-mono text-[10px] text-ink-dim">{p.rfc}</span>
                   </div>
                   <span className="text-[12.5px] text-ink-dim">{h.sub}</span>

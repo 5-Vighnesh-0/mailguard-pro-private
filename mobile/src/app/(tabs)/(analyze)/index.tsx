@@ -1,8 +1,10 @@
 import { Link, router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
+import { CountUp } from "../../../components/CountUp";
+import { PassportStory } from "../../../components/PassportStory";
 import { DomainLogo } from "../../../components/DomainLogo";
 import { Reveal } from "../../../components/Reveal";
 import { GradeChip } from "../../../components/GradeChip";
@@ -13,7 +15,7 @@ import { useAccount } from "../../../lib/account";
 import { FREE_SCANS, freeUsed } from "../../../lib/gate";
 import { openReport } from "../../../lib/nav";
 import { loadRecent, type RecentScan } from "../../../lib/recent";
-import { color, font, gradient, type } from "../../../lib/theme";
+import { color, font, gradient, isWeb, radius, type } from "../../../lib/theme";
 
 const EXAMPLES = ["github.com", "stripe.com", "paypal.com", "amazon.com"];
 
@@ -29,13 +31,22 @@ export default function Scan() {
     }, []),
   );
   const left = Math.max(0, FREE_SCANS - used);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const scroll = useRef<ScrollView>(null);
+  const [searchY, setSearchY] = useState(0);
 
   return (
     <View style={s.screen}>
       <Aurora />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          <Animated.ScrollView
+            ref={scroll}
+            contentContainerStyle={s.content}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
+          >
             <View style={s.brandRow}>
               <View style={s.mark}>
                 <Icon ios="checkmark.shield.fill" material="verified_user" size={17} color="#fff" />
@@ -46,16 +57,40 @@ export default function Scan() {
               </Pressable>
             </View>
 
-            <Text style={[type.hero, s.hero]}>
-              Is your domain{"\n"}
-              <Text style={{ color: color.accentSoft }}>actually protected?</Text>
-            </Text>
-            <Text style={[type.body, s.lead]}>
-              Having an SPF record isn’t the same as being protected. MailGuard checks SPF, DKIM, DMARC, MX and blocklists for your domain and tells you exactly what to fix.
-            </Text>
+            <PassportStory scrollY={scrollY} onSkip={() => scroll.current?.scrollTo({ y: Math.max(0, searchY - 12), animated: true })} />
 
-            <View style={{ marginTop: 30 }}>
-              <SearchCapsule onSubmit={openReport} />
+            {/* The proof, as measured (benchmark in the repo): planted faults, then counted */}
+            <Reveal scrollY={scrollY} style={s.proof}>
+              <Text style={s.proofTitle}>We planted faults on purpose, then counted.</Text>
+              <View style={s.proofRow}>
+                <View style={s.proofCell}>
+                  <Text style={s.proofNum}>
+                    <CountUp value={35} style={s.proofNum} />
+                    <Text style={s.proofOf}> / 35</Text>
+                  </Text>
+                  <Text style={type.caption}>labeled faults detected by MailGuard, with 0 false positives</Text>
+                </View>
+                <View style={s.proofCell}>
+                  <Text style={[s.proofNum, { color: color.inkMuted }]}>
+                    <CountUp value={23} style={[s.proofNum, { color: color.inkMuted }]} />
+                    <Text style={s.proofOf}> / 27</Text>
+                  </Text>
+                  <Text style={type.caption}>detected by checkdmarc, of the faults it covers</Text>
+                </View>
+              </View>
+            </Reveal>
+
+            <View onLayout={(e) => setSearchY(e.nativeEvent.layout.y)}>
+              <Text style={[type.title, s.hero]} accessibilityRole="header">
+                Now check your own{"\n"}
+                <Text style={{ color: color.accentSoft }}>domain’s passport.</Text>
+              </Text>
+              <Text style={[type.body, s.lead]}>
+                Having an SPF record isn’t the same as being protected. MailGuard checks SPF, DKIM, DMARC, MX and blocklists for your domain and tells you exactly what to fix.
+              </Text>
+              <View style={{ marginTop: 22 }}>
+                <SearchCapsule onSubmit={openReport} />
+              </View>
             </View>
 
             <View style={s.chips}>
@@ -113,7 +148,7 @@ export default function Scan() {
                 </Text>
               </Pressable>
             )}
-          </ScrollView>
+          </Animated.ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
@@ -136,7 +171,13 @@ const s = StyleSheet.create({
   brand: { ...font.display, fontSize: 18, color: "#fff", letterSpacing: -0.3 },
   account: { marginLeft: "auto", width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   accountInitial: { ...font.bodySemi, fontSize: 15, color: color.accentSoft },
-  hero: { marginTop: 42 },
+  hero: { marginTop: 34 },
+  proof: { marginTop: 22, padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  proofTitle: { ...font.bodySemi, fontSize: 15, color: "#fff" },
+  proofRow: { flexDirection: "row", gap: 14, marginTop: 12 },
+  proofCell: { flex: 1, gap: 4 },
+  proofNum: { ...font.display, fontSize: 30, lineHeight: 34, color: "#fff", letterSpacing: -0.6 },
+  proofOf: { ...font.bodyMedium, fontSize: 16, color: color.inkDim },
   lead: { marginTop: 16, maxWidth: 520 },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 18 },
   chip: { flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 6, paddingRight: 11, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(255,255,255,0.04)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },

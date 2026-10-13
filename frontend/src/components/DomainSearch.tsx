@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { looksLikeDomain, normalizeDomain } from "../lib/api";
 import { magnetic as magneticAttrs } from "../lib/stringTune";
+import Turnstile from "./Turnstile";
 
 export const SAMPLE_DOMAINS = ["github.com", "stripe.com", "paypal.com", "amazon.com"];
 
@@ -151,6 +152,7 @@ export default function DomainSearch({
           </button>
         </div>
       </form>
+      <Turnstile className="mt-3" />
       {!error && preview && (
         <p id="domain-preview" className="mt-2 text-sm text-ink-dim">
           Will scan <span className="font-mono text-violet-soft">{preview}</span>

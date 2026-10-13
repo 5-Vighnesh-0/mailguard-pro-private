@@ -1,6 +1,6 @@
 import "@fontsource-variable/inter";
-// opsz build: letterforms get quirkier at display sizes (font-optical-sizing is auto)
-import "@fontsource-variable/bricolage-grotesque/opsz.css";
+// Display face: one file per subset covering weight 100-900 and width 62-125% (font-display: swap)
+import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/jetbrains-mono";
 import "./index.css";
 import { StrictMode } from "react";
@@ -10,6 +10,20 @@ import App from "./App";
 import { startStringTune } from "./lib/stringTune";
 
 startStringTune();
+
+// Hoverable cards' spotlight (index.css .glass-hover) follows a mouse pointer
+document.addEventListener(
+  "pointermove",
+  (e) => {
+    if (e.pointerType !== "mouse") return;
+    const el = (e.target as Element | null)?.closest?.<HTMLElement>(".glass-hover");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--spot-x", `${e.clientX - r.left}px`);
+    el.style.setProperty("--spot-y", `${e.clientY - r.top}px`);
+  },
+  { passive: true },
+);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

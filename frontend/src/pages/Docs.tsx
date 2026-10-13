@@ -1,7 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { KeyRound, Timer } from "lucide-react";
 import { useState } from "react";
+import PageHero, { HERO_TITLE } from "../components/PageHero";
+import SectionRail from "../components/SectionRail";
 import { Badge, Card, CopyButton, Reveal, RiseText, Tilt, Typewriter } from "../components/ui";
+import heroPhoto from "../assets/pages/docs.webp";
 import { usePageTitle } from "../lib/usePageTitle";
 
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "https://your-host";
@@ -78,19 +81,27 @@ export default function Docs() {
   };
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 pt-10 sm:px-6">
-      <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft">
-        <span className="h-1.5 w-1.5 rounded-full bg-violet" /> REST · JSON
-      </span>
-      <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-        <RiseText by="char" flip parts={[["MailGuard ", "text-hero"], ["API", "text-gradient"]]} />
-      </h1>
-      <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Run the same assessment as the web app from scripts, CI pipelines or monitoring. Every response is JSON.</p>
+    <div className="mx-auto max-w-[1100px] px-4 sm:px-6">
+      <SectionRail
+        items={[
+          { label: "Authentication", target: "#docs-auth" },
+          { label: "Endpoints", target: "#docs-endpoints" },
+          { label: "Examples", target: "#docs-examples" },
+          { label: "Response shape", target: "#docs-response" },
+        ]}
+      />
+      {/* Keyboard photo stays blurred and dim, so its key legends never read as text */}
+      <PageHero photo={heroPhoto} position="70% 60%" blur={4} opacity={0.4} eyebrow="REST · JSON">
+        <h1 className={HERO_TITLE}>
+          <RiseText parts={[["MailGuard ", "text-hero"], ["API", "text-gradient"]]} />
+        </h1>
+        <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">Run the same assessment as the web app from scripts, CI pipelines or monitoring. Every response is JSON.</p>
+      </PageHero>
 
-      <div className="mt-10 grid gap-4 md:grid-cols-2">
+      <div id="docs-auth" className="grid gap-4 md:grid-cols-2">
         <Reveal>
           <Card className="h-full p-6">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
+            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold tracking-[-0.02em] text-white">
               <KeyRound className="h-5 w-5 text-violet-soft" /> Authentication
             </h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">
@@ -107,7 +118,7 @@ export default function Docs() {
         </Reveal>
         <Reveal delay={0.06}>
           <Card className="h-full p-6">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
+            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold tracking-[-0.02em] text-white">
               <Timer className="h-5 w-5 text-pink-soft" /> Limits &amp; caching
             </h2>
             <ul className="mt-2 flex flex-col gap-2 text-[13.5px] text-ink-muted">
@@ -122,7 +133,7 @@ export default function Docs() {
       </div>
 
       <Reveal className="mt-10">
-        <h2 className="font-display text-2xl font-semibold text-white">Endpoints</h2>
+        <h2 id="docs-endpoints" className="font-display text-[clamp(1.6rem,1.2rem+1.2vw,2.2rem)] font-extrabold tracking-[-0.025em] text-white">Endpoints</h2>
         <div className="mt-4 flex flex-col gap-2">
           {ENDPOINTS.map((e) => (
             <Tilt key={e.path} max={2.5}>
@@ -143,12 +154,12 @@ export default function Docs() {
       </Reveal>
 
       <Reveal className="mt-10">
-        <Card className="overflow-hidden">
+        <Card id="docs-examples" className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.05] px-4 py-3">
             <div className="flex gap-1">
               {TABS.map((k) => (
                 <button key={k} onClick={() => pick(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${tab === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                  {tab === k && <motion.span layoutId="docs-tab" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                  {tab === k && <motion.span layoutId="docs-tab" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                   <span className="relative">{k === "ci" ? "CI gate" : k === "python" ? "Python" : "cURL"}</span>
                 </button>
               ))}
@@ -165,7 +176,7 @@ export default function Docs() {
                 animate="in"
                 exit="out"
                 transition={{ duration: reduce ? 0 : 0.18, ease: "easeOut" }}
-                className="scrollbar-thin overflow-x-auto bg-black/40 p-5 font-mono text-[12.5px] leading-6 text-sky-soft"
+                className="code-block scrollbar-thin overflow-x-auto p-5 font-mono text-[12.5px] leading-6 text-sky-soft"
               >
                 {tab === "curl" ? <Typewriter text={SNIPPETS.curl} cps={90} /> : SNIPPETS[tab]}
               </motion.pre>
@@ -176,7 +187,7 @@ export default function Docs() {
 
       <Reveal className="mt-10">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl font-semibold text-white">Response shape</h2>
+          <h2 id="docs-response" className="font-display text-[clamp(1.6rem,1.2rem+1.2vw,2.2rem)] font-extrabold tracking-[-0.025em] text-white">Response shape</h2>
           <CopyButton text={RESPONSE} />
         </div>
         <pre className="code-shell scrollbar-thin mt-4 overflow-x-auto p-5 font-mono text-[12px] leading-5 text-ink-muted">{RESPONSE}</pre>

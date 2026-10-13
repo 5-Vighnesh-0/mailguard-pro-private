@@ -2,7 +2,9 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { AlertTriangle, Braces, ChevronRight, Copy, FileSearch, FileWarning, Globe, Link2Off, PlusCircle, ShieldAlert, ShieldCheck, Terminal, UserX } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import PageHero from "../components/PageHero";
 import { Badge, Bar, Card, CopyButton, Reveal, RiseText, Typewriter, useToast } from "../components/ui";
+import heroPhoto from "../assets/pages/message.webp";
 import { looksLikeDomain } from "../lib/api";
 import { magnetic } from "../lib/stringTune";
 import { copyText, downloadFile, severityTone, toneHex, toneText, type Tone } from "../lib/format";
@@ -128,13 +130,24 @@ function RiskDial({ score, tone, calm }: { score: number; tone: Tone; calm: bool
   return (
     <div className="relative grid place-items-center" style={{ width: RING.size, height: RING.size }}>
       <div className="absolute inset-6 rounded-full blur-3xl" style={{ background: `${toneHex[tone]}2e` }} />
+      {/* the verdict lands: one shockwave from the dial as the count finishes */}
+      {!calm && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-full border-2"
+          style={{ borderColor: toneHex[tone] }}
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: [0.8, 1.55], opacity: [0.8, 0] }}
+          transition={{ duration: 0.9, delay: 1.5, ease: EASE }}
+        />
+      )}
       <svg width={RING.size} height={RING.size} className="-rotate-90">
         <circle cx={RING.size / 2} cy={RING.size / 2} r={r} stroke="rgb(255 255 255 / 0.06)" strokeWidth={RING.stroke} fill="none" />
         <motion.circle data-testid="risk-ring" cx={RING.size / 2} cy={RING.size / 2} r={r} strokeWidth={RING.stroke} strokeLinecap="round" fill="none" strokeDasharray={c} style={{ stroke: color, strokeDashoffset: offset }} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <motion.span data-testid="risk-score" className="font-display text-5xl font-bold" style={{ color }}>{text}</motion.span>
+          <motion.span data-testid="risk-score" className="font-display text-[52px] font-extrabold leading-none tracking-[-0.04em]" style={{ color }}>{text}</motion.span>
           <div className="label-tech text-pink-soft">/ 100 risk</div>
         </div>
       </div>
@@ -193,7 +206,8 @@ export default function Verdict() {
   ].filter((r) => r.v);
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-8 sm:px-6 lg:px-12">
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
+      <PageHero photo={heroPhoto} position="75% 50%" opacity={0.35}>
       {/* Breadcrumb bar */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-3 label-tech">
@@ -209,23 +223,23 @@ export default function Verdict() {
           </Badge>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-glass h-9 px-3.5 text-[13px]" onClick={() => navigate("/message")}>
+          <button className="btn btn-secondary h-9 px-3.5 text-[13px]" onClick={() => navigate("/message")}>
             <PlusCircle className="h-4 w-4" /> Check another
           </button>
           <button
-            className="btn btn-glass h-9 px-3.5 text-[13px]"
+            className="btn btn-secondary h-9 px-3.5 text-[13px]"
             onClick={async () => (await copyText(summary)) && push("Summary copied")}
           >
             <Copy className="h-4 w-4" /> Copy summary
           </button>
-          <button className="btn btn-glass h-9 px-3.5 text-[13px]" onClick={() => downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2))}>
+          <button className="btn btn-secondary h-9 px-3.5 text-[13px]" onClick={() => downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2))}>
             <Braces className="h-4 w-4" /> Export JSON
           </button>
         </div>
       </div>
 
       {/* Verdict hero */}
-      <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
+      <motion.div initial={{ opacity: 0, y: 36, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 120, damping: 18 }}>
         <Card className="relative mt-6 overflow-hidden p-6 sm:p-10">
           <div className={`pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full blur-3xl ${meta.tone === "pass" ? "bg-pass/10" : meta.tone === "fail" ? "bg-fail/15" : "bg-pink/12"}`} />
           <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto]">
@@ -250,7 +264,7 @@ export default function Verdict() {
                 ref={titleRef}
                 animate={meta.tone === "fail" && !calm ? { textShadow: ["0 0 0 rgba(255,0,255,0), 0 0 0 rgba(0,255,255,0)", "4px 0 0 rgba(255,0,255,1), -4px 0 0 rgba(0,255,255,1)", "-3px 0 0 rgba(255,0,255,1), 3px 0 0 rgba(0,255,255,1)", "0 0 0 rgba(255,0,255,0), 0 0 0 rgba(0,255,255,0)"], x: [0, 3, -3, 0] } : undefined}
                 transition={{ duration: 0.36, delay: 1.1, times: [0, 0.35, 0.7, 1], ease: "linear" }}
-                className="split-rise mt-5 font-display text-3xl font-semibold tracking-tight text-white sm:text-[40px] sm:leading-[1.1]"
+                className="split-rise display-wide mt-5 font-display text-[clamp(2.1rem,1.3rem+2.4vw,3.6rem)] font-extrabold leading-[1] tracking-[-0.03em] text-white"
               >
                 <RiseText text={meta.title} by="char" flip />
               </motion.h1>
@@ -274,6 +288,7 @@ export default function Verdict() {
           </div>
         </Card>
       </motion.div>
+      </PageHero>
 
       {/* Where the authentication results came from */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -458,7 +473,7 @@ export default function Verdict() {
                 <Globe className="h-4 w-4" /> Scan {scanTarget}
               </Link>
             )}
-            <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={() => downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2))}>
+            <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2))}>
               <Braces className="h-4 w-4" /> Download JSON
             </button>
           </div>

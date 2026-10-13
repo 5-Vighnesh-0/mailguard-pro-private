@@ -1,19 +1,24 @@
 @import "tailwindcss";
 
-/* Tokens from the Stitch "Modern Dark Glassmorphic Security" design system */
+/* "Night checkpoint" palette: a violet-black base so the indigo photography sits in it,
+   one saturated electric-iris primary, and a single acid "signal" accent kept for the
+   moments that matter (primary CTAs, the headline's key phrase, stamps, the active mark).
+   Status colours stay the classic pass/warn/fail trio, well apart from the signal hue. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  /* Archivo's width axis: display type runs semi-expanded, like the lettering on an ID document */
+  --font-display: "Archivo Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-display--font-variation-settings: "wdth" 112;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-void: #0a0a0f;
-  --color-surface: #131318;
-  --color-surface-low: #1b1b20;
-  --color-surface-high: #2a292f;
+  --color-void: #07060d;
+  --color-surface: #100e1a;
+  --color-surface-low: #171426;
+  --color-surface-high: #241f38;
   --color-ink: #e4e1e9;
   --color-ink-muted: #c7c4d8;
   --color-ink-dim: #918fa1;
-  --color-line: #464555;
+  --color-line: #3e3858;
 
   --color-violet: #6c63ff;
   --color-violet-soft: #c4c0ff;
@@ -22,6 +27,10 @@
   --color-pink-soft: #ffafd3;
   --color-sky: #58a6ff;
   --color-sky-soft: #a2c9ff;
+
+  /* the one sharp accent; text on it is signal-ink */
+  --color-signal: #d4ff3f;
+  --color-signal-ink: #0d0c06;
 
   --color-pass: #3fb950;
   --color-warn: #f59e0b;
@@ -34,6 +43,12 @@
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2.2s var(--ease-out-expo) infinite;
+  --animate-marquee: marquee 40s linear infinite;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
 
   @keyframes shimmer {
     from { background-position: -200% 0; }
@@ -58,7 +73,7 @@
     background: var(--color-void);
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
-    scrollbar-color: rgb(196 192 255 / 0.22) var(--color-void);
+    scrollbar-color: rgb(205 191 255 / 0.22) var(--color-void);
     caret-color: var(--color-violet-soft);
   }
   body {
@@ -74,7 +89,7 @@
     overflow-x: hidden;
   }
   ::selection {
-    background: rgb(108 99 255 / 0.45);
+    background: rgb(123 92 255 / 0.45);
     color: #fff;
   }
   :focus-visible {
@@ -89,11 +104,11 @@
 @layer components {
   /* Tier 1 — structural glass */
   .glass {
-    background: rgb(255 255 255 / 0.03);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.018) 40%);
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid rgb(255 255 255 / 0.08);
-    box-shadow: inset 0 1px 1px 0 rgb(255 255 255 / 0.05);
+    border: 1px solid rgb(255 255 255 / 0.085);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 24px 48px -32px rgb(0 0 0 / 0.9);
   }
   /* Tier 2 — hoverable glass */
   .glass-hover {
@@ -104,11 +119,26 @@
       box-shadow 200ms var(--ease-out-expo);
   }
   .glass-hover:hover {
-    transform: translateY(-2px);
+    transform: translateY(-4px);
     background: rgb(255 255 255 / 0.05);
-    border-color: rgb(255 255 255 / 0.16);
-    box-shadow: 0 8px 32px 0 rgb(0 0 0 / 0.37);
+    border-color: rgb(205 191 255 / 0.28);
+    box-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.6);
   }
+  /* Spotlight (after 21st.dev "Spotlight"): a soft light under the mouse; main.tsx
+     writes --spot-x/y. z-index -1 keeps it under the text (glass is a stacking context). */
+  .glass-hover { position: relative; }
+  .glass-hover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms var(--ease-out-expo);
+    background: radial-gradient(380px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(123 92 255 / 0.2), transparent 65%);
+  }
+  .glass-hover:hover::after { opacity: 1; }
   /* Tier 3 — overlays */
   .glass-overlay {
     background: rgb(15 15 22 / 0.8);
@@ -118,6 +148,7 @@
     box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.7);
   }
 
+  /* Headline emphasis is colour and weight, not a gradient: the key phrase carries the signal */
   .text-gradient {
     background: linear-gradient(100deg, #c4c0ff 0%, #8781ff 35%, #f472b6 100%);
     -webkit-background-clip: text;
@@ -130,6 +161,12 @@
     background-clip: text;
     color: transparent;
   }
+  /* RiseText splits headlines into inline-block pieces: each carries the gradient itself */
+  :is(.text-gradient, .text-hero) :is(.rise-word, .rise-piece) {
+    background: inherit;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
 
   .btn {
     display: inline-flex;
@@ -140,29 +177,84 @@
     font-weight: 500;
     white-space: nowrap;
     transition:
-      transform 180ms var(--ease-out-expo),
+      transform 220ms var(--ease-out-expo),
       filter 180ms var(--ease-out-expo),
       background-color 180ms var(--ease-out-expo),
       border-color 180ms var(--ease-out-expo),
+      box-shadow 220ms var(--ease-out-expo),
       opacity 180ms;
   }
-  .btn:active:not(:disabled) { transform: scale(0.98); }
+  /* Press: a quick, visible give, released on the slower curve above */
+  .btn:active:not(:disabled) { transform: scale(0.96); transition-duration: 90ms; }
   .btn:disabled { opacity: 0.55; }
+  /* Primary CTA: solid signal with dark ink, a light sweep across it on hover */
   .btn-primary {
-    color: #fff;
-    background: linear-gradient(135deg, #6c63ff 0%, #58a6ff 100%);
-    box-shadow: 0 0 20px rgb(108 99 255 / 0.35);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--color-signal-ink);
+    background: var(--color-signal);
+    font-weight: 650;
+    box-shadow: 0 10px 28px -12px rgb(212 255 63 / 0.6), inset 0 -2px 0 rgb(0 0 0 / 0.16);
+  }
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.7) 50%, transparent 70%);
+    transform: translateX(-130%);
+    transition: transform 750ms var(--ease-out-expo);
   }
   .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.1);
-    transform: scale(1.01);
+    transform: translateY(-2px);
+    box-shadow: 0 16px 36px -12px rgb(212 255 63 / 0.75), inset 0 -2px 0 rgb(0 0 0 / 0.16);
   }
-  .btn-glass {
+  .btn-primary:hover:not(:disabled)::after { transform: translateX(130%); }
+  .btn-primary:active:not(:disabled) { transform: scale(0.96); }
+  .btn-primary:active:not(:disabled) { box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.28); }
+  /* Secondary: a raised plate, lit along its top edge; warms to violet on hover, sinks when pressed */
+  .btn-secondary {
     color: #fff;
-    background: rgb(255 255 255 / 0.05);
-    border: 1px solid rgb(255 255 255 / 0.12);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
+    border: 1px solid rgb(255 255 255 / 0.13);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 8px 18px -12px rgb(0 0 0 / 0.9);
   }
-  .btn-glass:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+  .btn-secondary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: rgb(205 191 255 / 0.42);
+    background: linear-gradient(180deg, rgb(123 92 255 / 0.24), rgb(123 92 255 / 0.08));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 12px 26px -14px rgb(123 92 255 / 0.75);
+  }
+  .btn-secondary:active:not(:disabled) {
+    background: rgb(255 255 255 / 0.04);
+    box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.5);
+  }
+  /* Ghost: text until hovered */
+  .btn-ghost { color: var(--color-ink-muted); }
+  .btn-ghost:hover:not(:disabled) { color: #fff; background: rgb(255 255 255 / 0.06); }
+  /* Danger: for destructive actions (unsubscribe, delete) */
+  .btn-danger {
+    color: var(--color-fail-ink);
+    background: rgb(239 68 68 / 0.1);
+    border: 1px solid rgb(239 68 68 / 0.38);
+  }
+  .btn-danger:hover:not(:disabled) { color: #fff; background: rgb(239 68 68 / 0.28); border-color: rgb(248 81 73 / 0.7); }
+  /* Designed focus ring: a gap in the page colour, then the violet ring */
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-violet-soft);
+  }
+  /* Arrows and chevrons lean the way the button goes */
+  .btn svg { transition: translate 260ms var(--ease-out-expo); }
+  .btn:hover:not(:disabled) :is(.lucide-arrow-right, .lucide-chevron-right, .lucide-external-link) { translate: 3px 0; }
+  .btn:hover:not(:disabled) :is(.lucide-download, .lucide-arrow-down) { translate: 0 2px; }
+
+  /* Active segment of a segmented control (layoutId pill that slides between options) */
+  .seg-pill {
+    background: linear-gradient(180deg, rgb(123 92 255 / 0.42), rgb(123 92 255 / 0.22));
+    box-shadow: inset 0 0 0 1px rgb(205 191 255 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.14), 0 6px 16px -8px rgb(123 92 255 / 0.7);
+  }
 
   .input {
     width: 100%;
@@ -176,7 +268,7 @@
   .input:focus {
     outline: none;
     border-color: var(--color-violet);
-    box-shadow: 0 0 0 3px rgb(108 99 255 / 0.2);
+    box-shadow: 0 0 0 3px rgb(123 92 255 / 0.2);
   }
 
   /* Search bar: one capsule whose border has a comet of light orbiting it
@@ -189,7 +281,7 @@
     padding: 1px;
     border-radius: 1rem;
     background: rgb(255 255 255 / 0.1);
-    box-shadow: 0 10px 40px -12px rgb(108 99 255 / 0.45);
+    box-shadow: 0 10px 40px -12px rgb(123 92 255 / 0.45);
     transition: box-shadow 300ms;
   }
   .search-shell::before {
@@ -205,7 +297,7 @@
     animation: orbit 6s linear infinite;
     transition: opacity 300ms;
   }
-  .search-shell:focus-within { box-shadow: 0 12px 50px -10px rgb(108 99 255 / 0.7); }
+  .search-shell:focus-within { box-shadow: 0 12px 50px -10px rgb(123 92 255 / 0.7); }
   .search-shell:focus-within::before { opacity: 1; animation-duration: 3s; }
   .search-shell.is-typing::before { animation-duration: 0.9s; }
   .search-shell.is-error::before { background: conic-gradient(from 0deg, transparent 0 62%, var(--color-fail) 85%, transparent 100%); }
@@ -218,10 +310,14 @@
     background: #0c0b14;
   }
 
+  /* Code: a recessed well, lit from above, with the violet caret colour */
+  :is(.code-shell, .code-block) {
+    background: linear-gradient(180deg, rgb(4 3 10 / 0.75), rgb(10 8 22 / 0.6));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), inset 0 10px 24px -14px rgb(0 0 0 / 0.9);
+  }
   .code-shell {
-    background: rgb(0 0 0 / 0.5);
-    border: 1px solid rgb(255 255 255 / 0.06);
-    border-radius: 0.5rem;
+    border: 1px solid rgb(255 255 255 / 0.07);
+    border-radius: 0.6rem;
   }
 
   .label-tech {
@@ -248,18 +344,11 @@
   .split-flip .text-violet-soft .rise-piece {
     animation: char-glint 5s ease-in-out calc(1.8s + var(--i) * 45ms) infinite;
   }
-  /* Gradient text (background-clip) doesn't paint through the words' own
-     boxes, so each word (and letter) carries the gradient itself */
-  :is(.text-gradient, .text-hero) :is(.rise-word, .rise-piece) {
-    background: inherit;
-    -webkit-background-clip: text;
-    background-clip: text;
-  }
   /* StringTune writes --magnetic-x/y in px; `translate` composes with .btn's
      hover/press transform. The glow grows as the cursor closes in. */
   .btn-magnetic {
     translate: calc(var(--magnetic-x, 0) * 1px) calc(var(--magnetic-y, 0) * 1px);
-    box-shadow: 0 0 calc(20px + (var(--magnetic-x, 0) * var(--magnetic-x, 0) + var(--magnetic-y, 0) * var(--magnetic-y, 0)) * 0.12px) rgb(108 99 255 / 0.55);
+    box-shadow: 0 0 calc(20px + (var(--magnetic-x, 0) * var(--magnetic-x, 0) + var(--magnetic-y, 0) * var(--magnetic-y, 0)) * 0.12px) rgb(212 255 63 / 0.45);
   }
   /* Inside the search capsule the button is clamped to its padding (it clips);
      its label travels further inside it instead. */
@@ -274,9 +363,15 @@
   }
 }
 
+/* Display headings run a notch heavier than their utility says: Archivo at 600 reads light */
+.font-display.font-semibold { font-weight: 700; }
+
+/* Unlayered so it beats the font-display utility's own variation settings */
+.display-wide { font-variation-settings: "wdth" 122; }
+
 @keyframes char-glint {
   0%, 10%, 100% { color: inherit; text-shadow: none; }
-  5% { color: #fff; text-shadow: 0 0 18px rgb(196 192 255 / 0.9), 0 0 2px #fff; }
+  5% { color: #fff; text-shadow: 0 0 18px rgb(205 191 255 / 0.9), 0 0 2px #fff; }
 }
 
 /* PDF report (Export → "PDF report (print)"): the dark glass page becomes dark

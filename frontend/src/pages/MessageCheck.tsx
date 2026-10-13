@@ -2,7 +2,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ChevronDown, ClipboardPaste, Eraser, FileUp, HelpCircle, Loader2, Lock, ShieldCheck, ShieldOff, Zap } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import Turnstile from "../components/Turnstile";
+import PageHero, { HERO_TITLE } from "../components/PageHero";
 import { Card, Reveal, RiseText, Tilt } from "../components/ui";
+import heroPhoto from "../assets/pages/message.webp";
 import { HEADER_HELP, SAMPLE_PHISH, SAMPLES } from "../data/samples";
 import { api, ApiError } from "../lib/api";
 import { magnetic } from "../lib/stringTune";
@@ -73,18 +76,11 @@ export default function MessageCheck() {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 pt-10 sm:px-6 lg:px-12">
-      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto max-w-[1440px] min-[1920px]:max-w-[1680px] px-4 sm:px-6 lg:px-12">
+      <PageHero photo={heroPhoto} position="75% 50%" eyebrow="Not stored · Header heuristics · Instant verdict" className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
-          <motion.span
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 label-tech text-violet-soft"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-violet" /> Not stored · Header heuristics · Instant verdict
-          </motion.span>
-          <h1 className="split-rise mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
-            <RiseText by="char" flip parts={[["Check a ", "text-hero"], ["suspicious message", "text-gradient"]]} />
+          <h1 className={HERO_TITLE}>
+            <RiseText parts={[["Check a ", "text-hero"], ["suspicious message", "text-gradient"]]} />
           </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-4 text-[16px] leading-relaxed text-ink-muted">
             Paste the full raw source, including headers. The message is analyzed in memory and thrown away. We don't store or log it.
@@ -92,7 +88,7 @@ export default function MessageCheck() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            className="btn btn-glass h-10 px-4 text-[13px]"
+            className="btn btn-secondary h-10 px-4 text-[13px]"
             title={nextSample.hint}
             onClick={() => {
               setRaw(nextSample.raw);
@@ -102,12 +98,12 @@ export default function MessageCheck() {
           >
             <Zap className="h-4 w-4 text-pink-soft" /> Load sample: {nextSample.label}
           </button>
-          <button className="btn btn-glass h-10 px-4 text-[13px]" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
+          <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
             <HelpCircle className="h-4 w-4 text-violet-soft" /> How do I get raw headers?
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${helpOpen ? "rotate-180" : ""}`} />
           </button>
         </div>
-      </section>
+      </PageHero>
 
       <AnimatePresence>
         {helpOpen && (
@@ -143,11 +139,11 @@ export default function MessageCheck() {
               </span>
             </div>
             <div className="flex gap-2">
-              <button className="btn h-8 rounded-md px-2.5 text-[12px] text-ink-dim hover:bg-white/5 hover:text-white" onClick={() => setRaw("")} disabled={!raw}>
+              <button className="btn btn-ghost h-8 rounded-md px-2.5 text-[12px]" onClick={() => setRaw("")} disabled={!raw}>
                 <Eraser className="h-3.5 w-3.5" /> Clear
               </button>
               <button
-                className="btn btn-glass h-8 rounded-md px-2.5 text-[12px]"
+                className="btn btn-secondary h-8 rounded-md px-2.5 text-[12px]"
                 onClick={async () => {
                   try {
                     setRaw(await navigator.clipboard.readText());
@@ -163,7 +159,7 @@ export default function MessageCheck() {
           </div>
 
           <div
-            className={`relative overflow-hidden rounded-xl transition-shadow ${dragging ? "shadow-[0_0_0_2px_#6c63ff]" : ""}`}
+            className={`relative overflow-hidden rounded-xl transition-shadow ${dragging ? "shadow-[0_0_0_2px_#7b5cff]" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
@@ -190,7 +186,7 @@ export default function MessageCheck() {
               <motion.div
                 data-testid="scan-line"
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-violet-soft to-transparent shadow-[0_0_18px_4px_rgb(108_99_255_/_0.6)] print:hidden"
+                className="pointer-events-none absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-violet-soft to-transparent shadow-[0_0_18px_4px_rgb(123_92_255_/_0.6)] print:hidden"
                 initial={{ top: "0%" }}
                 animate={{ top: "100%" }}
                 transition={{ duration: 1.1, ease: "easeInOut", repeat: Infinity }}
@@ -222,13 +218,14 @@ export default function MessageCheck() {
                 e.target.value = "";
               }}
             />
-            <button onClick={analyze} disabled={busy} {...magnetic} className="btn btn-magnetic h-[52px] px-7 text-[15px] font-semibold text-white shadow-[0_0_28px_rgb(108_99_255_/_0.45)] [background:linear-gradient(120deg,#6c63ff,#8781ff_45%,#f472b6)] hover:brightness-110">
+            <button onClick={analyze} disabled={busy} {...magnetic} className="btn btn-primary btn-magnetic h-[52px] px-7 text-[15px]">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
               {busy ? "Analyzing…" : "Analyze message"}
               {!busy && <ArrowRight className="h-4 w-4" />}
             </button>
           </div>
           <p className="mt-2 text-right font-mono text-[11px] text-ink-dim">Ctrl/⌘ + Enter</p>
+          <Turnstile className="mt-3 flex justify-end" />
         </Card>
         </Tilt>
       </motion.div>

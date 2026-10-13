@@ -1,8 +1,9 @@
 import * as Clipboard from "expo-clipboard";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
+import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
 import { Icon } from "../../../components/Icon";
 import { Reveal } from "../../../components/Reveal";
 import { SignInGate } from "../../../components/SignInGate";
@@ -11,7 +12,7 @@ import { useAccount } from "../../../lib/account";
 import { api, ApiError } from "../../../lib/api";
 import { openReport } from "../../../lib/nav";
 import { HEADER_HELP, SAMPLE_PHISH } from "../../../lib/samples";
-import { color, font, radius, severityColor, type } from "../../../lib/theme";
+import { color, font, isWeb, radius, severityColor, type } from "../../../lib/theme";
 import type { EmailVerdict } from "../../../lib/types";
 
 // Same wording as frontend/src/pages/Verdict.tsx
@@ -32,6 +33,7 @@ export default function MessageCheck() {
   const [help, setHelp] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const { user } = useAccount();
+  const [scrollY] = useState(() => new Animated.Value(0));
 
   const analyze = async (text = raw) => {
     if (!text.trim()) return setError("Paste the full message source, including headers.");
@@ -61,7 +63,7 @@ export default function MessageCheck() {
       <View style={s.screen}>
         <Aurora accent={0.8} />
         <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-          <SignInGate title="Check a suspicious email" body="Paste any message and we’ll tell you if it’s phishing, spoofed or safe. Sign in to use it." />
+          <SignInGate title="Check a suspicious email" body="Paste any message and we’ll tell you if it’s phishing, spoofed or safe. Sign in to use it." photo={PHOTO.message} />
         </SafeAreaView>
       </View>
     );
@@ -72,9 +74,21 @@ export default function MessageCheck() {
       <Aurora accent={0.8} />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <Text style={s.title}>Message Check</Text>
-          <Text style={s.lead}>Paste a suspicious email’s full source. MailGuard reads its authentication results and content for phishing signs. Nothing is stored.</Text>
+        <Animated.ScrollView
+          ref={scroll}
+          contentContainerStyle={s.content}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
+        >
+          <PhotoHeader
+            photo={PHOTO.message}
+            scrollY={scrollY}
+            eyebrow="Not stored · Instant verdict"
+            title="Message Check"
+            lead="Paste a suspicious email’s full source. MailGuard reads its authentication results and content for phishing signs. Nothing is stored."
+            focus={0.75}
+          />
 
           <View style={s.actions}>
             <Tap onPress={paste} style={s.ghost} accessibilityRole="button">
@@ -132,7 +146,7 @@ export default function MessageCheck() {
               <Verdict v={result} />
             </Reveal>
           )}
-        </ScrollView>
+        </Animated.ScrollView>
       </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
@@ -250,9 +264,7 @@ function Verdict({ v }: { v: EmailVerdict }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
-  content: { width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, paddingTop: 24, paddingBottom: 48 },
-  title: { ...type.title },
-  lead: { ...type.small, marginTop: 6 },
+  content: { width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, paddingTop: 0, paddingBottom: 48 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 18 },
   ghost: { flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 13, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.35)", backgroundColor: "rgba(47,107,255,0.07)" },
   ghostWide: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, marginTop: 22, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.4)", backgroundColor: "rgba(47,107,255,0.08)" },

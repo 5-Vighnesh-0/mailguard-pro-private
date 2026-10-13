@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora } from "../../../components/Aurora";
+import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
 import { CountUp } from "../../../components/CountUp";
 import { DomainLogo } from "../../../components/DomainLogo";
 import { GradeChip } from "../../../components/GradeChip";
@@ -15,7 +16,7 @@ import { api, ApiError, cleanDomain } from "../../../lib/api";
 import { cells, MATRIX, MAX_COMPARE, PRESETS, type Cell, type Tone } from "../../../lib/compare";
 import { openReport } from "../../../lib/nav";
 import { pushRecent } from "../../../lib/recent";
-import { color, font, radius, type } from "../../../lib/theme";
+import { color, font, isWeb, radius, type } from "../../../lib/theme";
 import type { ScanReport } from "../../../lib/types";
 
 type Entry = { data?: ScanReport; error?: string };
@@ -28,7 +29,7 @@ export default function Compare() {
       <View style={s.screen}>
         <Aurora />
         <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-          <SignInGate title="Compare domains side by side" body="Put up to four domains next to each other: vendors, competitors or your own brands. Sign in to use it." />
+          <SignInGate title="Compare domains side by side" body="Put up to four domains next to each other: vendors, competitors or your own brands. Sign in to use it." photo={PHOTO.compare} />
         </SafeAreaView>
       </View>
     );
@@ -42,6 +43,7 @@ function CompareSignedIn() {
   const [input, setInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "diff" | "gaps">("all");
+  const [scrollY] = useState(() => new Animated.Value(0));
 
   // Scan whatever isn't scanned yet; each result lands as it arrives
   const show = (next: string[]) => {
@@ -85,9 +87,13 @@ function CompareSignedIn() {
       <Aurora />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-            <Text style={type.title}>Compare</Text>
-            <Text style={[type.small, { marginTop: 6 }]}>Put vendors, competitors or your own brands side by side, check by check.</Text>
+          <Animated.ScrollView
+            contentContainerStyle={s.content}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
+          >
+            <PhotoHeader photo={PHOTO.compare} scrollY={scrollY} eyebrow="Vendor risk · Side by side" title="Compare" lead="Put vendors, competitors or your own brands side by side, check by check." focus={0.7} />
 
             <View style={[s.inputRow, inputError && { borderColor: color.fail }]}>
               <Icon ios="plus.circle" material="add_circle" size={18} color={color.inkDim} />
@@ -235,7 +241,7 @@ function CompareSignedIn() {
                 </View>
               </>
             )}
-          </ScrollView>
+          </Animated.ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
@@ -255,7 +261,7 @@ function CellView({ cell, domain, check }: { cell: Cell; domain: string; check: 
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
-  content: { width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 },
+  content: { width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 40 },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 52, marginTop: 20, paddingLeft: 14, paddingRight: 6, borderRadius: radius.control + 2, backgroundColor: color.surface, borderWidth: 1, borderColor: color.lineStrong },
   input: { ...font.mono, flex: 1, minWidth: 0, height: "100%", fontSize: 15.5, color: "#fff" },
   addBtn: { height: 40, paddingHorizontal: 16, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: color.accent },

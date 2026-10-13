@@ -7,6 +7,9 @@ COPY frontend/ ./
 # docker build --build-arg VITE_CONTACT_EMAIL=privacy@yourdomain.com (shown on /privacy and /terms)
 ARG VITE_CONTACT_EMAIL=""
 ENV VITE_CONTACT_EMAIL=$VITE_CONTACT_EMAIL
+# Cloudflare Turnstile site key (public); empty = no bot-check widget
+ARG VITE_TURNSTILE_SITE_KEY=""
+ENV VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY
 RUN npm run build
 
 # ---- Stage 2: Python API + static bundle ----

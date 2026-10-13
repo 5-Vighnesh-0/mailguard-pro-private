@@ -3,6 +3,7 @@ import { ArrowUp, Menu, X, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import DomainSearch from "./DomainSearch";
+import Marquee from "./Marquee";
 import { Logo } from "./Logo";
 import { scrollToY, useLenis } from "./SmoothScroll";
 
@@ -71,7 +72,7 @@ function ScrollProgress() {
   return (
     <motion.div
       aria-hidden
-      className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-violet via-violet-soft to-pink shadow-[0_0_10px_rgb(108_99_255_/_0.6)]"
+      className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-violet via-violet-soft to-pink shadow-[0_0_10px_rgb(123_92_255_/_0.6)]"
       style={{ scaleX }}
     />
   );
@@ -163,29 +164,29 @@ function Nav() {
                   className={`relative rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${active ? "text-white" : "text-ink-muted hover:text-white"}`}
                 >
                   {active && (
+                    // One plate slides between items, carrying the signal tick under the label
                     <motion.span
                       layoutId="nav-pill"
-                      className="absolute inset-0 rounded-lg border border-white/10 bg-white/[0.07]"
+                      className="absolute inset-0 rounded-lg border border-white/12 bg-white/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.1)]"
                       transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    />
+                    >
+                      <span className="absolute inset-x-3 -bottom-px h-[2px] rounded-full bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.7)]" />
+                    </motion.span>
                   )}
-                  <span className="relative flex items-center gap-1.5">
-                    {active && <span className="h-1.5 w-1.5 rounded-full bg-violet-soft shadow-[0_0_8px_#c4c0ff]" />}
-                    {item.label}
-                  </span>
+                  <span className="relative">{item.label}</span>
                 </NavLink>
               );
             })}
           </nav>
 
           <div className="flex items-center gap-2 justify-self-end">
-            <button onClick={() => setScanOpen(true)} className="btn btn-glass h-9 px-3.5 text-[13px]" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}>
+            <button onClick={() => setScanOpen(true)} className="btn btn-secondary h-9 px-3.5 text-[13px]" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}>
               <Zap className="h-4 w-4 text-violet-soft" />
               <span className="hidden sm:inline">Quick Scan</span>
               <kbd className="ml-1 hidden rounded border border-white/10 px-1 font-mono text-[10px] text-ink-dim xl:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
             </button>
             <button
-              className="btn btn-glass h-9 w-9 lg:hidden"
+              className="btn btn-secondary h-9 w-9 lg:hidden"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
@@ -210,7 +211,7 @@ function Nav() {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    className={`rounded-lg px-3 py-2.5 text-sm ${item.match(pathname) ? "bg-white/[0.07] text-white" : "text-ink-muted"}`}
+                    className={`rounded-lg px-3 py-2.5 font-display text-[17px] font-bold ${item.match(pathname) ? "bg-white/[0.07] text-white" : "text-ink-muted"}`}
                   >
                     {item.label}
                   </NavLink>
@@ -227,9 +228,29 @@ function Nav() {
   );
 }
 
+const TICKER = [
+  ["SPF", "RFC 7208"],
+  ["DKIM", "RFC 6376"],
+  ["DMARC", "RFC 7489"],
+  ["MX", "RFC 5321"],
+  ["DNSBL", "RFC 5782"],
+];
+
 function Footer() {
   return (
     <footer className="mt-24 print:hidden border-t border-white/[0.06] bg-void/60 backdrop-blur-md">
+      {/* The standards every scan is checked against, as a slow ticker */}
+      <Marquee className="border-b border-white/[0.06] py-6 lg:py-8">
+        <ul aria-label="Standards MailGuard checks" className="flex items-center">
+          {TICKER.map(([name, rfc]) => (
+            <li key={name} className="flex items-center gap-4 px-6 lg:gap-6 lg:px-10">
+              <span className="display-wide font-display text-[clamp(2.2rem,1.2rem+4vw,5rem)] font-extrabold leading-none tracking-[-0.03em] text-white">{name}</span>
+              <span className="font-mono text-[12px] text-violet-soft lg:text-[13px]">{rfc}</span>
+              <span aria-hidden className="ml-4 h-2.5 w-2.5 rotate-45 bg-signal lg:ml-6" />
+            </li>
+          ))}
+        </ul>
+      </Marquee>
       <div className="flex w-full flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8 2xl:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
           <Logo compact />

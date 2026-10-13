@@ -28,8 +28,8 @@ export const toneHex: Record<Tone, string> = {
   fail: "#f85149",
   info: "#58a6ff",
   neutral: "#918fa1",
-  violet: "#8781ff",
-  pink: "#f472b6",
+  violet: "#9b84ff",
+  pink: "#ff5fae",
 };
 
 export const severityTone: Record<Severity, Tone> = {

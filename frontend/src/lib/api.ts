@@ -1,3 +1,4 @@
+import { TURNSTILE_FAILED, turnstileToken } from "./turnstile";
 import type { BenchmarkData, DmarcReportSummary, EmailVerdict, MonitorStatus, PropagationResult, ScanReport } from "./types";
 
 export class ApiError extends Error {
@@ -5,6 +6,16 @@ export class ApiError extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
+  }
+}
+
+/** Headers for an endpoint behind the bot check: a fresh Turnstile token when it's on. */
+async function botCheck(): Promise<Record<string, string>> {
+  try {
+    const token = await turnstileToken();
+    return token ? { "X-Turnstile-Token": token } : {};
+  } catch {
+    throw new ApiError(TURNSTILE_FAILED, 403);
   }
 }
 
@@ -36,18 +47,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  scan: (domain: string, fresh = false, selectors: string[] = []) =>
-    request<ScanReport>("/api/scan", { method: "POST", body: JSON.stringify({ domain, fresh, selectors }) }),
+  scan: async (domain: string, fresh = false, selectors: string[] = []) =>
+    request<ScanReport>("/api/scan", { method: "POST", headers: await botCheck(), body: JSON.stringify({ domain, fresh, selectors }) }),
   propagation: (domain: string, record: string, selector = "") =>
     request<PropagationResult>(
       `/api/propagation?${new URLSearchParams({ domain, record, ...(selector ? { selector } : {}) })}`,
     ),
-  analyzeEmail: (raw_email: string) =>
-    request<EmailVerdict>("/api/analyze-email", { method: "POST", body: JSON.stringify({ raw_email }) }),
-  dmarcReport: (file: File) => {
+  analyzeEmail: async (raw_email: string) =>
+    request<EmailVerdict>("/api/analyze-email", { method: "POST", headers: await botCheck(), body: JSON.stringify({ raw_email }) }),
+  dmarcReport: async (file: File) => {
     const body = new FormData();
     body.append("file", file);
-    return request<DmarcReportSummary>("/api/dmarc-report", { method: "POST", body });
+    return request<DmarcReportSummary>("/api/dmarc-report", { method: "POST", headers: await botCheck(), body });
   },
   benchmark: () => request<BenchmarkData>("/api/benchmark"),
   monitorSubscribe: (domain: string, email: string) =>

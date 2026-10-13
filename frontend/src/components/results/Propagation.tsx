@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { CheckCircle2, Globe2, RefreshCw, ServerCog, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "../../lib/api";
@@ -186,7 +186,7 @@ export default function Propagation({ domain, selector }: { domain: string; sele
               The same record asked of Google, Cloudflare, Quad9 and OpenDNS right now, compared with your authoritative nameserver. After a DNS change, rows turn green as each cache refreshes.
             </p>
           </div>
-          <button onClick={run} disabled={loading} className="btn btn-glass h-10 px-4 text-[13px]">
+          <button onClick={run} disabled={loading} className="btn btn-secondary h-10 px-4 text-[13px]">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Check again
           </button>
         </div>
@@ -201,7 +201,7 @@ export default function Propagation({ domain, selector }: { domain: string; sele
                 onClick={() => setRecord(r.key)}
                 className={`relative shrink-0 rounded-lg px-3 py-1.5 font-mono text-[12px] ${record === r.key ? "text-white" : "text-ink-muted hover:text-white"}`}
               >
-                {record === r.key && <motion.span layoutId="prop-tab" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                {record === r.key && <motion.span layoutId="prop-tab" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
                 <span className="relative">{r.label}</span>
               </button>
             ))}
@@ -210,8 +210,8 @@ export default function Propagation({ domain, selector }: { domain: string; sele
           {error && <p className="px-5 py-6 text-[13px] text-ink-muted">{error}</p>}
 
           {!error && (
-            <AnimatePresence mode="wait">
-              <motion.div key={`${record}-${data?.checked_at ?? "loading"}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            // Fade in only, no exit: a "wait" exit could hold the placeholder on screen when tabs are switched fast under load
+            <motion.div key={`${record}-${data?.checked_at ?? "loading"}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
                 {data && data.record === record ? (
                   <ResultTable data={data} />
                 ) : (
@@ -221,8 +221,7 @@ export default function Propagation({ domain, selector }: { domain: string; sele
                     ))}
                   </div>
                 )}
-              </motion.div>
-            </AnimatePresence>
+            </motion.div>
           )}
         </Card>
       </Reveal>

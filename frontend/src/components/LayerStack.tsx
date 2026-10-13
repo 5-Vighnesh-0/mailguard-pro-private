@@ -92,7 +92,7 @@ export function LayerStack({
         {LAYERS.map((_, i) => (
           <Plate key={i} i={i} gap={gap} pos={pos} />
         ))}
-        <motion.div className="absolute left-1/2 top-1/2 -ml-5 -mt-5 grid h-10 w-10 place-items-center rounded-xl border border-white/30 bg-white text-void shadow-[0_10px_30px_-6px_rgb(196_192_255_/_0.9)]" style={{ transform: packet, opacity: packetOpacity }}>
+        <motion.div className="absolute left-1/2 top-1/2 -ml-5 -mt-5 grid h-10 w-10 place-items-center rounded-xl border border-white/30 bg-white text-void shadow-[0_10px_30px_-6px_rgb(205_191_255_/_0.9)]" style={{ transform: packet, opacity: packetOpacity }}>
           <Mail className="h-[18px] w-[18px]" strokeWidth={2.25} />
         </motion.div>
       </motion.div>
