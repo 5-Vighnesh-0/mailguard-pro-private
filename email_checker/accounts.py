@@ -262,7 +262,7 @@ def send_code(email: str, purpose: str) -> None:
             (email, purpose, _code_hash(email, purpose, code), now, now + CODE_TTL, attempts),
         )
     subject, body = _SUBJECTS[purpose]
-    send_mail(email, subject, body.format(code=code))
+    send_mail(email, subject, body.format(code=code), purpose=purpose)
 
 
 def _take_code(conn, email: str, purpose: str, code: str) -> bool:

@@ -118,6 +118,16 @@ Table(
     Column("attempts", Integer, nullable=False, server_default="0"),
 )
 
+Table(
+    "mail_log", metadata,  # every outbound email, for per-recipient and daily budgets (audit M2)
+    Column("id", Integer, primary_key=True),
+    Column("recipient_hash", Text, nullable=False),  # SHA-256 of the lowercased address
+    Column("purpose", Text, nullable=False),
+    Column("at", BigInteger, nullable=False),
+    Index("mail_log_recipient", "recipient_hash", "at"),
+    Index("mail_log_at", "at"),
+)
+
 _engines = {}
 
 

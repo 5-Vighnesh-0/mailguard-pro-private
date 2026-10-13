@@ -143,6 +143,7 @@ def subscribe(domain: str, email: str) -> None:
         f"Confirm here:\n{link}\n\n"
         "The same link lets you see the change history or stop monitoring at any time.\n"
         "If this wasn't you, ignore this message. Nothing will be sent without confirmation.",
+        purpose="confirm",
     )
 
 
@@ -265,6 +266,7 @@ def check_watch(conn, row, assess, now: int) -> dict:
         + f"\n\nScore: {old['score']} -> {snap['score']} (grade {snap['grade']})\n"
         f"Full report: {_base_url()}/results/{row['domain']}\n"
         f"Manage or stop these alerts with the link from your confirmation email.",
+        purpose="alert",
     )
     return {"domain": row["domain"], "status": "changed", "changes": len(changes)}
 
