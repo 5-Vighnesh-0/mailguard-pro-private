@@ -20,9 +20,9 @@ export default function AccountScreen() {
   const { user } = useAccount();
   return (
     <View style={s.screen}>
-      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 200px at 50% 30%, rgba(47,107,255,0.30) 0%, rgba(47,107,255,0.08) 55%, rgba(47,107,255,0) 100%)")]} />
+      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 200px at 50% 30%, rgba(45,212,191,0.30) 0%, rgba(45,212,191,0.08) 55%, rgba(45,212,191,0) 100%)")]} />
       <Tap onPress={() => router.back()} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
-        <Icon ios="xmark" material="close" size={15} color="#fff" />
+        <Icon ios="xmark" material="close" size={15} color={color.ink} />
       </Tap>
       {user ? <AccountProfile user={user} verifySlot={user.verified ? null : <VerifyCard email={user.email} />} /> : <SignInForm />}
     </View>
@@ -79,7 +79,7 @@ function SignInForm() {
         <View style={s.segment} accessibilityRole="tablist">
           {(["in", "up"] as const).map((m) => (
             <Pressable key={m} onPress={() => switchMode(m)} style={[s.segItem, mode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}>
-              <Text style={[s.segText, mode === m && { color: "#fff" }]}>{m === "in" ? "Sign in" : "Create account"}</Text>
+              <Text style={[s.segText, mode === m && { color: color.ink }]}>{m === "in" ? "Sign in" : "Create account"}</Text>
             </Pressable>
           ))}
         </View>
@@ -285,7 +285,7 @@ function VerifyCard({ email }: { email: string }) {
         <Text style={s.verifyTitle}>Confirm your email</Text>
       </View>
       <Text style={s.verifyText}>
-        We sent a 6-digit code to <Text style={{ color: "#fff" }}>{email}</Text>. It proves this address is yours, so you can always reset your password.
+        We sent a 6-digit code to <Text style={{ color: color.ink }}>{email}</Text>. It proves this address is yours, so you can always reset your password.
       </Text>
       <CodeInput value={code} onChange={(v) => (setCode(v), setError(null))} onComplete={submit} error={!!error} />
       {error && <Text style={s.error}>{error}</Text>}
@@ -340,7 +340,7 @@ function ProviderButton({ o, busy, dimmed, onPress }: { o: Option; busy: boolean
       >
         {/* Brand-coloured light pooled behind the mark */}
         <View pointerEvents="none" style={[s.providerGlow, gradient(`radial-gradient(circle 60px at 0% 50%, rgba(${o.glow},0.20) 0%, rgba(${o.glow},0) 100%)`)]} />
-        <View style={[s.markTile, o.id === "google" && { backgroundColor: "#fff" }]}>{busy ? <ActivityIndicator color={o.id === "google" ? "#000" : "#fff"} size="small" /> : o.mark}</View>
+        <View style={[s.markTile, o.id === "google" && { backgroundColor: "#fff" }]}>{busy ? <ActivityIndicator color={o.id === "google" ? "#050c18" : "#fff"} size="small" /> : o.mark}</View>
         <Text style={s.providerText} numberOfLines={1}>
           {o.label}
         </Text>
@@ -439,10 +439,10 @@ function ProviderButtons() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void, overflow: "hidden" },
   glow: { position: "absolute", width: 480, height: 480, top: -140, left: "50%", marginLeft: -240 },
-  close: { position: "absolute", top: 14, right: 16, zIndex: 2, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh },
+  close: { position: "absolute", top: 10, right: 12, zIndex: 2, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh },
   content: { width: "100%", maxWidth: 460, alignSelf: "center", paddingHorizontal: 22, paddingTop: 28, paddingBottom: 40 },
   shield: { width: 96, height: 96, alignSelf: "center" },
-  title: { ...font.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.5, color: "#fff", textAlign: "center", marginTop: 8 },
+  title: { ...font.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.5, color: color.ink, textAlign: "center", marginTop: 8 },
   lead: { ...type.small, textAlign: "center", marginTop: 8, marginBottom: 24, paddingHorizontal: 8 },
   or: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 22, marginBottom: 16 },
   orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: color.lineStrong },
@@ -450,23 +450,23 @@ const s = StyleSheet.create({
   provider: { flexDirection: "row", alignItems: "center", gap: 12, height: 54, paddingLeft: 8, paddingRight: 16, borderRadius: radius.control + 2, backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, overflow: "hidden" },
   providerGlow: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
   markTile: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.12)" },
-  providerText: { ...font.bodySemi, flexShrink: 1, fontSize: 16, color: "#fff" },
+  providerText: { ...font.bodySemi, flexShrink: 1, fontSize: 16, color: color.ink },
   shine: { position: "absolute", top: 0, bottom: 0, left: 0, width: "60%" },
   devNote: { ...font.body, fontSize: 13, lineHeight: 18, color: color.warn },
   forgot: { alignSelf: "flex-end", marginTop: 10 },
   link: { ...font.bodySemi, fontSize: 14, color: color.accentSoft },
   legal: { ...type.caption, textAlign: "center", marginTop: 16, lineHeight: 18 },
-  stepIcon: { alignSelf: "center", width: 64, height: 64, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(47,107,255,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.4)", marginTop: 8 },
+  stepIcon: { alignSelf: "center", width: 64, height: 64, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.4)", marginTop: 8 },
   stepLinks: { flexDirection: "row", justifyContent: "center", gap: 24, marginTop: 16 },
-  verify: { marginTop: 24, padding: 16, borderRadius: radius.card, backgroundColor: "rgba(255,214,10,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,214,10,0.3)" },
+  verify: { marginTop: 24, padding: 16, borderRadius: radius.card, backgroundColor: "rgba(251,191,36,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,191,36,0.3)" },
   verifyHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  verifyTitle: { ...font.bodySemi, fontSize: 17, color: "#fff" },
+  verifyTitle: { ...font.bodySemi, fontSize: 17, color: color.ink },
   verifyText: { ...font.body, fontSize: 14, lineHeight: 19, color: color.inkMuted, marginTop: 6, marginBottom: 14 },
   segment: { flexDirection: "row", padding: 3, borderRadius: radius.control, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, marginBottom: 18 },
   segItem: { flex: 1, height: 36, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   segOn: { backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   segText: { ...font.bodySemi, fontSize: 14, color: color.inkDim },
   label: { ...font.bodySemi, fontSize: 13, color: color.inkMuted, marginTop: 12, marginBottom: 6 },
-  input: { ...font.body, height: 50, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#0a0b0e", borderWidth: 1, borderColor: color.lineStrong, color: "#fff", fontSize: 16 },
+  input: { ...font.body, height: 50, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#081221", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
   error: { ...font.body, fontSize: 13.5, color: color.fail, marginTop: 12 },
 });

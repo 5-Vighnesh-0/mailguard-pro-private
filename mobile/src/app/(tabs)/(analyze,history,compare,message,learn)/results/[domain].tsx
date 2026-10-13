@@ -19,8 +19,11 @@ import { api, ApiError, cleanDomain } from "../../../../lib/api";
 import { buildRows, SCAN_STEPS, timeAgo, type CheckRow } from "../../../../lib/checks";
 import { FREE_SCANS, claimScan } from "../../../../lib/gate";
 import { openLearn } from "../../../../lib/nav";
+import { useReduceMotion } from "../../../../lib/motion";
 import { pushRecent } from "../../../../lib/recent";
-import { color, font, gradient, isWeb, radius, severityColor, toneColor, type } from "../../../../lib/theme";
+import { HelpTip } from "../../../../components/HelpTip";
+import type { HelpKey } from "../../../../lib/help";
+import { alpha, color, font, gradient, isWeb, radius, severityColor, toneColor, type } from "../../../../lib/theme";
 import type { HistoryPoint, Recommendation, ScanReport } from "../../../../lib/types";
 
 export default function Results() {
@@ -36,11 +39,20 @@ export default function Results() {
   const [scrollY] = useState(() => new Animated.Value(0));
   const { user } = useAccount();
   const { width } = useWindowDimensions();
+  const [arrived, setArrived] = useState(false);
+  const reduce = useReduceMotion();
+  const shown = useRef(false);
 
   const load = useCallback(
     (fresh = false) =>
       api.scan(domain, fresh).then(
-        (r) => {
+        async (r) => {
+          // First load: the step list ticks its last checks off before the report replaces it
+          if (!shown.current) {
+            setArrived(true);
+            if (!reduce) await new Promise((ok) => setTimeout(ok, 750));
+          }
+          shown.current = true;
           setReport(r);
           claimScan(r.domain);
           if (!isWeb) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -49,7 +61,7 @@ export default function Results() {
         },
         (e) => setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again."),
       ),
-    [domain],
+    [domain, reduce],
   );
 
   // Signed out, a new domain needs a free scan slot; signing in unlocks it right here
@@ -107,7 +119,7 @@ export default function Results() {
             />
           </View>
         ) : (
-          <ScanSequence domain={domain} />
+          <ScanProgress domain={domain} arrived={arrived} />
         )}
       </View>
     );
@@ -157,7 +169,7 @@ export default function Results() {
         )}
 
         <View onLayout={(e) => setFixesY(e.nativeEvent.layout.y)}>
-          <Heading aside={report.generated_records?.length ? `${report.generated_records.length} record${report.generated_records.length === 1 ? "" : "s"}` : undefined}>Records to publish</Heading>
+          <Heading help="records" aside={report.generated_records?.length ? `${report.generated_records.length} record${report.generated_records.length === 1 ? "" : "s"}` : undefined}>Records to publish</Heading>
         </View>
         <Reveal scrollY={scrollY}>
           <FixRecords report={report} />
@@ -169,7 +181,7 @@ export default function Results() {
         </Reveal>
 
         <Reveal scrollY={scrollY}>
-          <Heading aside={`${passing} of ${scored.length + health.length} passing`}>Scored layers</Heading>
+          <Heading help="layers" aside={`${passing} of ${scored.length + health.length} passing`}>Scored layers</Heading>
           <Card style={{ paddingVertical: 4 }}>
             {scored.map((c, i) => (
               <CheckItem key={c.key} row={c} report={report} first={i === 0} index={i} />
@@ -179,7 +191,7 @@ export default function Results() {
 
         {health.length > 0 && (
           <Reveal scrollY={scrollY}>
-            <Heading aside="Not weighted">Health checks</Heading>
+            <Heading help="health" aside="Not weighted">Health checks</Heading>
             <Card style={{ paddingVertical: 4 }}>
               {health.map((c, i) => (
                 <CheckItem key={c.key} row={c} report={report} first={i === 0} index={scored.length + i} />
@@ -200,47 +212,66 @@ export default function Results() {
   );
 }
 
-/** Loading: the checks light up in order while the scan runs (one authored motion moment). */
-function ScanSequence({ domain }: { domain: string }) {
+/**
+ * While the scan runs: a live list of the checks. The server answers in one response, so
+ * the list reveals its steps at a steady pace, then holds on the last lookup until the
+ * answer actually arrives; only then do Blocklists and Scoring tick off.
+ */
+function ScanProgress({ domain, arrived }: { domain: string; arrived: boolean }) {
+  const reduce = useReduceMotion();
   const [step, setStep] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const [pulse] = useState(() => new Animated.Value(0));
+  const HOLD = SCAN_STEPS.length - 2; // "Checking blocklists" stays active until the response lands
   useEffect(() => {
-    const t = setInterval(() => setStep((n) => Math.min(n + 1, SCAN_STEPS.length - 1)), 420);
+    const started = Date.now();
+    const t = setInterval(() => {
+      setStep((n) => Math.min(n + 1, HOLD));
+      setElapsed(Math.floor((Date.now() - started) / 1000));
+    }, 700);
     const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: !isWeb }));
-    loop.start();
+    if (!reduce) loop.start();
     return () => {
       clearInterval(t);
       loop.stop();
     };
-  }, [pulse]);
-  const opacity = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 1, 0.35] });
+  }, [pulse, reduce, HOLD]);
+  const current = arrived ? SCAN_STEPS.length : step;
+  const opacity = reduce ? 1 : pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 1, 0.35] });
 
   return (
-    <View style={s.seq}>
+    <ScrollView contentContainerStyle={s.seq}>
       {/* Same spot as the report's shield: when the verdict lands, it lights up in place */}
       <ScanShield />
-      <Text style={[type.title, { fontSize: 26, textAlign: "center", marginTop: 4 }]}>Scanning</Text>
-      <Text style={[s.seqDomain, { textAlign: "center" }]}>{domain}</Text>
-      <Text style={[type.small, { marginTop: 6, textAlign: "center" }]}>Reading live DNS. Usually a few seconds.</Text>
-      <View style={s.seqList}>
+      <Text style={[type.title, { fontSize: 26, textAlign: "center", marginTop: 4 }]} accessibilityRole="header">
+        {arrived ? "Scan complete" : "Checking"}
+      </Text>
+      <Text style={s.seqDomain} numberOfLines={2}>
+        {domain}
+      </Text>
+      <View style={s.seqList} accessibilityLiveRegion="polite" accessibilityLabel={arrived ? "All checks done" : `Now: ${SCAN_STEPS[current]}`}>
         {SCAN_STEPS.map((name, i) => {
-          const done = i < step;
-          const active = i === step;
+          const done = i < current;
+          const active = i === current;
           return (
-            <Reveal key={name} index={i} style={s.seqRow}>
+            <View key={name} style={[s.seqRow, active && s.seqRowOn]}>
               {done ? (
-                <Icon ios="checkmark.circle.fill" material="check_circle" size={17} color={color.accentSoft} />
+                <Icon ios="checkmark.circle.fill" material="check_circle" size={18} color={color.accent} />
               ) : active ? (
                 <Animated.View style={[s.seqDot, { opacity }]} />
               ) : (
-                <View style={[s.seqDot, { backgroundColor: "rgba(255,255,255,0.12)" }]} />
+                <View style={[s.seqDot, { backgroundColor: color.lineStrong }]} />
               )}
-              <Text style={[s.seqName, done && { color: color.inkMuted }, active && { color: "#fff" }]}>{name}</Text>
-            </Reveal>
+              <Text style={[s.seqName, done && { color: color.inkMuted }, active && { color: color.ink }]}>{name}</Text>
+              {active && <Text style={s.seqNow}>now</Text>}
+            </View>
           );
         })}
       </View>
-    </View>
+      <Text style={[type.caption, { marginTop: 18, textAlign: "center" }]}>
+        {elapsed >= 8 && !arrived ? "The server is waking up. The first scan can take up to a minute." : "Reading public DNS. Usually a few seconds."}
+      </Text>
+    </ScrollView>
   );
 }
 
@@ -267,7 +298,9 @@ function CheckItem({ row, report, first, index }: { row: CheckRow; report: ScanR
 
   return (
     <View style={[s.check, !first && s.divider]}>
+      <View style={s.checkTop}>
       <Pressable
+        style={{ flex: 1 }}
         onPress={() => {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           if (!isWeb) Haptics.selectionAsync().catch(() => {});
@@ -289,6 +322,9 @@ function CheckItem({ row, report, first, index }: { row: CheckRow; report: ScanR
           <Animated.View style={[s.fill, { backgroundColor: tint, width: fill.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] }) }]} />
         </View>
       </Pressable>
+      {/* outside the row's button, so it is its own control for touch and screen readers */}
+      <HelpTip topic={row.key as HelpKey} />
+      </View>
 
       {open && (
         <View style={s.detail}>
@@ -329,8 +365,8 @@ function HistoryChart({ points }: { points: HistoryPoint[] }) {
       <Card>
         <View style={s.chart} accessibilityLabel={`Scores over time: ${last.map((p) => p.score).join(", ")}`}>
           {last.map((p, i) => (
-            <View key={p.scanned_at} style={s.barSlot}>
-              <View style={[s.bar, { height: `${Math.max(4, p.score)}%`, backgroundColor: i === last.length - 1 ? color.accent : "rgba(122,162,255,0.28)" }]} />
+            <View key={`${i}-${p.scanned_at}`} style={s.barSlot}>
+              <View style={[s.bar, { height: `${Math.max(4, p.score)}%`, backgroundColor: i === last.length - 1 ? color.accent : "rgba(94,234,212,0.28)" }]} />
             </View>
           ))}
         </View>
@@ -382,7 +418,7 @@ function Fix({ rec, compact }: { rec: Recommendation; compact?: boolean }) {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
-  errorIcon: { width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,69,58,0.12)", marginBottom: 18 },
+  errorIcon: { width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(248,113,113,0.12)", marginBottom: 18 },
   // One centred reading column: phones fill it, iPad and wide screens get a composed column
   content: { width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 18, paddingBottom: 56 },
 
@@ -391,16 +427,17 @@ const s = StyleSheet.create({
 
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   gainRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
-  gainName: { ...font.bodySemi, fontSize: 15, color: "#fff", marginBottom: 1 },
+  gainName: { ...font.bodySemi, fontSize: 15, color: color.ink, marginBottom: 1 },
   gainPts: { ...font.display, fontSize: 18, color: color.accentSoft, fontVariant: ["tabular-nums"] },
 
   check: { paddingVertical: 13 },
   checkHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 },
-  checkName: { flex: 1, ...font.bodySemi, fontSize: 15, color: "#fff" },
+  checkName: { flex: 1, ...font.bodySemi, fontSize: 15.5, color: color.ink },
+  checkTop: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
   checkValue: { ...font.mono, fontSize: 12.5, fontVariant: ["tabular-nums"] },
-  track: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.06)", overflow: "hidden" },
+  track: { height: 4, borderRadius: 2, backgroundColor: "rgba(148,180,220,0.12)", overflow: "hidden" },
   fill: { height: 4, borderRadius: 2 },
-  detail: { marginTop: 12, padding: 14, borderRadius: radius.control, backgroundColor: "rgba(0,0,0,0.35)" },
+  detail: { marginTop: 12, padding: 14, borderRadius: radius.control, backgroundColor: "rgba(5,12,24,0.35)" },
   raw: { ...font.mono, fontSize: 11.5, lineHeight: 17, color: color.inkMuted, marginBottom: 4 },
   learnLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 14, alignSelf: "flex-start" },
   learnText: { ...font.bodySemi, fontSize: 13.5, color: color.accentSoft },
@@ -408,7 +445,7 @@ const s = StyleSheet.create({
   chart: { height: 96, flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 8 },
   barSlot: { width: 10, height: "100%", justifyContent: "flex-end" },
   bar: { borderRadius: 5, minHeight: 4 },
-  rescan: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, alignSelf: "center", height: 44, paddingHorizontal: 18, marginTop: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(122,162,255,0.35)" },
+  rescan: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, alignSelf: "center", height: 44, paddingHorizontal: 18, marginTop: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(94,234,212,0.35)" },
   rescanText: { ...font.bodySemi, fontSize: 15, color: color.accentSoft },
   chartAxis: { flexDirection: "row", justifyContent: "space-between", marginTop: 10 },
 
@@ -416,15 +453,17 @@ const s = StyleSheet.create({
   sevPill: { paddingHorizontal: 8, height: 22, borderRadius: 6, justifyContent: "center" },
   sevText: { ...font.bodySemi, fontSize: 11.5, textTransform: "capitalize" },
   fixText: { ...font.body, fontSize: 14.5, lineHeight: 21, color: color.ink },
-  fixBox: { marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  fixBox: { marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: "rgba(5,12,24,0.45)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   fixCode: { ...font.mono, fontSize: 12, lineHeight: 18, color: color.pass },
   copyRow: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-end", marginTop: 8 },
   copy: { ...font.bodySemi, fontSize: 12, color: color.accentSoft },
 
-  seq: { flex: 1, width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 28 },
-  seqDomain: { ...font.mono, fontSize: 16, color: color.accentSoft, marginTop: 4 },
-  seqList: { marginTop: 24, gap: 12, alignSelf: "center" },
-  seqRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  seqDot: { width: 9, height: 9, borderRadius: 5, marginHorizontal: 4, backgroundColor: color.accentSoft },
-  seqName: { ...font.bodyMedium, fontSize: 15, color: color.inkDim },
+  seq: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 24, paddingBottom: 32 },
+  seqDomain: { ...font.mono, fontSize: 16, color: color.accentSoft, marginTop: 4, textAlign: "center" },
+  seqList: { marginTop: 22, padding: 6, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  seqRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.control },
+  seqRowOn: { backgroundColor: alpha(color.accent, 0.1) },
+  seqDot: { width: 10, height: 10, borderRadius: 5, marginHorizontal: 4, backgroundColor: color.accent },
+  seqName: { ...font.bodyMedium, fontSize: 15, color: color.inkDim, flex: 1 },
+  seqNow: { ...type.label, color: color.accentSoft },
 });

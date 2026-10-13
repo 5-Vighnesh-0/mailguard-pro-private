@@ -108,7 +108,8 @@ export default function DmarcReports() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             disabled={busy}
-            className={`group relative flex w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border-2 border-dashed bg-[radial-gradient(60%_80%_at_50%_0%,rgb(123_92_255_/_0.16),transparent_70%)] px-4 py-14 text-[14px] text-ink-muted transition-[border-color,transform,box-shadow] duration-300 ease-out-expo hover:border-violet-soft/50 hover:text-white sm:py-20 ${
+            aria-busy={busy}
+            className={`busy-track group relative flex w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border-2 border-dashed bg-[radial-gradient(60%_80%_at_50%_0%,rgb(123_92_255_/_0.16),transparent_70%)] px-4 py-14 text-[14px] text-ink-muted transition-[border-color,transform,box-shadow] duration-300 ease-out-expo hover:border-violet-soft/50 hover:text-white sm:py-20 ${
               dragging ? "scale-[1.01] border-signal shadow-[0_0_0_4px_rgb(212_255_63_/_0.15),0_30px_60px_-30px_rgb(123_92_255_/_0.8)]" : "border-white/12"
             }`}
           >

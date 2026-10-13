@@ -7,7 +7,7 @@ import { color, font, gradeColor, gradient, isWeb, radius } from "../lib/theme";
 import type { ScanReport } from "../lib/types";
 
 const SHIELD = require("../../assets/plates/hero-shield.png");
-const LIGHT = { pass: "47,107,255", warn: "255,159,10", fail: "255,69,58" } as const;
+const LIGHT = { pass: "45,212,191", warn: "251,191,36", fail: "248,113,113" } as const;
 const TONE = { pass: color.pass, warn: color.warn, fail: color.fail } as const;
 
 /** A 4:5 report card (the Wallet / Fitness share pattern), rendered off-screen and captured to PNG. */
@@ -74,12 +74,12 @@ const s = StyleSheet.create({
   glow: { position: "absolute", width: 420, height: 420, top: -40, left: -30 },
   brand: { ...font.bodySemi, fontSize: 13, letterSpacing: 1.6, color: color.inkDim, textTransform: "uppercase" },
   shield: { width: 150, height: 150, marginTop: 6 },
-  domain: { ...font.bodySemi, fontSize: 18, color: "#fff", marginTop: 2 },
-  score: { ...font.display, fontSize: 84, lineHeight: 90, letterSpacing: -3, color: "#fff", fontVariant: ["tabular-nums"] },
+  domain: { ...font.bodySemi, fontSize: 18, color: color.ink, marginTop: 2 },
+  score: { ...font.display, fontSize: 84, lineHeight: 90, letterSpacing: -3, color: color.ink, fontVariant: ["tabular-nums"] },
   of: { ...font.bodySemi, fontSize: 10.5, letterSpacing: 1.4, color: color.inkDim },
   pill: { flexDirection: "row", alignItems: "center", gap: 8, height: 26, paddingHorizontal: 12, marginTop: 12, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  pillText: { ...font.bodyMedium, fontSize: 12.5, color: "#fff" },
+  pillText: { ...font.bodyMedium, fontSize: 12.5, color: color.ink },
   outcome: { ...font.bodyMedium, fontSize: 14, lineHeight: 19, textAlign: "center", marginTop: 16 },
   foot: { ...font.body, fontSize: 11.5, color: color.inkDim, position: "absolute", bottom: 16 },
 });

@@ -44,6 +44,11 @@ export default function Passport({
   children?: ReactNode;
 }) {
   const rotateY = useTransform(open, [0, 1], [0, -180]);
+  // Safari ignores backface-visibility on faces whose children get their own compositing
+  // layers (the animated claim line and stamp), so the identity page showed through the
+  // closed cover, mirrored. Hiding whichever face has turned away works in every engine.
+  const frontVis = useTransform(open, (v) => (v < 0.5 ? "visible" : "hidden"));
+  const backVis = useTransform(open, (v) => (v < 0.5 ? "hidden" : "visible"));
   // Closed, the cover is centred on the anchor; open, the spine is.
   const shift = useTransform(open, [0, 1], [-P / 2, 0]);
   const claimO = useTransform(claimDim, [0, 1], [1, 0.25]);
@@ -74,9 +79,10 @@ export default function Passport({
           {/* the cover: hinged at the spine */}
           <motion.div className="absolute top-0" style={{ left: P, width: P, height: H, transformOrigin: "0% 50%", transformStyle: "preserve-3d", rotateY }}>
             {/* front */}
-            <div
+            <motion.div
               className="absolute inset-0 overflow-hidden rounded-r-[14px] rounded-l-[4px]"
               style={{
+                visibility: frontVis,
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
                 background: "radial-gradient(120% 80% at 30% 10%, #3a3290 0%, #221d5c 45%, #14113a 100%)",
@@ -97,11 +103,11 @@ export default function Passport({
               >
                 {stampText}
               </motion.p>
-            </div>
+            </motion.div>
             {/* back: the identity page */}
-            <div
+            <motion.div
               className="absolute inset-0 overflow-hidden rounded-l-[14px]"
-              style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)", background: `${GUILLOCHE}, ${PAPER}`, color: INK }}
+              style={{ visibility: backVis, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)", background: `${GUILLOCHE}, ${PAPER}`, color: INK }}
             >
               <div className="absolute inset-y-0 right-0 w-6" style={{ background: "linear-gradient(270deg, rgb(31 27 46 / 0.18), transparent)" }} />
               <p className="absolute left-[14px] top-[18px] font-mono text-[9px] font-semibold uppercase tracking-[0.16em]" style={{ color: INK_SOFT }}>Identity · page 1</p>
@@ -119,7 +125,7 @@ export default function Passport({
               </motion.p>
               <p className="absolute bottom-7 left-[14px] font-mono text-[8px] tracking-[0.2em]" style={{ color: "rgb(76 70 96 / 0.6)" }}>{mrz(domain)}</p>
               <p className="absolute bottom-3 left-[14px] font-mono text-[8px] tracking-[0.2em]" style={{ color: "rgb(76 70 96 / 0.6)" }}>{"MG7489<<RFC<<<<<<<<<<<<<<<<<<"}</p>
-            </div>
+            </motion.div>
           </motion.div>
         </div>
       </div>

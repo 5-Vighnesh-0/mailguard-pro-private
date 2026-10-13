@@ -77,10 +77,10 @@ export default function Learn() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
   search: { flexDirection: "row", alignItems: "center", gap: 10, height: 48, marginTop: 20, marginBottom: 16, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
-  searchInput: { flex: 1, minWidth: 0, height: "100%", color: "#fff", fontSize: 15, ...font.body },
+  searchInput: { flex: 1, minWidth: 0, height: "100%", color: color.ink, fontSize: 15, ...font.body },
   card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, marginBottom: 10, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
-  short: { ...font.display, fontSize: 18, color: "#fff", letterSpacing: -0.3 },
+  short: { ...font.display, fontSize: 18, color: color.ink, letterSpacing: -0.3 },
   rfc: { ...font.mono, fontSize: 11, color: color.inkDim },
   tagline: { ...type.small, marginTop: 5 },
   empty: { ...type.small, textAlign: "center", marginTop: 40 },

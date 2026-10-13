@@ -35,8 +35,8 @@ export function BeamCard({ children, style }: { children: ReactNode; style?: Sty
 
   const onLayout = (e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const { w, h } = box;
-  const horiz = gradient("linear-gradient(90deg, rgba(122,162,255,0) 0%, rgba(160,190,255,0.95) 50%, rgba(122,162,255,0) 100%)");
-  const vert = gradient("linear-gradient(180deg, rgba(122,162,255,0) 0%, rgba(160,190,255,0.95) 50%, rgba(122,162,255,0) 100%)");
+  const horiz = gradient("linear-gradient(90deg, rgba(94,234,212,0) 0%, rgba(153,246,228,0.95) 50%, rgba(94,234,212,0) 100%)");
+  const vert = gradient("linear-gradient(180deg, rgba(94,234,212,0) 0%, rgba(153,246,228,0.95) 50%, rgba(94,234,212,0) 100%)");
   const along = (v: Animated.Value, from: number, to: number) => v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   const fade = (v: Animated.Value) => v.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 0.9, 0.9, 0] });
 
@@ -60,7 +60,7 @@ export function BeamCard({ children, style }: { children: ReactNode; style?: Sty
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: radius.card + 4, padding: 12, backgroundColor: "rgba(15,17,21,0.85)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  card: { borderRadius: radius.card + 4, padding: 12, backgroundColor: "rgba(17,33,58,0.85)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   edge: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.card + 4, overflow: "hidden" },
   h: { position: "absolute", left: 0, height: BEAM },
   v: { position: "absolute", top: 0, width: BEAM },

@@ -45,9 +45,9 @@ export function CodeInput({ value, onChange, onComplete, error }: { value: strin
 
 const s = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, justifyContent: "space-between" },
-  box: { flex: 1, height: 56, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: "#0a0b0e", borderWidth: 1, borderColor: color.lineStrong },
-  boxActive: { borderColor: color.accentSoft, backgroundColor: "rgba(47,107,255,0.08)" },
+  box: { flex: 1, height: 56, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: "#081221", borderWidth: 1, borderColor: color.lineStrong },
+  boxActive: { borderColor: color.accentSoft, backgroundColor: "rgba(45,212,191,0.08)" },
   boxError: { borderColor: color.fail },
-  digit: { ...font.mono, fontSize: 24, color: "#fff" },
+  digit: { ...font.mono, fontSize: 24, color: color.ink },
   hidden: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: 0.02, color: "transparent" },
 });

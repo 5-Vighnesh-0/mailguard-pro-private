@@ -3,7 +3,7 @@ import { CheckCircle2, Globe2, RefreshCw, ServerCog, XCircle } from "lucide-reac
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "../../lib/api";
 import type { PropagationResult, ResolverAnswer } from "../../lib/types";
-import { Badge, Card, Reveal, SplitReveal } from "../ui";
+import { Badge, Card, Reveal, SplitReveal, pillSpring } from "../ui";
 
 const RECORDS = [
   { key: "spf", label: "SPF" },
@@ -186,7 +186,7 @@ export default function Propagation({ domain, selector }: { domain: string; sele
               The same record asked of Google, Cloudflare, Quad9 and OpenDNS right now, compared with your authoritative nameserver. After a DNS change, rows turn green as each cache refreshes.
             </p>
           </div>
-          <button onClick={run} disabled={loading} className="btn btn-secondary h-10 px-4 text-[13px]">
+          <button onClick={run} disabled={loading} aria-busy={loading} className="btn btn-secondary h-10 px-4 text-[13px]">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Check again
           </button>
         </div>
@@ -199,9 +199,9 @@ export default function Propagation({ domain, selector }: { domain: string; sele
               <button
                 key={r.key}
                 onClick={() => setRecord(r.key)}
-                className={`relative shrink-0 rounded-lg px-3 py-1.5 font-mono text-[12px] ${record === r.key ? "text-white" : "text-ink-muted hover:text-white"}`}
+                className={`press relative shrink-0 rounded-lg px-3 py-1.5 font-mono text-[12px] ${record === r.key ? "text-white" : "text-ink-muted hover:text-white"}`}
               >
-                {record === r.key && <motion.span layoutId="prop-tab" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                {record === r.key && <motion.span layoutId="prop-tab" className="seg-pill absolute inset-0 rounded-lg" transition={pillSpring} />}
                 <span className="relative">{r.label}</span>
               </button>
             ))}

@@ -2,7 +2,10 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
-import { color, font, gradient, isWeb, radius, type } from "../lib/theme";
+import type { HelpKey } from "../lib/help";
+import { alpha, color, font, gradient, isWeb, radius, type } from "../lib/theme";
+import { HelpTip } from "./HelpTip";
+import { Icon } from "./Icon";
 
 /** Pressable with a spring press-in and a light haptic tick. */
 const PLACEMENT = ["position", "top", "right", "bottom", "left", "zIndex", "margin", "marginTop", "marginRight", "marginBottom", "marginLeft", "marginHorizontal", "marginVertical", "flex", "flexGrow", "flexShrink", "flexBasis", "alignSelf"] as const;
@@ -36,24 +39,52 @@ export function Tap({ style, children, haptic = true, onPress, ...rest }: Omit<P
   );
 }
 
-/** Solid electric blue, as in the approved comp; kept as a gradient string so callers stay unchanged. */
-export const PRIMARY_GRADIENT = "linear-gradient(180deg, #3a74ff 0%, #2f6bff 100%)";
+/** Teal fill, lit slightly from the top; kept as a gradient string so callers stay unchanged. */
+export const PRIMARY_GRADIENT = "linear-gradient(180deg, #5eead4 0%, #2dd4bf 100%)";
 
-/** The website's .btn-primary: electric-blue fill with a soft lifted shadow. */
-export function PrimaryButton({ label, onPress, busy, icon, style }: { label: string; onPress: () => void; busy?: boolean; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
+/**
+ * The one filled button per screen: teal with navy ink. `busy` shows a spinner and blocks
+ * presses; `done` briefly swaps the label for a check (e.g. "Saved").
+ */
+export function PrimaryButton({ label, onPress, busy, done, icon, style }: { label: string; onPress: () => void; busy?: boolean; done?: string | false; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <Tap onPress={onPress} disabled={busy} style={[s.primary, busy && { opacity: 0.75 }, style]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ busy }}>
-      {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryText}>{label}</Text>}
-      {!busy && icon}
+    <Tap onPress={onPress} disabled={busy} style={[s.primary, busy && { opacity: 0.8 }, style]} accessibilityRole="button" accessibilityLabel={done || label} accessibilityState={{ busy }}>
+      {busy ? (
+        <ActivityIndicator color={color.accentInk} />
+      ) : done ? (
+        <>
+          <Icon ios="checkmark" material="check" size={17} color={color.accentInk} />
+          <Text style={s.primaryText}>{done}</Text>
+        </>
+      ) : (
+        <Text style={s.primaryText}>{label}</Text>
+      )}
+      {!busy && !done && icon}
     </Tap>
   );
 }
 
-/** Section heading with an optional aside (count, total) on the right. */
-export function Heading({ children, aside, asideColor }: { children: ReactNode; aside?: ReactNode; asideColor?: string }) {
+/** Outlined teal button for the second action on a screen. */
+export function SecondaryButton({ label, onPress, icon, style, accessibilityLabel }: { label: string; onPress: () => void; icon?: ReactNode; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
+  return (
+    <Tap onPress={onPress} style={[s.secondary, style]} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}>
+      {icon}
+      <Text style={s.secondaryText}>{label}</Text>
+    </Tap>
+  );
+}
+
+/** Section heading with an optional (i) tip and an aside (count, total) on the right. */
+export function Heading({ children, aside, asideColor, help }: { children: ReactNode; aside?: ReactNode; asideColor?: string; help?: HelpKey }) {
   return (
     <View style={s.headingRow}>
-      <Text style={type.heading}>{children}</Text>
+      <View style={s.headingLeft}>
+        <View style={s.headingBar} />
+        <Text style={[type.heading, { flexShrink: 1 }]} accessibilityRole="header">
+          {children}
+        </Text>
+        {help && <HelpTip topic={help} />}
+      </View>
       {aside != null && <Text style={[s.aside, asideColor ? { color: asideColor } : null]}>{aside}</Text>}
     </View>
   );
@@ -85,7 +116,7 @@ export function ScoreRing({ score, size = 168, stroke = 10, children }: { score:
             <Stop offset="1" stopColor={color.accentSoft} />
           </LinearGradient>
         </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.07)" strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(148,180,220,0.12)" strokeWidth={stroke} fill="none" />
         {isWeb ? (
           <Circle
             cx={size / 2}
@@ -120,7 +151,9 @@ export function ScoreRing({ score, size = 168, stroke = 10, children }: { score:
 }
 
 const s = StyleSheet.create({
-  headingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginTop: 34, marginBottom: 14 },
+  headingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 34, marginBottom: 14 },
+  headingLeft: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
+  headingBar: { width: 3, height: 16, borderRadius: 2, backgroundColor: color.accent },
   aside: { ...font.bodyMedium, fontSize: 13, color: color.inkDim, fontVariant: ["tabular-nums"] },
   primary: {
     height: 54,
@@ -132,12 +165,14 @@ const s = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: color.accent,
     ...gradient(PRIMARY_GRADIENT),
-    shadowColor: color.accent,
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
+    shadowColor: "#020814",
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,
   },
-  primaryText: { ...font.bodySemi, fontSize: 15.5, color: "#fff" },
+  primaryText: { ...font.bodySemi, fontSize: 16, color: color.accentInk },
+  secondary: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 20, borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(color.accent, 0.45), backgroundColor: alpha(color.accent, 0.08) },
+  secondaryText: { ...font.bodySemi, fontSize: 15, color: color.accentSoft },
   card: { padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
 });

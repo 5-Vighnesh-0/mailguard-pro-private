@@ -141,6 +141,7 @@ export default function DomainSearch({
           <button
             type="submit"
             disabled={busy}
+            aria-busy={busy}
             {...(magnetic && magneticAttrs)}
             className="btn btn-primary btn-magnetic h-full shrink-0 rounded-xl px-4 text-[15px] sm:px-6"
           >

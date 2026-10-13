@@ -91,7 +91,7 @@ export function postureLabel(grade: string): { label: string; blurb: string } {
   }
 }
 
-export const SCAN_STEPS = ["SPF", "DKIM", "DMARC", "MX", "Blocklists"];
+export const SCAN_STEPS = ["Looking up SPF", "Finding DKIM keys", "Reading DMARC policy", "Checking MX servers", "Checking blocklists", "Scoring"];
 
 /** Outcome-first names for the "Close the gaps" list (protocol shown as the subtitle). */
 export const GAP_COPY: Record<string, { title: string; protocol: string; ios: string; material: string }> = {

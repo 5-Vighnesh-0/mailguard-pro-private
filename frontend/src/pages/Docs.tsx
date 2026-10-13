@@ -3,7 +3,7 @@ import { KeyRound, Timer } from "lucide-react";
 import { useState } from "react";
 import PageHero, { HERO_TITLE } from "../components/PageHero";
 import SectionRail from "../components/SectionRail";
-import { Badge, Card, CopyButton, Reveal, RiseText, Tilt, Typewriter } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, Tilt, Typewriter, pillSpring } from "../components/ui";
 import heroPhoto from "../assets/pages/docs.webp";
 import { usePageTitle } from "../lib/usePageTitle";
 
@@ -158,8 +158,8 @@ export default function Docs() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.05] px-4 py-3">
             <div className="flex gap-1">
               {TABS.map((k) => (
-                <button key={k} onClick={() => pick(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${tab === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                  {tab === k && <motion.span layoutId="docs-tab" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                <button key={k} onClick={() => pick(k)} className={`press relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${tab === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
+                  {tab === k && <motion.span layoutId="docs-tab" className="seg-pill absolute inset-0 rounded-lg" transition={pillSpring} />}
                   <span className="relative">{k === "ci" ? "CI gate" : k === "python" ? "Python" : "cURL"}</span>
                 </button>
               ))}

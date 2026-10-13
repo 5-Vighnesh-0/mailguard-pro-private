@@ -257,6 +257,7 @@ export default function Home() {
   const stageRef = useRef<HTMLDivElement>(null);
   const geo = useRef({ start: 0, range: 1 });
   const [stageW, setStageW] = useState(1440);
+  const [stageH, setStageH] = useState(788);
 
   const measure = useCallback(() => {
     const el = container.current;
@@ -265,6 +266,7 @@ export default function Home() {
     const top = el.getBoundingClientRect().top + window.scrollY;
     geo.current = { start: top - parseFloat(getComputedStyle(st).top), range: Math.max(1, el.offsetHeight - st.offsetHeight) };
     setStageW(st.offsetWidth);
+    setStageH(st.offsetHeight);
   }, []);
   useLayoutEffect(() => {
     measure();
@@ -352,7 +354,9 @@ export default function Home() {
 
   /* the passport's path */
   const kf = track(phone ? PHONE : DESKTOP);
-  const fit = phone ? Math.max(0.85, Math.min(1.6, stageW / 390)) : Math.max(0.7, Math.min(1.15, stageW / 1440));
+  // Phones fit by width and height (788 = the stage on a 390×844 phone): a wide but short
+  // screen (iPhone Pro Max with Safari's bars) otherwise grew the passport into the headline
+  const fit = phone ? Math.max(0.75, Math.min(1.6, stageW / 390, stageH / 788)) : Math.max(0.7, Math.min(1.15, stageW / 1440));
   const tx = useTransform(c, kf.c, kf.x);
   const ty = useTransform(c, kf.c, kf.y);
   const ts = useTransform(c, kf.c, kf.s.map((s) => s * fit));
@@ -549,7 +553,7 @@ export default function Home() {
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Recorded example domain">
                 <span className="w-14 text-[12px] text-ink-dim">Domain</span>
                 {RECORDED.map((r) => (
-                  <button key={r.domain} type="button" aria-pressed={domain === r.domain} onClick={() => setDomain(r.domain)} className={`rounded-lg border px-2.5 py-1 font-mono text-[12px] transition-colors ${domain === r.domain ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
+                  <button key={r.domain} type="button" aria-pressed={domain === r.domain} onClick={() => setDomain(r.domain)} className={`press rounded-lg border px-2.5 py-1 font-mono text-[12px] transition-colors ${domain === r.domain ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
                     {r.domain}
                   </button>
                 ))}
@@ -557,7 +561,7 @@ export default function Home() {
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Who really sent it">
                 <span className="w-14 text-[12px] text-ink-dim">Sender</span>
                 {(Object.keys(SENDERS) as Sender[]).map((s) => (
-                  <button key={s} type="button" aria-pressed={sender === s} onClick={() => setSender(s)} className={`rounded-lg border px-2.5 py-1 text-[12px] transition-colors ${sender === s ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
+                  <button key={s} type="button" aria-pressed={sender === s} onClick={() => setSender(s)} className={`press rounded-lg border px-2.5 py-1 text-[12px] transition-colors ${sender === s ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
                     {SENDERS[s].label}
                   </button>
                 ))}
@@ -578,7 +582,7 @@ export default function Home() {
           <div className={PANEL}>
             <span className="label-tech text-violet-soft">4 · The score</span>
             <h2 id="ch-4" className={`mt-2 ${H2}`}>The stamps add up to {ex.score}/100, grade {ex.grade}.</h2>
-            <div className="mt-3 grid grid-cols-5 gap-1.5" role="group" aria-label="How the score is weighted">
+            <div className="mt-3 grid grid-cols-[repeat(5,minmax(max-content,1fr))] gap-1.5" role="group" aria-label="How the score is weighted">
               {LAYERS.map((l) => (
                 <button
                   key={l.key}
@@ -587,7 +591,7 @@ export default function Home() {
                   onClick={() => setLayer(l.key)}
                   onMouseEnter={() => setLayer(l.key)}
                   onFocus={() => setLayer(l.key)}
-                  className={`rounded-xl border px-1.5 py-2 text-left transition-colors ${layer === l.key ? "border-violet/50 bg-violet/[0.16]" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}
+                  className={`press rounded-xl border px-1.5 py-2 text-left transition-colors ${layer === l.key ? "border-violet/50 bg-violet/[0.16]" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}
                 >
                   <span className="block h-1 w-5 rounded-full" style={{ background: l.color }} />
                   <span className="mt-1.5 block font-display text-[13px] font-semibold text-white">{l.name}</span>
@@ -606,7 +610,7 @@ export default function Home() {
             <p className={`mt-2 hidden lg:block ${BODY}`}>DNS can't show who sends mail for you, so each tightening step unlocks only when your aggregate (rua) reports show legitimate senders passing aligned SPF or DKIM.</p>
             <div className="mt-3 flex gap-1.5" role="group" aria-label="DMARC rollout stage">
               {ROLLOUT.map((r, i) => (
-                <button key={r.policy} type="button" aria-pressed={stage === i} disabled={i > stage} onClick={() => { setStage(i); setEvidence(false); }} className={`flex-1 rounded-xl border px-2 py-1.5 text-left transition-colors disabled:opacity-45 ${stage === i ? "border-violet/50 bg-violet/[0.16]" : "border-white/[0.1] bg-white/[0.03] hover:border-white/25"}`}>
+                <button key={r.policy} type="button" aria-pressed={stage === i} disabled={i > stage} onClick={() => { setStage(i); setEvidence(false); }} className={`press flex-1 rounded-xl border px-2 py-1.5 text-left transition-colors disabled:opacity-45 ${stage === i ? "border-violet/50 bg-violet/[0.16]" : "border-white/[0.1] bg-white/[0.03] hover:border-white/25"}`}>
                   <span className="flex items-center gap-1 label-tech text-ink-muted">{i > stage && <Lock aria-hidden className="h-3 w-3" />}Step {i + 1}</span>
                   <span className="mt-0.5 block font-mono text-[12px] text-white">p={r.policy}</span>
                 </button>
@@ -666,7 +670,7 @@ export default function Home() {
         </Chapter>
 
         {/* ---------- chapter progress ---------- */}
-        <nav aria-label="Chapters" className="absolute inset-x-0 bottom-2 z-30 flex justify-center lg:inset-x-auto lg:bottom-auto lg:right-5 lg:top-1/2 lg:-translate-y-1/2">
+        <nav aria-label="Chapters" className="absolute inset-x-0 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center lg:inset-x-auto lg:bottom-auto lg:right-5 lg:top-1/2 lg:-translate-y-1/2">
           <ol className="flex flex-row items-center gap-0 rounded-full bg-void/60 px-1.5 py-1 backdrop-blur lg:flex-col lg:px-1 lg:py-1.5">
             {CHAPTERS.map((t, i) => (
               <li key={t} className="relative">
@@ -677,7 +681,7 @@ export default function Home() {
                   aria-current={active === i ? "step" : undefined}
                   className="group grid h-7 w-6 place-items-center rounded-full lg:w-7"
                 >
-                  <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-1.5 w-4 bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.55)] lg:h-4 lg:w-1.5" : "h-1.5 w-1.5 bg-white/40 group-hover:bg-white/80"}`} />
+                  <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-1.5 w-4 bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.55)] lg:h-4 lg:w-1.5" : "h-1.5 w-1.5 bg-white/40 group-hover:scale-150 group-hover:bg-white/80"}`} />
                 </button>
                 {active === i && <span aria-hidden className="pointer-events-none absolute right-9 top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-void/70 px-2 py-0.5 font-mono text-[11px] text-ink-muted lg:block">{t}</span>}
               </li>

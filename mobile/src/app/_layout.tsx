@@ -4,7 +4,10 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { View } from "react-native";
+import { Walkthrough } from "../components/Walkthrough";
 import { restoreSession } from "../lib/account";
+import { loadWalkthrough, useWalkthrough } from "../lib/onboarding";
 import { color } from "../lib/theme";
 
 // Keep the splash up until the data font is ready, so records never flash in a fallback face
@@ -20,19 +23,23 @@ export default function RootLayout() {
     JetBrainsMono_600SemiBold,
   });
 
+  const walkthrough = useWalkthrough();
+
   useEffect(() => {
     restoreSession();
+    loadWalkthrough();
   }, []);
 
+  const ready = (loaded || !!error) && walkthrough !== null;
   useEffect(() => {
-    if (loaded || error) SplashScreen.hide();
-  }, [loaded, error]);
+    if (ready) SplashScreen.hide();
+  }, [ready]);
 
   // A font failing to load falls back to the system face rather than blocking the app
-  if (!loaded && !error) return null;
+  if (!ready) return null;
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: color.void }}>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.void } }}>
         <Stack.Screen name="(tabs)" />
@@ -45,6 +52,8 @@ export default function RootLayout() {
           />
         ))}
       </Stack>
-    </>
+      {/* First launch: the walkthrough covers the app until it is finished or skipped */}
+      {walkthrough && <Walkthrough />}
+    </View>
   );
 }

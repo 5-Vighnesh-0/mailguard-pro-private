@@ -47,7 +47,7 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/55 px-4 pt-[16vh] backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
+        <motion.div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/55 px-4 pt-[16vh] backdrop-blur-sm supports-[height:1svh]:pt-[16svh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -73,7 +73,9 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
             {state === "sent" ? (
               <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-4">
                 <p className="flex items-start gap-2 text-[14px] text-ink">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-pass" />
+                  <motion.span className="mt-0.5 inline-flex shrink-0" initial={{ scale: 0.3, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 460, damping: 14, delay: 0.08 }}>
+                    <CheckCircle2 className="h-5 w-5 text-pass" />
+                  </motion.span>
                   Check your inbox. We sent a confirmation link. Monitoring starts once you click it.
                 </p>
                 <button onClick={onClose} className="btn btn-secondary mt-5 h-10 w-full text-[13px]">
@@ -98,7 +100,7 @@ export default function MonitorDialog({ domain, open, onClose }: { domain: strin
                   />
                 </label>
                 {error && <p className="mt-2 text-[13px] text-fail-ink">{error}</p>}
-                <button disabled={state === "sending"} className="btn btn-primary mt-4 h-11 w-full text-[14px]">
+                <button disabled={state === "sending"} aria-busy={state === "sending"} className="btn btn-primary mt-4 h-11 w-full text-[14px]">
                   {state === "sending" && <Loader2 className="h-4 w-4 animate-spin" />} Send confirmation link
                 </button>
                 <p className="mt-3 text-[11.5px] text-ink-dim">Up to 3 domains per address. Nothing is sent until you confirm, and every email has a link to stop.</p>

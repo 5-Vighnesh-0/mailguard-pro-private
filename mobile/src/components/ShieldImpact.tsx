@@ -94,7 +94,7 @@ export function ShieldImpact({ grade, style }: { grade: string; style?: StylePro
       {kind === "deflect" && (
         <>
           {/* The shield lights up green once it has held */}
-          <Animated.View pointerEvents="none" style={[s.greenGlow, { opacity: after }, gradient("radial-gradient(circle 120px at 50% 50%, rgba(80,230,120,0.5) 0%, rgba(52,199,89,0.16) 55%, rgba(52,199,89,0) 100%)")]} />
+          <Animated.View pointerEvents="none" style={[s.greenGlow, { opacity: after }, gradient("radial-gradient(circle 120px at 50% 50%, rgba(74,222,128,0.5) 0%, rgba(74,222,128,0.16) 55%, rgba(74,222,128,0) 100%)")]} />
           <Animated.View
             pointerEvents="none"
             style={[s.ring, { opacity: after.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.9, 0] }), transform: [{ scale: after.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1.6] }) }] }]}
@@ -138,7 +138,7 @@ export function ShieldImpact({ grade, style }: { grade: string; style?: StylePro
         {kind === "crack" && (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: after.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }) }]}>
             <Svg width={SIZE} height={SIZE}>
-              <Path d={CRACKS} stroke="rgba(0,0,0,0.65)" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <Path d={CRACKS} stroke="rgba(5,12,24,0.65)" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
               <Path d={CRACKS} stroke="rgba(255,236,200,0.9)" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
             </Svg>
           </Animated.View>
@@ -146,16 +146,15 @@ export function ShieldImpact({ grade, style }: { grade: string; style?: StylePro
       </Animated.View>
 
       {/* Impact flash at the point of contact */}
-      <Animated.View pointerEvents="none" style={[s.flash, { opacity: flash, backgroundColor: kind === "deflect" ? "rgba(140,255,170,0.9)" : kind === "crack" ? "rgba(255,214,10,0.9)" : "rgba(255,69,58,0.9)" }]} />
+      <Animated.View pointerEvents="none" style={[s.flash, { opacity: flash, backgroundColor: kind === "deflect" ? "rgba(134,239,172,0.9)" : kind === "crack" ? "rgba(251,191,36,0.9)" : "rgba(248,113,113,0.9)" }]} />
 
       {flying && (
         <Animated.View pointerEvents="none" style={[s.mail, mailStyle]}>
-          <View style={[s.trail, gradient("linear-gradient(90deg, rgba(255,69,58,0) 0%, rgba(255,69,58,0.55) 100%)")]} />
+          <View style={[s.trail, gradient("linear-gradient(90deg, rgba(248,113,113,0) 0%, rgba(248,113,113,0.55) 100%)")]} />
           <Svg width={34} height={26} viewBox="0 0 34 26">
-            <Rect x={1} y={3} width={30} height={21} rx={4} fill="#ff453a" />
-            <Path d="M3 6 L16 15 L29 6" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-            <Rect x={24} y={0} width={10} height={10} rx={5} fill="#1a0000" stroke="#ff453a" strokeWidth={1.5} />
-            <Path d="M29 2.6 L29 5.6 M29 7.4 L29 7.6" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" />
+            {/* the forged message as a red warning token (no envelope) */}
+            <Rect x={5} y={1} width={24} height={24} rx={12} fill="#f87171" stroke="#3b0d0d" strokeWidth={1} />
+            <Path d="M17 7 L17 15 M17 19 L17 19.2" stroke="#0B1628" strokeWidth={3} strokeLinecap="round" />
           </Svg>
         </Animated.View>
       )}
@@ -166,7 +165,7 @@ export function ShieldImpact({ grade, style }: { grade: string; style?: StylePro
 const s = StyleSheet.create({
   box: { width: SIZE, height: SIZE },
   greenGlow: { position: "absolute", width: 300, height: 300, left: (SIZE - 300) / 2, top: (SIZE - 300) / 2 },
-  ring: { position: "absolute", width: 150, height: 150, left: (SIZE - 150) / 2, top: 22, borderRadius: 75, borderWidth: 2, borderColor: "rgba(52,199,89,0.9)" },
+  ring: { position: "absolute", width: 150, height: 150, left: (SIZE - 150) / 2, top: 22, borderRadius: 75, borderWidth: 2, borderColor: "rgba(74,222,128,0.9)" },
   flash: { position: "absolute", width: 28, height: 28, borderRadius: 14, left: HIT.x - 14, top: HIT.y - 14 },
   mail: { position: "absolute", left: HIT.x - 17, top: HIT.y - 13, width: 34, height: 26 },
   trail: { position: "absolute", width: 70, height: 4, borderRadius: 2, right: 26, top: 11, transform: [{ rotate: "31deg" }, { translateX: -6 }] },

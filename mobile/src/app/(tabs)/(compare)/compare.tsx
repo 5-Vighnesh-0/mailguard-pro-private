@@ -209,7 +209,7 @@ function CompareSignedIn() {
                     ] as const
                   ).map(([k, label]) => (
                     <Pressable key={k} onPress={() => setFilter(k)} style={[s.filter, filter === k && s.filterOn]} accessibilityRole="tab" accessibilityState={{ selected: filter === k }}>
-                      <Text style={[s.filterText, filter === k && { color: "#fff" }]}>{label}</Text>
+                      <Text style={[s.filterText, filter === k && { color: color.ink }]}>{label}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -263,20 +263,20 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
   content: { width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 40 },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 52, marginTop: 20, paddingLeft: 14, paddingRight: 6, borderRadius: radius.control + 2, backgroundColor: color.surface, borderWidth: 1, borderColor: color.lineStrong },
-  input: { ...font.mono, flex: 1, minWidth: 0, height: "100%", fontSize: 15.5, color: "#fff" },
-  addBtn: { height: 40, paddingHorizontal: 16, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: color.accent },
-  addText: { ...font.bodySemi, fontSize: 15, color: "#fff" },
+  input: { ...font.mono, flex: 1, minWidth: 0, height: "100%", fontSize: 15.5, color: color.ink },
+  addBtn: { height: 44, paddingHorizontal: 16, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: color.accent },
+  addText: { ...font.bodySemi, fontSize: 15, color: color.accentInk },
   error: { ...font.body, fontSize: 13, color: color.fail, marginTop: 8 },
   presets: { marginTop: 18, gap: 8 },
   preset: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   presetLogos: { flexDirection: "row", width: 64 },
-  presetName: { ...font.bodySemi, fontSize: 15, color: "#fff" },
+  presetName: { ...font.bodySemi, fontSize: 15, color: color.ink },
   slot: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  slotLead: { borderColor: "rgba(52,199,89,0.45)", backgroundColor: "rgba(52,199,89,0.06)" },
-  slotDomain: { ...font.mono, fontSize: 15, color: "#fff" },
-  verdict: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginTop: 16, padding: 14, borderRadius: radius.card, backgroundColor: "rgba(255,214,10,0.07)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,214,10,0.3)" },
+  slotLead: { borderColor: "rgba(74,222,128,0.45)", backgroundColor: "rgba(74,222,128,0.06)" },
+  slotDomain: { ...font.mono, fontSize: 15, color: color.ink },
+  verdict: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginTop: 16, padding: 14, borderRadius: radius.card, backgroundColor: "rgba(251,191,36,0.07)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,191,36,0.3)" },
   verdictText: { ...font.body, flex: 1, fontSize: 14.5, lineHeight: 20, color: color.inkMuted },
-  bold: { ...font.bodySemi, color: "#fff" },
+  bold: { ...font.bodySemi, color: color.ink },
   filters: { flexDirection: "row", marginTop: 22, padding: 3, borderRadius: radius.control, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   filter: { flex: 1, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   filterOn: { backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
@@ -287,7 +287,7 @@ const s = StyleSheet.create({
   row: { padding: 12, gap: 8 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   rowHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
-  rowName: { ...font.bodySemi, fontSize: 14.5, color: "#fff" },
+  rowName: { ...font.bodySemi, fontSize: 14.5, color: color.ink },
   rowRfc: { ...type.caption },
   cellRow: { flexDirection: "row", gap: 6 },
   cell: { flex: 1, height: 32, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },

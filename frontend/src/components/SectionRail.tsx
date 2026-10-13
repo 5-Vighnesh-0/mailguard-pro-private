@@ -58,8 +58,8 @@ export default function SectionRail({ items }: { items: RailItem[] }) {
               aria-current={active === i ? "location" : undefined}
               className="group grid h-7 w-7 place-items-center rounded-full"
             >
-              <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-4 w-1.5 bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.55)]" : "h-1.5 w-1.5 bg-white/40 group-hover:bg-white/80"}`} />
-              <span aria-hidden className={`pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-void/80 px-2 py-0.5 font-mono text-[11px] text-ink-muted transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100`}>
+              <span className={`block rounded-full transition-all duration-300 ease-out-expo ${active === i ? "h-4 w-1.5 bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.55)]" : "h-1.5 w-1.5 bg-white/40 group-hover:scale-150 group-hover:bg-white/80"}`} />
+              <span aria-hidden className={`pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-void/80 px-2 py-0.5 font-mono text-[11px] text-ink-muted opacity-0 transition-[opacity,translate] duration-200 ease-out-expo translate-x-1 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100`}>
                 {it.label}
               </span>
             </button>

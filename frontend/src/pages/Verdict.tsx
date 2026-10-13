@@ -3,7 +3,7 @@ import { AlertTriangle, Braces, ChevronRight, Copy, FileSearch, FileWarning, Glo
 import { useEffect, useMemo, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import PageHero from "../components/PageHero";
-import { Badge, Bar, Card, CopyButton, Reveal, RiseText, Typewriter, useToast } from "../components/ui";
+import { Badge, Bar, Card, CopyButton, DoneIcon, Reveal, RiseText, Typewriter, useFlash, useToast } from "../components/ui";
 import heroPhoto from "../assets/pages/message.webp";
 import { looksLikeDomain } from "../lib/api";
 import { magnetic } from "../lib/stringTune";
@@ -159,6 +159,9 @@ export default function Verdict() {
   const { state } = useLocation() as { state: { result?: EmailVerdict } | null };
   const navigate = useNavigate();
   const push = useToast();
+  const [copied, flashCopied] = useFlash();
+  const [exported, flashExported] = useFlash();
+  const [saved, flashSaved] = useFlash();
   const v = state?.result;
   const calm = useReducedMotion();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -228,12 +231,23 @@ export default function Verdict() {
           </button>
           <button
             className="btn btn-secondary h-9 px-3.5 text-[13px]"
-            onClick={async () => (await copyText(summary)) && push("Summary copied")}
+            onClick={async () => {
+              if (await copyText(summary)) {
+                flashCopied();
+                push("Summary copied");
+              }
+            }}
           >
-            <Copy className="h-4 w-4" /> Copy summary
+            <DoneIcon done={copied}>
+              <Copy className="h-4 w-4" />
+            </DoneIcon>{" "}
+            Copy summary
           </button>
-          <button className="btn btn-secondary h-9 px-3.5 text-[13px]" onClick={() => downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2))}>
-            <Braces className="h-4 w-4" /> Export JSON
+          <button className="btn btn-secondary h-9 px-3.5 text-[13px]" onClick={() => (downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2)), flashExported())}>
+            <DoneIcon done={exported}>
+              <Braces className="h-4 w-4" />
+            </DoneIcon>{" "}
+            Export JSON
           </button>
         </div>
       </div>
@@ -314,6 +328,7 @@ export default function Verdict() {
               data-testid="auth-card"
               initial={{ opacity: 0, rotateY: 90 }}
               animate={{ opacity: 1, rotateY: 0 }}
+              style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
               transition={{ duration: 0.8, ease: EASE, delay: 0.3 + i * 0.12 }}
             >
               <Card hover className="flex h-full flex-col rounded-2xl p-6">
@@ -473,8 +488,11 @@ export default function Verdict() {
                 <Globe className="h-4 w-4" /> Scan {scanTarget}
               </Link>
             )}
-            <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2))}>
-              <Braces className="h-4 w-4" /> Download JSON
+            <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => (downloadFile("mailguard-verdict.json", JSON.stringify(v, null, 2)), flashSaved())}>
+              <DoneIcon done={saved}>
+                <Braces className="h-4 w-4" />
+              </DoneIcon>{" "}
+              Download JSON
             </button>
           </div>
         </Card>

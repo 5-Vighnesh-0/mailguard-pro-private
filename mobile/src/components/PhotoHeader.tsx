@@ -18,7 +18,7 @@ export const PHOTO = {
 export type Photo = (typeof PHOTO)[keyof typeof PHOTO];
 
 /** Scrim only where copy sits: the bottom of the frame, as on the website's phone layout. */
-export const BOTTOM_SCRIM = "linear-gradient(0deg, rgba(0,0,0,0.97) 0%, rgba(0,0,0,0.86) 45%, rgba(0,0,0,0.3) 100%)";
+export const BOTTOM_SCRIM = "linear-gradient(0deg, rgba(11,22,40,1) 0%, rgba(11,22,40,0.86) 40%, rgba(11,22,40,0.25) 100%)";
 
 /**
  * A full-bleed photo plane, cropped like object-fit: cover with `focus` (0 left .. 1 right)

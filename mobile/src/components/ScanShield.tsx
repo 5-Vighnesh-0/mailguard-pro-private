@@ -48,7 +48,7 @@ export function ScanShield() {
         pointerEvents="none"
         style={[
           s.glow,
-          gradient("radial-gradient(circle 150px at 50% 50%, rgba(47,107,255,0.26) 0%, rgba(47,107,255,0.06) 55%, rgba(47,107,255,0) 100%)"),
+          gradient("radial-gradient(circle 150px at 50% 50%, rgba(45,212,191,0.26) 0%, rgba(45,212,191,0.06) 55%, rgba(45,212,191,0) 100%)"),
           { opacity: reduce ? 0.8 : breathe.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) },
         ]}
       />
@@ -66,8 +66,8 @@ export function ScanShield() {
                 },
               ]}
             >
-              <View style={[s.glowLine, gradient("linear-gradient(90deg, rgba(122,162,255,0) 0%, rgba(122,162,255,0.35) 50%, rgba(122,162,255,0) 100%)")]} />
-              <View style={[s.line, gradient("linear-gradient(90deg, rgba(169,194,255,0) 0%, rgba(214,226,255,1) 50%, rgba(169,194,255,0) 100%)")]} />
+              <View style={[s.glowLine, gradient("linear-gradient(90deg, rgba(94,234,212,0) 0%, rgba(94,234,212,0.35) 50%, rgba(94,234,212,0) 100%)")]} />
+              <View style={[s.line, gradient("linear-gradient(90deg, rgba(153,246,228,0) 0%, rgba(204,251,241,1) 50%, rgba(153,246,228,0) 100%)")]} />
             </Animated.View>
           </View>
         )}

@@ -20,9 +20,9 @@ export default function TabStack({ segment }: { segment: keyof typeof ROOTS }) {
         // Translucent header over each screen's aurora (blurred on iOS), no seam
         headerTransparent: true,
         headerBlurEffect: "systemChromeMaterialDark",
-        headerStyle: { backgroundColor: "rgba(0,0,0,0.72)" },
+        headerStyle: { backgroundColor: "rgba(5,12,24,0.72)" },
         headerTintColor: color.accentSoft,
-        headerTitleStyle: { ...font.display, fontSize: 17, color: "#fff" },
+        headerTitleStyle: { ...font.display, fontSize: 17, color: color.ink },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: "minimal",
         contentStyle: { backgroundColor: color.void },

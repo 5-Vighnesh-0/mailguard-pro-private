@@ -19,7 +19,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import PageHero, { HERO_TITLE } from "../components/PageHero";
-import { Badge, Card, CopyButton, CountUp, Reveal, RiseText, Skeleton, Tilt, useToast } from "../components/ui";
+import { Badge, Card, CopyButton, CountUp, DoneIcon, Reveal, RiseText, Skeleton, Tilt, useToast, pillSpring, useFlash } from "../components/ui";
 import heroPhoto from "../assets/pages/compare.webp";
 import { ApiError, looksLikeDomain, normalizeDomain } from "../lib/api";
 import { copyText, dmarcTone, downloadFile, gradeTone, initials, toCsv, toneHex, toneText, type Tone } from "../lib/format";
@@ -185,7 +185,7 @@ function AddDomain({ onAdd, disabled }: { onAdd: (d: string) => void; disabled: 
           {err && <p className="mt-1 text-[11.5px] text-fail-ink">{err}</p>}
         </form>
       ) : (
-        <button onClick={() => setEditing(true)} className="flex items-center gap-3 text-[13px] text-ink-muted hover:text-white">
+        <button onClick={() => setEditing(true)} className="press flex items-center gap-3 text-[13px] text-ink-muted hover:text-white">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.06]">
             <Plus className="h-4 w-4" />
           </span>
@@ -243,12 +243,16 @@ export default function Compare() {
   const diffCount = allLoaded ? MATRIX.filter((m) => new Set(loaded.map((r) => cellMap[r.domain][m.key].text)).size > 1).length : 0;
   const failCount = allLoaded ? MATRIX.filter((m) => loaded.some((r) => cellMap[r.domain][m.key].ok === false)).length : 0;
 
-  const exportMatrix = () =>
+  const [exported, flashExported] = useFlash();
+  const [shared, flashShared] = useFlash();
+  const exportMatrix = () => {
+    flashExported();
     downloadFile(
       "mailguard-compare.csv",
       toCsv([["protocol", ...loaded.map((r) => r.domain)], ["score", ...loaded.map((r) => r.overall.overall_score)], ["grade", ...loaded.map((r) => r.overall.grade)], ...MATRIX.map((m) => [m.name, ...loaded.map((r) => cellMap[r.domain][m.key].text)])]),
       "text/csv",
     );
+  };
 
   const patchTarget = worst ?? (loaded.length === 1 ? loaded[0] : null);
   const patchLines = patchTarget?.recommendations.slice(0, 4) ?? [];
@@ -264,14 +268,25 @@ export default function Compare() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-secondary h-10 px-4 text-[13px]" disabled={!allLoaded} onClick={exportMatrix}>
-            <Download className="h-4 w-4" /> Export matrix
+            <DoneIcon done={exported}>
+              <Download className="h-4 w-4" />
+            </DoneIcon>{" "}
+            Export matrix
           </button>
           <button
             className="btn btn-primary h-10 px-4 text-[13px]"
             disabled={!domains.length}
-            onClick={async () => (await copyText(window.location.href)) && push("Comparison link copied")}
+            onClick={async () => {
+              if (await copyText(window.location.href)) {
+                flashShared();
+                push("Comparison link copied");
+              }
+            }}
           >
-            <Share2 className="h-4 w-4" /> Share link
+            <DoneIcon done={shared}>
+              <Share2 className="h-4 w-4" />
+            </DoneIcon>{" "}
+            Share link
           </button>
         </div>
       </PageHero>
@@ -298,7 +313,7 @@ export default function Compare() {
                   ) : !e?.error ? (
                     <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/10 border-t-violet-soft" />
                   ) : null}
-                  <button aria-label={`Remove ${d}`} onClick={() => setDomains(domains.filter((x) => x !== d))} className="rounded-md p-1 text-ink-dim hover:bg-white/5 hover:text-white">
+                  <button aria-label={`Remove ${d}`} onClick={() => setDomains(domains.filter((x) => x !== d))} className="press rounded-md p-1 text-ink-dim hover:bg-white/5 hover:text-white">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -317,14 +332,14 @@ export default function Compare() {
             <button
               key={p.label}
               onClick={() => setDomains(p.domains)}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-[12px] transition-colors ${on ? "border-violet/50 bg-violet/15 text-violet-soft" : "border-white/[0.06] bg-white/[0.03] text-ink-muted hover:text-white"}`}
+              className={`press rounded-lg border px-3 py-1.5 font-mono text-[12px] transition-colors ${on ? "border-violet/50 bg-violet/15 text-violet-soft" : "border-white/[0.06] bg-white/[0.03] text-ink-muted hover:text-white"}`}
             >
               {p.label} <span className="text-ink-dim">({p.domains.map((x) => x.split(".")[0]).join(" vs ")})</span>
             </button>
           );
         })}
         {domains.length > 0 && (
-          <button onClick={() => setDomains([])} className="ml-auto label-tech text-ink-dim hover:text-white">
+          <button onClick={() => setDomains([])} className="press ml-auto label-tech text-ink-dim hover:text-white">
             Clear all
           </button>
         )}
@@ -453,8 +468,8 @@ export default function Compare() {
                     ["fail", `Failures (${failCount})`],
                   ] as const
                 ).map(([k, label]) => (
-                  <button key={k} onClick={() => setFilter(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${filter === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                    {filter === k && <motion.span layoutId="matrix-filter" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                  <button key={k} onClick={() => setFilter(k)} className={`press relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${filter === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
+                    {filter === k && <motion.span layoutId="matrix-filter" className="seg-pill absolute inset-0 rounded-lg" transition={pillSpring} />}
                     <span className="relative">{label}</span>
                   </button>
                 ))}

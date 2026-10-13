@@ -9,18 +9,19 @@ import { openLearn } from "../lib/nav";
 import { color, font, gradeColor, gradient, isWeb, radius } from "../lib/theme";
 import type { ScanReport } from "../lib/types";
 import { DomainLogo } from "./DomainLogo";
+import { HelpTip } from "./HelpTip";
 import { Icon } from "./Icon";
 import { ShieldImpact, impactKind } from "./ShieldImpact";
 import { PrimaryButton, Tap } from "./ui";
 
 // The hero light follows the forgery outcome: blue when fakes are blocked, amber when they land in spam, red when they reach inboxes
-const LIGHT = { pass: "47,107,255", warn: "255,159,10", fail: "255,69,58" } as const;
+const LIGHT = { pass: "45,212,191", warn: "251,191,36", fail: "248,113,113" } as const;
 
 // Measured from the approved comp (624px wide = 390pt): 1 comp px = 0.625pt.
 const OUTCOME = {
-  pass: { fg: color.pass, bg: "rgba(52,199,89,0.12)", border: "rgba(52,199,89,0.28)", ios: "checkmark.circle", material: "check_circle" },
-  warn: { fg: color.warn, bg: "rgba(255,214,10,0.10)", border: "rgba(255,214,10,0.28)", ios: "exclamationmark.circle", material: "error" },
-  fail: { fg: color.fail, bg: "rgba(255,69,58,0.12)", border: "rgba(255,69,58,0.30)", ios: "xmark.circle", material: "cancel" },
+  pass: { fg: color.pass, bg: "rgba(74,222,128,0.12)", border: "rgba(74,222,128,0.28)", ios: "checkmark.circle", material: "check_circle" },
+  warn: { fg: color.warn, bg: "rgba(251,191,36,0.10)", border: "rgba(251,191,36,0.28)", ios: "exclamationmark.circle", material: "error" },
+  fail: { fg: color.fail, bg: "rgba(248,113,113,0.12)", border: "rgba(248,113,113,0.30)", ios: "xmark.circle", material: "cancel" },
 } as const;
 
 /** Top bar from the comp: round back button, domain pill with live dot, round share button. */
@@ -37,7 +38,7 @@ export function ReportNav({ domain, onShare, scrollY, score, grade }: { domain: 
       <Animated.View pointerEvents="none" style={[s.navEdge, { opacity: edge }]} />
     <View style={s.nav}>
       <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.round} accessibilityRole="button" accessibilityLabel="Back">
-        <Icon ios="chevron.left" material="arrow_back_ios_new" size={17} color="#fff" />
+        <Icon ios="chevron.left" material="arrow_back_ios_new" size={17} color={color.ink} />
       </Tap>
       <View style={s.domainPill}>
         <DomainLogo domain={domain} size={20} />
@@ -67,7 +68,7 @@ export function ReportNav({ domain, onShare, scrollY, score, grade }: { domain: 
         accessibilityRole="button"
         accessibilityLabel="Share report"
       >
-        <Icon ios="square.and.arrow.up" material="ios_share" size={16} color="#fff" />
+        <Icon ios="square.and.arrow.up" material="ios_share" size={16} color={color.ink} />
       </Tap>
     </View>
     </View>
@@ -83,7 +84,7 @@ export function ReportHero({ report, onFix, scrollY }: { report: ScanReport; onF
   const total = Math.round(gains.reduce((n, g) => n + g.gain, 0));
   const tone = OUTCOME[outcome.tone];
   // A shield that holds shines green; otherwise the light follows the forgery outcome
-  const light = impactKind(o.grade) === "deflect" ? "52,199,89" : LIGHT[outcome.tone];
+  const light = impactKind(o.grade) === "deflect" ? "74,222,128" : LIGHT[outcome.tone];
 
   // Signature motion: the shield rises into place and then floats; the score counts up.
   const [lift] = useState(() => new Animated.Value(0));
@@ -162,13 +163,19 @@ export function ReportHero({ report, onFix, scrollY }: { report: ScanReport; onF
       <Text style={s.score} accessibilityLabel={`Score ${o.overall_score} out of 100`}>
         {shown}
       </Text>
-      <Text style={s.scoreOf}>OUT OF 100</Text>
+      <View style={s.tipRow}>
+        <Text style={s.scoreOf}>SCORE OUT OF 100</Text>
+        <HelpTip topic="score" />
+      </View>
 
-      <View style={s.gradePill}>
-        <View style={[s.gradeDot, { backgroundColor: gradeColor(o.grade) }]} />
-        <Text style={s.gradeText}>
-          Grade {o.grade} · {posture.label}
-        </Text>
+      <View style={s.tipRow}>
+        <View style={s.gradePill}>
+          <View style={[s.gradeDot, { backgroundColor: gradeColor(o.grade) }]} />
+          <Text style={s.gradeText}>
+            Grade <Text style={{ color: gradeColor(o.grade), ...font.bodySemi }}>{o.grade}</Text> · {posture.label}
+          </Text>
+        </View>
+        <HelpTip topic="grade" />
       </View>
 
       <Text style={s.verdict}>
@@ -196,8 +203,8 @@ export function ReportHero({ report, onFix, scrollY }: { report: ScanReport; onF
       {/* The forged-email story (comp region attack-card) */}
       <View style={s.card}>
         <View style={s.cardHead}>
-          <Text style={s.cardTitle}>If someone pretends to be you</Text>
-          <Icon ios="checkmark.shield" material="verified_user" size={18} color={color.inkDim} />
+          <Text style={[s.cardTitle, { flex: 1 }]}>If someone pretends to be you</Text>
+          <HelpTip topic="forgery" />
         </View>
         <View style={s.mail}>
           <View style={s.mailHead}>
@@ -227,7 +234,10 @@ export function ReportHero({ report, onFix, scrollY }: { report: ScanReport; onF
       {gains.length > 0 ? (
         <>
           <View style={s.gapsHead}>
-            <Text style={s.gapsTitle}>Close the gaps</Text>
+            <View style={s.tipRow}>
+              <Text style={s.gapsTitle}>Close the gaps</Text>
+              <HelpTip topic="gaps" />
+            </View>
             <View style={s.badge}>
               <Text style={s.badgeText}>+{total} pts</Text>
             </View>
@@ -267,38 +277,39 @@ export function ReportHero({ report, onFix, scrollY }: { report: ScanReport; onF
 const s = StyleSheet.create({
   navBar: { paddingBottom: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line, backgroundColor: color.void },
   nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, width: "100%", maxWidth: 620, alignSelf: "center" },
-  round: { width: 33, height: 33, borderRadius: 16.5, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh },
-  domainPill: { flexDirection: "row", alignItems: "center", gap: 7, height: 34, maxWidth: 220, paddingLeft: 7, paddingRight: 14, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
-  domainText: { ...font.bodySemi, fontSize: 16.5, color: "#fff", letterSpacing: -0.2, flexShrink: 1 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  tipRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6 },
+  domainPill: { flexDirection: "row", alignItems: "center", gap: 7, height: 38, flexShrink: 1, maxWidth: 260, marginHorizontal: 10, paddingLeft: 7, paddingRight: 14, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
+  domainText: { ...font.bodySemi, fontSize: 16.5, color: color.ink, letterSpacing: -0.2, flexShrink: 1 },
   navEdge: { position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: color.lineStrong },
   navScoreSlot: { width: 58, height: 20, justifyContent: "center", alignItems: "flex-end" },
   navScore: { position: "absolute", right: 0, flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 8, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: color.lineStrong },
-  navScoreText: { ...font.bodySemi, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  navScoreText: { ...font.bodySemi, fontSize: 14, color: color.ink, fontVariant: ["tabular-nums"] },
   navGradeDot: { width: 5, height: 5, borderRadius: 3 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.pass },
 
   stage: { height: 192, marginTop: 0, alignItems: "center", justifyContent: "center" },
   glow: { position: "absolute", width: 360, height: 360, top: (192 - 360) / 2, left: "50%", marginLeft: -180 },
-  halo: { position: "absolute", width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: "rgba(122,162,255,0.14)" },
-  score: { ...font.display, fontSize: 96, lineHeight: 100, letterSpacing: -3.5, color: "#fff", textAlign: "center", fontVariant: ["tabular-nums"], marginTop: -6 },
-  scoreOf: { ...font.bodySemi, fontSize: 11.5, letterSpacing: 1.4, color: color.inkDim, textAlign: "center", marginTop: 6 },
-  gradePill: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 9, height: 29, paddingHorizontal: 14, marginTop: 14, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
+  halo: { position: "absolute", width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: "rgba(94,234,212,0.14)" },
+  score: { ...font.display, fontSize: 96, lineHeight: 100, letterSpacing: -3.5, color: color.ink, textAlign: "center", fontVariant: ["tabular-nums"], marginTop: -6 },
+  scoreOf: { ...font.bodySemi, fontSize: 11.5, letterSpacing: 1.4, color: color.inkDim, textAlign: "center" },
+  gradePill: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 9, minHeight: 32, paddingHorizontal: 14, marginTop: 8, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
   gradeDot: { width: 8, height: 8, borderRadius: 4 },
-  gradeText: { ...font.bodyMedium, fontSize: 14, color: "#fff" },
+  gradeText: { ...font.bodyMedium, fontSize: 14, color: color.ink },
   verdict: { ...font.body, fontSize: 15.5, lineHeight: 21, color: color.inkMuted, textAlign: "center", marginTop: 20, paddingHorizontal: 4 },
-  verdictBold: { ...font.bodySemi, color: "#fff" },
+  verdictBold: { ...font.bodySemi, color: color.ink },
   verdictAccent: { ...font.bodySemi, color: color.accentSoft },
 
   card: { marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
-  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  cardTitle: { ...font.bodySemi, fontSize: 17.5, color: "#fff", letterSpacing: -0.2 },
-  mail: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "#0a0b0e", borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  cardTitle: { ...font.bodySemi, fontSize: 17.5, color: color.ink, letterSpacing: -0.2 },
+  mail: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "#081221", borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   mailHead: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
-  mailLabel: { ...font.bodyMedium, fontSize: 13, color: "#fff" },
+  mailLabel: { ...font.bodyMedium, fontSize: 13, color: color.ink },
   mailMeta: { ...font.body, fontSize: 13, color: color.inkDim },
   mailLine: { fontSize: 13.5 },
   mailKey: { ...font.body, color: color.inkDim },
-  mailAddr: { ...font.mono, color: "#fff" },
+  mailAddr: { ...font.mono, color: color.ink },
   mailSubject: { ...font.body, color: color.inkDim },
   result: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36, paddingVertical: 8, marginTop: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1 },
   resultCopy: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8, rowGap: 2 },
@@ -306,14 +317,14 @@ const s = StyleSheet.create({
   resultDetail: { ...font.mono, fontSize: 12, opacity: 0.85 },
 
   gapsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 9 },
-  gapsTitle: { ...font.bodySemi, fontSize: 18, color: "#fff", letterSpacing: -0.4 },
-  badge: { height: 22, paddingHorizontal: 10, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(47,107,255,0.6)", backgroundColor: "rgba(47,107,255,0.14)" },
+  gapsTitle: { ...font.bodySemi, fontSize: 18, color: color.ink, letterSpacing: -0.4 },
+  badge: { height: 22, paddingHorizontal: 10, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(45,212,191,0.6)", backgroundColor: "rgba(45,212,191,0.14)" },
   badgeText: { ...font.bodySemi, fontSize: 13, color: color.accentSoft, fontVariant: ["tabular-nums"] },
   list: { borderRadius: 18, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingHorizontal: 14, paddingVertical: 11 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  iconTile: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(47,107,255,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(47,107,255,0.4)" },
-  rowTitle: { ...font.bodyMedium, fontSize: 15.5, color: "#fff" },
+  iconTile: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(45,212,191,0.4)" },
+  rowTitle: { ...font.bodyMedium, fontSize: 15.5, color: color.ink },
   rowProto: { ...font.bodyMedium, fontSize: 12, color: color.inkDim, marginTop: 2 },
   rowPts: { ...font.bodySemi, fontSize: 15, color: color.accentSoft, fontVariant: ["tabular-nums"] },
 });

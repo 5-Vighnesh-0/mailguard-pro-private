@@ -1,22 +1,33 @@
 import { Platform, type TextStyle, type ViewStyle } from "react-native";
 
-// Flagship palette (PRODUCT.md, 28 Sep 2026): true black, graphite surfaces,
-// one electric blue accent, system green/red for state.
+// Navy & teal (owner's brief, 13 Oct 2026): deep navy ground, near-white ink, one teal
+// accent; pass / warn / fail tuned to stay distinct on navy. Every text colour here
+// is at least 5:1 on `surfaceHigh`, the lightest ground (checked with the WCAG formula).
 export const color = {
-  void: "#000000",
-  surface: "#0f1115",
-  surfaceHigh: "#16191f",
-  line: "rgba(255,255,255,0.08)",
-  lineStrong: "rgba(255,255,255,0.12)",
-  ink: "#ffffff",
-  inkMuted: "#c7c7cc",
-  inkDim: "#8e8e93",
-  accent: "#2f6bff",
-  accentSoft: "#7aa2ff",
-  sky: "#64d2ff",
-  pass: "#34c759",
-  warn: "#ffd60a",
-  fail: "#ff453a",
+  void: "#0B1628",
+  /** inputs and inset code blocks: one step deeper than the ground */
+  deep: "#081221",
+  surface: "#11213A",
+  surfaceHigh: "#182C49",
+  line: "rgba(148,180,220,0.12)",
+  lineStrong: "rgba(148,180,220,0.22)",
+  ink: "#F2F6FB",
+  inkMuted: "#C2CFDF",
+  inkDim: "#93A6BF",
+  accent: "#2DD4BF",
+  accentSoft: "#5EEAD4",
+  /** text and icons on a teal fill (7.8:1) */
+  accentInk: "#042F2A",
+  sky: "#7DD3FC",
+  pass: "#4ADE80",
+  warn: "#FBBF24",
+  fail: "#F87171",
+};
+
+/** rgba() from a #rrggbb token, for tinted fills and borders. */
+export const alpha = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
 const system = Platform.select({ ios: "System", android: "sans-serif", default: "system-ui, -apple-system, Roboto, sans-serif" });
@@ -34,25 +45,27 @@ export const font = {
 } satisfies Record<string, TextStyle>;
 
 export const type = {
-  hero: { ...font.display, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: "#fff" },
-  title: { ...font.display, fontSize: 30, lineHeight: 35, letterSpacing: -0.6, color: "#fff" },
-  heading: { ...font.bodySemi, fontSize: 20, lineHeight: 25, letterSpacing: -0.3, color: "#fff" },
-  body: { ...font.body, fontSize: 16, lineHeight: 22, color: color.inkMuted },
-  small: { ...font.body, fontSize: 14, lineHeight: 19, color: color.inkMuted },
-  caption: { ...font.body, fontSize: 12.5, lineHeight: 16, color: color.inkDim },
+  hero: { ...font.display, fontSize: 38, lineHeight: 43, letterSpacing: -0.9, color: color.ink },
+  title: { ...font.display, fontSize: 30, lineHeight: 35, letterSpacing: -0.6, color: color.ink },
+  heading: { ...font.bodySemi, fontSize: 19, lineHeight: 24, letterSpacing: -0.3, color: color.ink },
+  body: { ...font.body, fontSize: 16, lineHeight: 23, color: color.inkMuted },
+  small: { ...font.body, fontSize: 14, lineHeight: 20, color: color.inkMuted },
+  caption: { ...font.body, fontSize: 12.5, lineHeight: 17, color: color.inkDim },
+  /** small upper-case label above a group (used sparingly) */
+  label: { ...font.bodySemi, fontSize: 11.5, lineHeight: 14, letterSpacing: 1.2, textTransform: "uppercase", color: color.inkDim },
   data: { ...font.mono, fontSize: 13, color: color.ink, fontVariant: ["tabular-nums"] },
 } satisfies Record<string, TextStyle>;
 
 export const radius = { card: 18, control: 12, pill: 999 };
 
 export const gradeColor = (grade: string) =>
-  ({ A: color.pass, B: color.accentSoft, C: color.warn, D: "#ff9f0a", F: color.fail })[grade] ?? color.inkDim;
+  ({ A: color.pass, B: color.accent, C: color.warn, D: "#FB923C", F: color.fail })[grade] ?? color.inkDim;
 
 export const severityColor = (s: string) =>
   ({ critical: color.fail, high: color.fail, medium: color.warn, low: color.sky })[s] ?? color.inkDim;
 
 export const toneColor = (tone: "pass" | "info" | "warn" | "fail" | "neutral") =>
-  ({ pass: color.pass, info: color.accentSoft, warn: color.warn, fail: color.fail, neutral: color.inkDim })[tone];
+  ({ pass: color.pass, info: color.accent, warn: color.warn, fail: color.fail, neutral: color.inkDim })[tone];
 
 export const isWeb = Platform.OS === "web";
 

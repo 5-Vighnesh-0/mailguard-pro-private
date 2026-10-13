@@ -40,7 +40,7 @@ export function AccountProfile({ user, verifySlot }: { user: Account; verifySlot
   return (
     <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {/* Header */}
-      <View style={[s.avatarRing, gradient("linear-gradient(135deg, #7aa2ff 0%, #2f6bff 55%, #64d2ff 100%)")]}>
+      <View style={[s.avatarRing, gradient("linear-gradient(135deg, #5eead4 0%, #2dd4bf 55%, #7dd3fc 100%)")]}>
         <View style={s.avatar}>
           <Text style={s.avatarText}>{initials(user)}</Text>
         </View>
@@ -136,7 +136,7 @@ function Row({ icon, label, value, valueColor, chevron, divider, onPress }: { ic
 function MethodIcon({ method }: { method: string }) {
   if (method === "google") return <GoogleMark size={17} />;
   if (method === "github") return <GitHubMark size={17} />;
-  if (method === "apple") return <Icon ios="apple.logo" material="smartphone" size={17} color="#fff" />;
+  if (method === "apple") return <Icon ios="apple.logo" material="smartphone" size={17} color={color.ink} />;
   return <Icon ios="key.fill" material="key" size={16} color={color.accentSoft} />;
 }
 
@@ -320,18 +320,18 @@ function AccountActions() {
 const s = StyleSheet.create({
   content: { width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: 20, paddingTop: 30, paddingBottom: 48 },
   avatarRing: { alignSelf: "center", width: 88, height: 88, borderRadius: 44, padding: 2.5, marginTop: 10 },
-  avatar: { flex: 1, borderRadius: 44, alignItems: "center", justifyContent: "center", backgroundColor: "#0b1020" },
-  avatarText: { ...font.display, fontSize: 32, letterSpacing: -0.5, color: "#fff" },
-  name: { ...font.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: "#fff", textAlign: "center", marginTop: 14 },
+  avatar: { flex: 1, borderRadius: 44, alignItems: "center", justifyContent: "center", backgroundColor: "#0a1526" },
+  avatarText: { ...font.display, fontSize: 32, letterSpacing: -0.5, color: color.ink },
+  name: { ...font.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: color.ink, textAlign: "center", marginTop: 14 },
   email: { ...font.body, fontSize: 14.5, color: color.inkDim, textAlign: "center", marginTop: 2 },
   badges: { flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 12, flexWrap: "wrap" },
   badge: { flexDirection: "row", alignItems: "center", gap: 5, height: 26, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
-  badgeOk: { backgroundColor: "rgba(52,199,89,0.12)" },
-  badgeWarn: { backgroundColor: "rgba(255,214,10,0.10)" },
+  badgeOk: { backgroundColor: "rgba(74,222,128,0.12)" },
+  badgeWarn: { backgroundColor: "rgba(251,191,36,0.10)" },
   badgeText: { ...font.bodySemi, fontSize: 12.5, color: color.inkMuted },
   stats: { flexDirection: "row", gap: 10, marginTop: 22 },
   stat: { flex: 1, paddingVertical: 14, paddingHorizontal: 14, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  statValue: { ...font.display, fontSize: 26, color: "#fff", fontVariant: ["tabular-nums"] },
+  statValue: { ...font.display, fontSize: 26, color: color.ink, fontVariant: ["tabular-nums"] },
   statLabel: { ...type.caption, marginTop: 2 },
   sectionTitle: { ...font.bodySemi, fontSize: 12, letterSpacing: 1, color: color.inkDim, marginBottom: 8, marginLeft: 4 },
   group: { borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, overflow: "hidden" },
@@ -339,11 +339,11 @@ const s = StyleSheet.create({
   rowPressed: { backgroundColor: "rgba(255,255,255,0.04)" },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   rowIcon: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.05)" },
-  rowLabel: { ...font.bodySemi, flex: 1, fontSize: 15.5, color: "#fff" },
+  rowLabel: { ...font.bodySemi, flex: 1, fontSize: 15.5, color: color.ink },
   rowValue: { ...font.body, maxWidth: "50%", fontSize: 14.5, color: color.inkDim },
   editor: { padding: 14 },
   editorLabel: { ...font.bodySemi, fontSize: 13, color: color.inkMuted, marginBottom: 8 },
-  input: { ...font.body, height: 48, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#0a0b0e", borderWidth: 1, borderColor: color.lineStrong, color: "#fff", fontSize: 16 },
+  input: { ...font.body, height: 48, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#081221", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
   error: { ...font.body, fontSize: 13, color: color.fail, marginTop: 8 },
   editorActions: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 12 },
   cancel: { ...font.bodySemi, fontSize: 15, color: color.inkDim, paddingHorizontal: 6 },

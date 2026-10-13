@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { GeneratedRecord } from "../../lib/types";
-import { Badge, Card, CopyButton, Reveal, SplitReveal } from "../ui";
+import { Badge, Card, CopyButton, Reveal, SplitReveal, pillSpring } from "../ui";
 
 /** How the record looks in a BIND zone file (long TXT split into quoted strings). */
 function zoneLine(r: GeneratedRecord, domain: string) {
@@ -34,8 +34,8 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
                 ["zone", "Zone file"],
               ] as const
             ).map(([k, label]) => (
-              <button key={k} onClick={() => setFormat(k)} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${format === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                {format === k && <motion.span layoutId="rec-format" className="seg-pill absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+              <button key={k} onClick={() => setFormat(k)} className={`press relative rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${format === k ? "text-white" : "text-ink-muted hover:text-white"}`}>
+                {format === k && <motion.span layoutId="rec-format" className="seg-pill absolute inset-0 rounded-lg" transition={pillSpring} />}
                 <span className="relative">{label}</span>
               </button>
             ))}

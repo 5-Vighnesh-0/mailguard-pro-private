@@ -26,7 +26,7 @@ function Row({ node, depth }: { node: SpfTreeNode; depth: number }) {
       >
         <span className="flex min-w-0 items-center gap-2">
           {hasKids ? (
-            <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-ink-dim transition-transform ${open ? "rotate-90" : ""}`} />
+            <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-ink-dim transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${open ? "rotate-90" : ""}`} />
           ) : (
             <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-ink-dim/60" />
           )}
@@ -48,7 +48,7 @@ function Row({ node, depth }: { node: SpfTreeNode; depth: number }) {
       </button>
       <AnimatePresence initial={false}>
         {open && hasKids && (
-          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
+          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }} transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
             {node.terms.map((t) => (
               <li key={t} className="grid grid-cols-[minmax(0,1fr)_120px_64px] items-center gap-3 px-2 py-1.5" style={{ paddingLeft: 8 + (depth + 1) * 20 }}>
                 <span className="flex min-w-0 items-center gap-2 font-mono text-[12px] text-warn">
@@ -87,7 +87,8 @@ export default function LookupTree({ tree }: { tree: SpfTreeNode }) {
           </span>
         )}
       </div>
-      <ul className="scrollbar-thin overflow-x-auto">
+      {/* rows keep a readable width and scroll sideways on phones instead of piling up */}
+      <ul className="scrollbar-thin overflow-x-auto [&>li]:min-w-[440px]">
         {tree.terms.map((t) => (
           <li key={t} className="flex items-center justify-between px-2 py-1.5 font-mono text-[12px] text-warn">
             <span>{t}</span>

@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
 import { ArrowUp, Menu, X, Zap } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import DomainSearch from "./DomainSearch";
 import Marquee from "./Marquee";
 import { Logo } from "./Logo";
 import { scrollToY, useLenis } from "./SmoothScroll";
+import { pillSpring } from "./ui";
 
 const NAV = [
   { to: "/", label: "Analyze", match: (p: string) => p === "/" || p.startsWith("/results") },
@@ -36,7 +37,7 @@ function QuickScan({ open, onClose }: { open: boolean; onClose: () => void }) {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 px-4 pt-[18vh] backdrop-blur-sm"
+          className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 px-4 pt-[18vh] backdrop-blur-sm supports-[height:1svh]:pt-[18svh]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -82,10 +83,28 @@ function BackToTop() {
   const lenis = useLenis();
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const onScroll = () => setShow(window.scrollY > window.innerHeight * 1.2);
+    // Phones have no free margin, so a resting button would sit on content (copy buttons, links):
+    // there it only appears while you scroll back up, and steps aside once scrolling stops.
+    const phone = window.matchMedia("(max-width: 639px)");
+    let lastY = window.scrollY;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const far = y > window.innerHeight * 1.2;
+      if (!phone.matches) setShow(far);
+      else {
+        setShow(far && y < lastY);
+        clearTimeout(idle);
+        idle = setTimeout(() => setShow(false), 1500);
+      }
+      lastY = y;
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      clearTimeout(idle);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
   return (
     <AnimatePresence>
@@ -99,7 +118,7 @@ function BackToTop() {
           whileHover={{ y: -3 }}
           whileTap={{ scale: 0.92 }}
           transition={{ type: "spring", stiffness: 380, damping: 26 }}
-          className="glass-overlay fixed bottom-6 right-6 z-40 print:hidden grid h-11 w-11 place-items-center rounded-full text-violet-soft hover:text-white"
+          className="glass-overlay fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 print:hidden grid h-11 w-11 place-items-center rounded-full text-violet-soft hover:text-white"
         >
           <ArrowUp className="h-[18px] w-[18px]" />
         </motion.button>
@@ -161,14 +180,14 @@ function Nav() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className={`relative rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${active ? "text-white" : "text-ink-muted hover:text-white"}`}
+                  className={`relative rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${active ? "text-white" : "nav-link text-ink-muted hover:text-white"}`}
                 >
                   {active && (
                     // One plate slides between items, carrying the signal tick under the label
                     <motion.span
                       layoutId="nav-pill"
                       className="absolute inset-0 rounded-lg border border-white/12 bg-white/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.1)]"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      transition={pillSpring}
                     >
                       <span className="absolute inset-x-3 -bottom-px h-[2px] rounded-full bg-signal shadow-[0_0_10px_rgb(212_255_63_/_0.7)]" />
                     </motion.span>
@@ -191,7 +210,19 @@ function Nav() {
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
             >
-              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {/* the two icons trade places with a quarter turn */}
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.span
+                  key={menuOpen ? "x" : "menu"}
+                  className="inline-flex"
+                  initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: 90, scale: 0.6, transition: { duration: 0.12 } }}
+                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                >
+                  {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                </motion.span>
+              </AnimatePresence>
             </button>
           </div>
         </div>
@@ -207,11 +238,12 @@ function Nav() {
               className="overflow-hidden lg:hidden"
             >
               <div className="flex flex-col gap-1 px-4 pb-4">
-                {NAV.map((item) => (
+                {NAV.map((item, i) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    className={`rounded-lg px-3 py-2.5 font-display text-[17px] font-bold ${item.match(pathname) ? "bg-white/[0.07] text-white" : "text-ink-muted"}`}
+                    style={{ "--i": i } as CSSProperties}
+                    className={`menu-item-in rounded-lg px-3 py-2.5 font-display text-[17px] font-bold ${item.match(pathname) ? "bg-white/[0.07] text-white" : "text-ink-muted"}`}
                   >
                     {item.label}
                   </NavLink>
@@ -257,12 +289,12 @@ function Footer() {
           <span className="label-tech text-ink-dim">Email authentication analyzer</span>
         </div>
         <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-dim" aria-label="Footer">
-          <Link className="hover:text-white" to="/learn">Learn</Link>
-          <Link className="hover:text-white" to="/benchmark">Benchmark</Link>
-          <Link className="hover:text-white" to="/docs">API</Link>
-          <Link className="hover:text-white" to="/privacy">Privacy</Link>
-          <Link className="hover:text-white" to="/terms">Terms</Link>
-          <a className="hover:text-white" href="https://www.rfc-editor.org/rfc/rfc7489" target="_blank" rel="noreferrer">RFC 7489</a>
+          <Link className="link-draw hover:text-white" to="/learn">Learn</Link>
+          <Link className="link-draw hover:text-white" to="/benchmark">Benchmark</Link>
+          <Link className="link-draw hover:text-white" to="/docs">API</Link>
+          <Link className="link-draw hover:text-white" to="/privacy">Privacy</Link>
+          <Link className="link-draw hover:text-white" to="/terms">Terms</Link>
+          <a className="link-draw hover:text-white" href="https://www.rfc-editor.org/rfc/rfc7489" target="_blank" rel="noreferrer">RFC 7489</a>
         </nav>
         <p className="text-[12px] text-ink-dim">
           © {new Date().getFullYear()} MailGuard Pro · Reads public DNS only

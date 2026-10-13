@@ -138,7 +138,7 @@ export function FixRecords({ report }: { report: ScanReport }) {
       <PrimaryButton
         label="Send all to your developer"
         onPress={() => Share.share({ message: handoffText(report), title: `Email security fixes for ${report.domain}` }).catch(() => {})}
-        icon={<Icon ios="paperplane.fill" material="send" size={15} color="#fff" />}
+        icon={<Icon ios="paperplane.fill" material="send" size={15} color={color.ink} />}
         style={{ marginTop: 6 }}
       />
     </View>
@@ -149,10 +149,10 @@ const s = StyleSheet.create({
   lead: { ...font.body, fontSize: 14, lineHeight: 19, color: color.inkDim, marginBottom: 12 },
   card: { marginBottom: 12, padding: 16, borderRadius: 18, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  title: { ...font.bodySemi, fontSize: 17, color: "#fff" },
+  title: { ...font.bodySemi, fontSize: 17, color: color.ink },
   tag: { height: 22, paddingHorizontal: 9, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1 },
-  tagNew: { backgroundColor: "rgba(47,107,255,0.14)", borderColor: "rgba(47,107,255,0.5)" },
-  tagUpdate: { backgroundColor: "rgba(255,214,10,0.10)", borderColor: "rgba(255,214,10,0.4)" },
+  tagNew: { backgroundColor: "rgba(45,212,191,0.14)", borderColor: "rgba(45,212,191,0.5)" },
+  tagUpdate: { backgroundColor: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.4)" },
   tagText: { ...font.bodySemi, fontSize: 12 },
   rows: { marginHorizontal: -16, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
@@ -160,7 +160,7 @@ const s = StyleSheet.create({
   rowLabel: { ...font.bodyMedium, fontSize: 12, color: color.inkDim, marginBottom: 4 },
   copy: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 1 },
   copyText: { ...font.bodySemi, fontSize: 12, color: color.accentSoft },
-  rowValue: { ...font.mono, fontSize: 12.5, lineHeight: 18, color: "#fff" },
+  rowValue: { ...font.mono, fontSize: 12.5, lineHeight: 18, color: color.ink },
   current: { ...font.mono, fontSize: 11.5, lineHeight: 16, color: color.inkMuted, marginTop: 2, marginBottom: 4 },
   note: { flexDirection: "row", gap: 10, marginTop: 6 },
   bullet: { width: 4, height: 4, borderRadius: 2, backgroundColor: color.accentSoft, marginTop: 8 },

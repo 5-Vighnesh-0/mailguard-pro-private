@@ -88,7 +88,7 @@ export default function LearnDetail() {
           <View style={s.card}>
             {p.table.rows.map((row, i) => (
               <View key={i} style={[{ paddingVertical: 10 }, i > 0 && s.divider]}>
-                <Text style={{ color: "#fff", ...font.monoBold }}>
+                <Text style={{ color: color.ink, ...font.monoBold }}>
                   {row[0]} <Text style={{ color: color.inkDim, ...font.mono }}>· {row[1]}</Text>
                 </Text>
                 {row.slice(2).map((cell, j) => (
@@ -155,11 +155,11 @@ export default function LearnDetail() {
 const s = StyleSheet.create({
   content: { width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, paddingBottom: 48 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  pill: { color: color.accentSoft, fontSize: 11, ...font.mono, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.35)", overflow: "hidden" },
+  pill: { color: color.accentSoft, fontSize: 11, ...font.mono, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.35)", overflow: "hidden" },
   name: { ...type.title, marginTop: 16 },
   tagline: { ...font.displayMedium, fontSize: 17, lineHeight: 23, color: color.accentSoft, marginTop: 10, marginBottom: 6 },
   body: { ...type.body, marginTop: 12 },
-  analogy: { marginTop: 18, padding: 16, paddingTop: 4, borderRadius: radius.card, backgroundColor: "rgba(47,107,255,0.08)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.25)" },
+  analogy: { marginTop: 18, padding: 16, paddingTop: 4, borderRadius: radius.card, backgroundColor: "rgba(45,212,191,0.08)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.25)" },
   card: { padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   factRow: { flexDirection: "row", justifyContent: "space-between", gap: 16, paddingVertical: 9 },
@@ -173,12 +173,12 @@ const s = StyleSheet.create({
   outcome: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
   dot: { width: 7, height: 7, borderRadius: 4 },
   level: { ...font.bodySemi, fontSize: 12, textTransform: "capitalize" },
-  mistakeTitle: { ...font.display, fontSize: 17, lineHeight: 22, color: "#fff", marginTop: 6 },
+  mistakeTitle: { ...font.display, fontSize: 17, lineHeight: 22, color: color.ink, marginTop: 6 },
   checkRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 10 },
   checkNum: { color: color.accentSoft, ...font.mono, fontSize: 13, width: 16 },
-  example: { padding: 14, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: color.line },
+  example: { padding: 14, borderRadius: 12, backgroundColor: "rgba(5,12,24,0.45)", borderWidth: 1, borderColor: color.line },
   exampleCode: { color: color.pass, ...font.mono, fontSize: 12.5, lineHeight: 18 },
   copy: { ...font.bodySemi, fontSize: 12, color: color.accentSoft, marginTop: 8, alignSelf: "flex-end" },
-  rfcButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, marginTop: 28, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.4)", backgroundColor: "rgba(47,107,255,0.08)" },
+  rfcButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, marginTop: 28, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.4)", backgroundColor: "rgba(45,212,191,0.08)" },
   rfcText: { ...font.bodySemi, fontSize: 15, color: color.accentSoft },
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { cleanDomain } from "../lib/api";
@@ -11,7 +11,7 @@ import { PRIMARY_GRADIENT, Tap } from "./ui";
  * border (same design as the website's search bar). The light is a rotating
  * square with two coloured wedges, clipped so only a 1.5px ring shows.
  */
-export function SearchCapsule({ onSubmit, autoFocus }: { onSubmit: (domain: string) => void; autoFocus?: boolean }) {
+export function SearchCapsule({ onSubmit, autoFocus, inputRef }: { onSubmit: (domain: string) => void; autoFocus?: boolean; inputRef?: RefObject<TextInput | null> }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -48,7 +48,7 @@ export function SearchCapsule({ onSubmit, autoFocus }: { onSubmit: (domain: stri
 
   return (
     <View>
-      <View style={[s.shell, error && { backgroundColor: "rgba(255,69,58,0.5)" }]} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      <View style={[s.shell, error && { backgroundColor: "rgba(248,113,113,0.5)" }]} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         {side > 0 && !error && (
           <Animated.View
             pointerEvents="none"
@@ -61,6 +61,7 @@ export function SearchCapsule({ onSubmit, autoFocus }: { onSubmit: (domain: stri
         <View style={s.inner}>
           <Icon ios="globe" material="language" size={18} color={color.accentSoft} />
           <TextInput
+            ref={inputRef}
             value={value}
             onChangeText={(t) => {
               setValue(t);
@@ -80,13 +81,13 @@ export function SearchCapsule({ onSubmit, autoFocus }: { onSubmit: (domain: stri
             accessibilityLabel="Domain to analyze"
           />
           {!!value && (
-            <Pressable onPress={() => setValue("")} hitSlop={10} accessibilityLabel="Clear">
+            <Pressable onPress={() => setValue("")} hitSlop={14} accessibilityRole="button" accessibilityLabel="Clear">
               <Icon ios="xmark.circle.fill" material="close" size={16} color={color.inkDim} />
             </Pressable>
           )}
           <Tap onPress={submit} style={s.button} accessibilityRole="button" accessibilityLabel="Analyze domain">
             <Text style={s.buttonText}>Analyze</Text>
-            <Icon ios="arrow.right" material="arrow_forward" size={15} color="#fff" />
+            <Icon ios="arrow.right" material="arrow_forward" size={15} color={color.accentInk} />
           </Tap>
         </View>
       </View>
@@ -106,20 +107,20 @@ const s = StyleSheet.create({
     borderRadius: 18,
     padding: 1.5,
     overflow: "hidden",
-    backgroundColor: "rgba(255,255,255,0.1)",
-    shadowColor: color.accent,
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
+    backgroundColor: "rgba(148,180,220,0.16)",
+    shadowColor: "#020814",
+    shadowOpacity: 0.55,
+    shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
   // Top-right quarter of the rotating square: sweeps the border as it turns
   wedge: { position: "absolute", left: "50%", top: 0, width: "50%", height: "50%", transformOrigin: "0% 100%" },
-  inner: { flexDirection: "row", alignItems: "center", gap: 10, height: 60, paddingLeft: 14, paddingRight: 6, borderRadius: 16.5, backgroundColor: "#0a0b0e" },
+  inner: { flexDirection: "row", alignItems: "center", gap: 10, height: 60, paddingLeft: 14, paddingRight: 6, borderRadius: 16.5, backgroundColor: color.deep },
   // minWidth 0: without it a web TextInput keeps its intrinsic width and pushes the button out
-  input: { flex: 1, minWidth: 0, height: "100%", color: "#fff", fontSize: 16, ...font.mono },
+  input: { flex: 1, minWidth: 0, height: "100%", color: color.ink, fontSize: 16, ...font.mono },
   button: { flexDirection: "row", alignItems: "center", gap: 6, height: 48, paddingHorizontal: 16, borderRadius: 12, backgroundColor: color.accent, ...gradient(PRIMARY_GRADIENT) },
-  buttonText: { color: "#fff", fontSize: 15, ...font.bodySemi },
+  buttonText: { color: color.accentInk, fontSize: 15, ...font.bodySemi },
   error: { color: color.fail, fontSize: 13, ...font.body, marginTop: 10 },
-  preview: { color: color.inkDim, fontSize: 13, ...font.body, marginTop: 10 },
+  preview: { color: color.inkMuted, fontSize: 13, ...font.body, marginTop: 10 },
 });

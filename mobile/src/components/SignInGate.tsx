@@ -11,7 +11,7 @@ const SHIELD = require("../../assets/plates/hero-shield.png");
 const PERKS: { ios: SFSymbol; material: AndroidSymbol; text: string }[] = [
   { ios: "infinity", material: "all_inclusive", text: "Unlimited domain scans" },
   { ios: "square.split.2x1", material: "compare", text: "Compare domains side by side" },
-  { ios: "envelope.badge.shield.half.filled", material: "mark_email_unread", text: "Check suspicious emails" },
+  { ios: "doc.text.magnifyingglass", material: "find_in_page", text: "Check suspicious emails" },
   { ios: "bell.badge", material: "notifications_active", text: "Alerts when a domain’s setup changes" },
   { ios: "icloud", material: "cloud", text: "History on every device" },
 ];
@@ -29,7 +29,7 @@ export function SignInGate({ title, body, onDismiss, photo }: { title: string; b
         </View>
       )}
     <View style={s.wrap}>
-      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 180px at 50% 50%, rgba(47,107,255,0.30) 0%, rgba(47,107,255,0.08) 55%, rgba(47,107,255,0) 100%)")]} />
+      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 180px at 50% 50%, rgba(45,212,191,0.30) 0%, rgba(45,212,191,0.08) 55%, rgba(45,212,191,0) 100%)")]} />
       <Image source={SHIELD} style={s.shield} resizeMode="contain" accessible={false} />
       <Text style={s.title}>{title}</Text>
       <Text style={s.body}>{body}</Text>
@@ -57,7 +57,7 @@ const s = StyleSheet.create({
   wrap: { flex: 1, width: "100%", maxWidth: 440, alignSelf: "center", alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingVertical: 32 },
   glow: { position: "absolute", width: 420, height: 420, top: -40, left: "50%", marginLeft: -210 },
   shield: { width: 104, height: 104 },
-  title: { ...font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, color: "#fff", textAlign: "center", marginTop: 10 },
+  title: { ...font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, color: color.ink, textAlign: "center", marginTop: 10 },
   body: { ...type.small, textAlign: "center", marginTop: 8 },
   perks: { alignSelf: "stretch", marginTop: 22, gap: 12, paddingHorizontal: 6 },
   perk: { flexDirection: "row", alignItems: "center", gap: 12 },

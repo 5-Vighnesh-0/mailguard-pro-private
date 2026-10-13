@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import PageHero, { HERO_TITLE } from "../components/PageHero";
 import SectionRail from "../components/SectionRail";
-import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal, Tilt } from "../components/ui";
+import { Badge, Card, CopyButton, Reveal, RiseText, SplitReveal, Tilt, pillSpring } from "../components/ui";
 import heroPhoto from "../assets/pages/learn.webp";
 import { PROTOCOLS, type Protocol, type TokenKind } from "../data/protocols";
 import { toneText, type Tone } from "../lib/format";
@@ -195,9 +195,9 @@ export default function Learn() {
             <button
               key={p.id}
               onClick={() => select(p.id)}
-              className={`relative shrink-0 rounded-lg px-3 py-2 font-mono text-[11.5px] tracking-wide ${p.id === protocol.id ? "font-semibold text-signal-ink" : "text-ink-muted hover:text-white"}`}
+              className={`press relative shrink-0 rounded-lg px-3 py-2 font-mono text-[11.5px] tracking-wide ${p.id === protocol.id ? "font-semibold text-signal-ink" : "text-ink-muted hover:text-white"}`}
             >
-              {p.id === protocol.id && <motion.span layoutId="learn-chip" className="absolute inset-0 rounded-lg bg-signal shadow-[0_6px_18px_-8px_rgb(212_255_63_/_0.7)]" transition={{ type: "spring", stiffness: 450, damping: 34 }} />}
+              {p.id === protocol.id && <motion.span layoutId="learn-chip" className="absolute inset-0 rounded-lg bg-signal shadow-[0_6px_18px_-8px_rgb(212_255_63_/_0.7)]" transition={pillSpring} />}
               <span className="relative">{p.short.split(" ")[0]}</span>
             </button>
           ))}
@@ -217,8 +217,8 @@ export default function Learn() {
                 const on = p.id === protocol.id;
                 return (
                   <Tilt key={p.id} max={4}>
-                  <button onClick={() => select(p.id)} className={`relative flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ${on ? "" : "hover:bg-white/[0.03]"}`}>
-                    {on && <motion.span layoutId="learn-index" className="absolute inset-0 rounded-xl border border-violet/30 bg-violet/10" transition={{ type: "spring", stiffness: 420, damping: 27 }} />}
+                  <button onClick={() => select(p.id)} className={`press relative flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ${on ? "" : "hover:bg-white/[0.03]"}`}>
+                    {on && <motion.span layoutId="learn-index" className="absolute inset-0 rounded-xl border border-violet/30 bg-violet/10" transition={pillSpring} />}
                     {on && <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-violet-soft" />}
                     <span className="relative min-w-0">
                       <span className="block font-display text-[15px] font-semibold text-white">{p.short}</span>
@@ -253,7 +253,7 @@ export default function Learn() {
             animate="show"
             exit="leave"
             transition={{ duration: reduce ? 0.01 : 0.42, ease: EASE }}
-            style={{ transformPerspective: 1600 }}
+            style={{ transformPerspective: 1600, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
             className="flex min-w-0 flex-col gap-6"
           >
             <Card id="learn-overview" className="rounded-2xl p-5 sm:p-8">
@@ -429,7 +429,7 @@ export default function Learn() {
               {allDone && !reduce && <motion.span key="glint" aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" initial={{ left: "-35%" }} animate={{ left: "110%" }} transition={{ duration: 1, ease: EASE }} />}
               {protocol.checklist.map((item, i) => (
                 <li key={item}>
-                  <button onClick={() => toggle(i)} className="flex w-full items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-[12.5px] hover:bg-white/[0.03]">
+                  <button onClick={() => toggle(i)} className="press flex w-full items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-[12.5px] hover:bg-white/[0.03]">
                     {done[i] ? (
                       <motion.span key="tick" className="mt-0.5 shrink-0" initial={{ scale: 0.3, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 11 }}>
                         <CheckSquare className="h-4 w-4 text-violet-soft" />

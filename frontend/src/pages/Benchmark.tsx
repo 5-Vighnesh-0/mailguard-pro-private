@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowRight, ArrowUpDown, BarChart3, Braces, Download, Fl
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import PageHero, { HERO_TITLE } from "../components/PageHero";
-import { Badge, Bar, Card, CountUp, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, Tilt, stagger } from "../components/ui";
+import { Badge, Bar, Card, CountUp, DoneIcon, ErrorPanel, Reveal, RiseText, Skeleton, SplitReveal, Tilt, stagger, pillSpring, useFlash } from "../components/ui";
 import heroPhoto from "../assets/pages/benchmark.webp";
 import { api, ApiError } from "../lib/api";
 import { dmarcTone, downloadFile, gradeTone, initials, scoreTone, timeAgo, toCsv, toneText } from "../lib/format";
@@ -87,8 +87,11 @@ export default function Benchmark() {
     });
   }, [rows, q, dmarc, grade, ceilingOnly, sort]);
 
+  const [csvDone, flashCsv] = useFlash();
+  const [jsonDone, flashJson] = useFlash();
   const exportCsv = () => {
     if (!data) return;
+    flashCsv();
     downloadFile(
       "mailguard-benchmark.csv",
       toCsv([
@@ -161,7 +164,10 @@ export default function Benchmark() {
             </span>
           )}
           <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={exportCsv} disabled={!data}>
-            <Download className="h-4 w-4" /> Export CSV
+            <DoneIcon done={csvDone}>
+              <Download className="h-4 w-4" />
+            </DoneIcon>{" "}
+            Export CSV
           </button>
         </div>
       </PageHero>
@@ -304,8 +310,8 @@ export default function Benchmark() {
                 <div className="flex items-center gap-1 rounded-lg border border-white/[0.06] bg-black/25 p-1">
                   <span className="px-2 label-tech text-ink-dim">DMARC</span>
                   {(["all", "reject", "quarantine", "none"] as DmarcFilter[]).map((f) => (
-                    <button key={f} onClick={() => setDmarc(f)} className={`relative rounded-md px-2.5 py-1 text-[12.5px] capitalize ${dmarc === f ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                      {dmarc === f && <motion.span layoutId="dmarc-filter" className="seg-pill absolute inset-0 rounded-md" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                    <button key={f} onClick={() => setDmarc(f)} className={`press relative rounded-md px-2.5 py-1 text-[12.5px] capitalize ${dmarc === f ? "text-white" : "text-ink-muted hover:text-white"}`}>
+                      {dmarc === f && <motion.span layoutId="dmarc-filter" className="seg-pill absolute inset-0 rounded-md" transition={pillSpring} />}
                       <span className="relative">{f}</span>
                     </button>
                   ))}
@@ -313,8 +319,8 @@ export default function Benchmark() {
                 <div className="flex items-center gap-1 rounded-lg border border-white/[0.06] bg-black/25 p-1">
                   <span className="px-2 label-tech text-ink-dim">Grade</span>
                   {(["all", ...GRADES] as const).map((g) => (
-                    <button key={g} onClick={() => setGrade(g)} className={`relative rounded-md px-2.5 py-1 text-[12.5px] capitalize ${grade === g ? "text-white" : "text-ink-muted hover:text-white"}`}>
-                      {grade === g && <motion.span layoutId="grade-filter" className="seg-pill absolute inset-0 rounded-md" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                    <button key={g} onClick={() => setGrade(g)} className={`press relative rounded-md px-2.5 py-1 text-[12.5px] capitalize ${grade === g ? "text-white" : "text-ink-muted hover:text-white"}`}>
+                      {grade === g && <motion.span layoutId="grade-filter" className="seg-pill absolute inset-0 rounded-md" transition={pillSpring} />}
                       <span className="relative">{g}</span>
                     </button>
                   ))}
@@ -322,7 +328,7 @@ export default function Benchmark() {
                 <button
                   onClick={() => setCeilingOnly((v) => !v)}
                   aria-pressed={ceilingOnly}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px] transition-colors ${ceilingOnly ? "border-fail/40 bg-fail/10 text-fail-ink" : "border-white/[0.06] bg-black/25 text-ink-muted hover:text-white"}`}
+                  className={`press flex items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px] transition-colors ${ceilingOnly ? "border-fail/40 bg-fail/10 text-fail-ink" : "border-white/[0.06] bg-black/25 text-ink-muted hover:text-white"}`}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-fail-ink" /> SPF at 10/10 only
                 </button>
@@ -339,14 +345,14 @@ export default function Benchmark() {
                     <tr className="label-tech text-ink-dim">
                       <th className="px-5 py-4 font-medium"># Domain</th>
                       <th className="px-4 py-4 font-medium">
-                        <button onClick={() => toggleSort("score")} className="inline-flex items-center gap-1 hover:text-white">
+                        <button onClick={() => toggleSort("score")} className="press inline-flex items-center gap-1 hover:text-white">
                           Score <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
                       <th className="px-4 py-4 font-medium">Grade</th>
                       <th className="px-4 py-4 font-medium">DMARC</th>
                       <th className="px-4 py-4 font-medium">
-                        <button onClick={() => toggleSort("lookups")} className="inline-flex items-center gap-1 hover:text-white">
+                        <button onClick={() => toggleSort("lookups")} className="press inline-flex items-center gap-1 hover:text-white">
                           SPF lookups <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
@@ -497,8 +503,11 @@ export default function Benchmark() {
   "domains": [ … ]
 }`}
                 </pre>
-                <button onClick={() => downloadFile("mailguard-benchmark.json", JSON.stringify(data, null, 2))} className="btn btn-primary mt-4 h-10 text-[13px]">
-                  <Braces className="h-4 w-4" /> Download JSON
+                <button onClick={() => (downloadFile("mailguard-benchmark.json", JSON.stringify(data, null, 2)), flashJson())} className="btn btn-primary mt-4 h-10 text-[13px]">
+                  <DoneIcon done={jsonDone}>
+                    <Braces className="h-4 w-4" />
+                  </DoneIcon>{" "}
+                  Download JSON
                 </button>
                 <Link to="/docs" className="btn btn-secondary mt-2 h-9 text-[12.5px]">
                   API documentation →

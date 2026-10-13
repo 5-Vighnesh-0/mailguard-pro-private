@@ -4,7 +4,7 @@ import { Animated, LayoutAnimation, Pressable, StyleSheet, Text, View } from "re
 import { Aurora } from "../../../components/Aurora";
 import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
 import { Reveal } from "../../../components/Reveal";
-import { Tap } from "../../../components/ui";
+import { SecondaryButton, Tap } from "../../../components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DomainLogo } from "../../../components/DomainLogo";
 import { GradeChip } from "../../../components/GradeChip";
@@ -60,7 +60,9 @@ export default function History() {
           list ? (
             <View style={s.empty}>
               <Icon ios="clock" material="history" size={32} color={color.inkDim} />
-              <Text style={s.emptyText}>No scans yet. Analyze a domain from the Scan tab and it will show up here.</Text>
+              <Text style={s.emptyTitle}>No scans yet</Text>
+              <Text style={s.emptyText}>Every domain you check shows up here, so you can reopen its report or see if it improved.</Text>
+              <SecondaryButton label="Scan your first domain" onPress={() => router.navigate("/")} style={{ marginTop: 8 }} />
             </View>
           ) : null
         }
@@ -68,8 +70,10 @@ export default function History() {
           <Reveal index={index}>
             <Tap onPress={() => openReport(item.domain)} style={s.row} accessibilityRole="button">
               <DomainLogo domain={item.domain} size={40} />
-              <View style={{ flex: 1 }}>
-                <Text style={s.domain}>{item.domain}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.domain} numberOfLines={1}>
+                  {item.domain}
+                </Text>
                 <Text style={s.meta}>
                   {item.score}/100 · {new Date(item.at * 1000).toLocaleDateString()}
                 </Text>
@@ -99,11 +103,12 @@ export default function History() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
-  banner: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", marginBottom: 14, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: "rgba(47,107,255,0.10)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.35)" },
-  bannerText: { ...font.bodySemi, flex: 1, fontSize: 14, color: "#fff" },
+  banner: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", marginBottom: 14, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.10)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.35)" },
+  bannerText: { ...font.bodySemi, flex: 1, fontSize: 14, color: color.ink },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  domain: { ...font.mono, fontSize: 15.5, color: "#fff" },
+  domain: { ...font.mono, fontSize: 15.5, color: color.ink },
   meta: { ...type.caption, marginTop: 3 },
   empty: { alignItems: "center", gap: 12, paddingTop: 60, paddingHorizontal: 20 },
-  emptyText: { ...type.small, textAlign: "center" },
+  emptyTitle: { ...type.heading },
+  emptyText: { ...type.small, textAlign: "center", maxWidth: 320 },
 });

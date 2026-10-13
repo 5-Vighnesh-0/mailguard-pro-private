@@ -100,7 +100,7 @@ export default function MessageCheck() {
           </button>
           <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
             <HelpCircle className="h-4 w-4 text-violet-soft" /> How do I get raw headers?
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${helpOpen ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${helpOpen ? "rotate-180" : ""}`} />
           </button>
         </div>
       </PageHero>
@@ -110,7 +110,7 @@ export default function MessageCheck() {
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            exit={{ height: 0, opacity: 0, transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             className="overflow-hidden"
           >
@@ -218,7 +218,7 @@ export default function MessageCheck() {
                 e.target.value = "";
               }}
             />
-            <button onClick={analyze} disabled={busy} {...magnetic} className="btn btn-primary btn-magnetic h-[52px] px-7 text-[15px]">
+            <button onClick={analyze} disabled={busy} aria-busy={busy} {...magnetic} className="btn btn-primary btn-magnetic h-[52px] px-7 text-[15px]">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
               {busy ? "Analyzing…" : "Analyze message"}
               {!busy && <ArrowRight className="h-4 w-4" />}

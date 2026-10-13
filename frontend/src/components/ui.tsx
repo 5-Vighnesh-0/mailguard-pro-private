@@ -1,4 +1,4 @@
-import { animate, motion, useInView, useMotionTemplate, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { animate, AnimatePresence, motion, useInView, useMotionTemplate, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { Check, Copy } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { copyText, toneClasses, toneHex, type Tone } from "../lib/format";
@@ -18,6 +18,42 @@ export const btn = {
   ghost: "btn btn-ghost",
   danger: "btn btn-danger",
 } as const;
+
+/** Shared spring for sliding indicators (segmented pills, nav, chips): quick, with a hint of overshoot. */
+export const pillSpring = { type: "spring", stiffness: 520, damping: 32, mass: 0.8 } as const;
+
+/** True for `ms` after flash() is called: drives a button's brief success state. */
+export function useFlash(ms = 1500): [boolean, () => void] {
+  const [on, setOn] = useState(false);
+  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const flash = useCallback(() => {
+    setOn(true);
+    clearTimeout(t.current);
+    t.current = setTimeout(() => setOn(false), ms);
+  }, [ms]);
+  return [on, flash];
+}
+
+/** A button icon that morphs into a check while `done` (copy, share, export confirmations). */
+export function DoneIcon({ done, children, className = "h-4 w-4" }: { done: boolean; children: ReactNode; className?: string }) {
+  return (
+    <span className="inline-grid place-items-center" aria-hidden>
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span
+          key={done ? "done" : "idle"}
+          className="inline-flex"
+          initial={{ scale: 0.4, opacity: 0, rotate: done ? -35 : 0 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          exit={{ scale: 0.5, opacity: 0, transition: { duration: 0.1 } }}
+          transition={{ type: "spring", stiffness: 520, damping: 16 }}
+        >
+          {done ? <Check className={className} /> : children}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
 
 /* ---------- Badge ---------- */
 
@@ -213,7 +249,8 @@ export function RiseText({ text, parts, by = "word", flip = false }: { text?: st
       <motion.span
         key={key}
         className="rise-piece inline-block"
-        style={{ "--i": i, transformOrigin: flip ? "50% 100%" : "0 100%", transformPerspective: flip ? 600 : undefined } as CSSProperties}
+        // Safari draws a letter's mirrored back mid-flip (and can leave it garbled) unless the back face is hidden
+        style={{ "--i": i, transformOrigin: flip ? "50% 100%" : "0 100%", transformPerspective: flip ? 600 : undefined, ...(flip ? { backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" } : null) } as CSSProperties}
         initial={v.hidden}
         animate={v.shown}
         transition={{ duration: v.duration, delay: 0.12 + i * step, ease: v.ease, opacity: { duration: 0.45, delay: 0.12 + i * step } }}
@@ -371,6 +408,7 @@ export function ScoreRing({
   size = 200,
   stroke = 14,
   tone,
+  className,
   children,
 }: {
   score: number;
@@ -378,6 +416,8 @@ export function ScoreRing({
   size?: number;
   stroke?: number;
   tone: Tone;
+  /** Responsive width classes; the ring then scales to that width (size stays the drawing's coordinate system). */
+  className?: string;
   children?: ReactNode;
 }) {
   const r = (size - stroke) / 2;
@@ -385,9 +425,9 @@ export function ScoreRing({
   const pct = Math.max(0, Math.min(1, score / max));
   const color = toneHex[tone];
   return (
-    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
+    <div className={`relative grid aspect-square place-items-center ${className ?? ""}`} style={className ? undefined : { width: size, height: size }}>
       <div className="absolute inset-6 rounded-full blur-3xl" style={{ background: `${color}2e` }} />
-      <svg width={size} height={size} className="-rotate-90">
+      <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} stroke="rgb(255 255 255 / 0.06)" strokeWidth={stroke} fill="none" />
         <motion.circle
           cx={size / 2}
@@ -457,8 +497,9 @@ export function Eyebrow({ children, tone = "violet" }: { children: ReactNode; to
   const dot = tone === "pink" ? "bg-pink" : tone === "sky" ? "bg-sky" : "bg-violet";
   return (
     <span className={`inline-flex items-center gap-2 label-tech ${color}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dot} shadow-[0_0_8px_currentColor]`} />
-      {children}
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot} shadow-[0_0_8px_currentColor]`} />
+      {/* one box, so mixed children (text + a dimmed span) wrap as a line instead of side-by-side columns */}
+      <span>{children}</span>
     </span>
   );
 }
@@ -487,19 +528,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex flex-col items-center gap-2 px-4 print:hidden" aria-live="polite">
-        {items.map((t) => (
-          <motion.div
-            key={t.id}
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.35, ease: EASE }}
-            className="glass-overlay pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm text-ink"
-          >
-            <Check className="h-4 w-4 text-pass" />
-            {t.text}
-          </motion.div>
-        ))}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-[100] flex flex-col items-center gap-2 px-4 print:hidden" aria-live="polite">
+        <AnimatePresence initial={false}>
+          {items.map((t) => (
+            <motion.div
+              key={t.id}
+              layout
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+              transition={{ type: "spring", stiffness: 420, damping: 30 }}
+              className="glass-overlay pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm text-ink"
+            >
+              <motion.span className="inline-flex" initial={{ scale: 0.3, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 520, damping: 14, delay: 0.06 }}>
+                <Check className="h-4 w-4 text-pass" />
+              </motion.span>
+              {t.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </ToastCtx.Provider>
   );
@@ -510,27 +557,22 @@ export const useToast = () => useContext(ToastCtx);
 /* ---------- Copy button ---------- */
 
 export function CopyButton({ text, label = "Copy", toast, className = "" }: { text: string; label?: string; toast?: string; className?: string }) {
-  const [done, setDone] = useState(false);
+  const [done, flash] = useFlash();
   const push = useToast();
   return (
     <button
       type="button"
       onClick={async () => {
         if (await copyText(text)) {
-          setDone(true);
+          flash();
           push(toast ?? "Copied to clipboard");
-          setTimeout(() => setDone(false), 1500);
         }
       }}
       className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 label-tech transition-colors print:hidden ${done ? "bg-signal/10 text-signal" : "text-ink-muted hover:bg-white/5 hover:text-white"} ${className}`}
     >
-      {done ? (
-        <motion.span initial={{ scale: 0.4, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 520, damping: 14 }} className="inline-flex">
-          <Check className="h-3.5 w-3.5" />
-        </motion.span>
-      ) : (
+      <DoneIcon done={done} className="h-3.5 w-3.5">
         <Copy className="h-3.5 w-3.5" />
-      )}
+      </DoneIcon>
       {label && (done ? "Copied" : label)}
     </button>
   );
@@ -540,11 +582,20 @@ export function CopyButton({ text, label = "Copy", toast, className = "" }: { te
 
 export function ErrorPanel({ title, message, action }: { title: string; message: string; action?: ReactNode }) {
   return (
+    // Arrives with a short rise; the mark gives one small shake so the failure reads at a glance
+    <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.4, ease: EASE }}>
     <Card className="mx-auto max-w-xl p-8 text-center">
-      <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-fail/30 bg-fail/10 text-fail-ink">!</div>
+      <motion.div
+        className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-fail/30 bg-fail/10 text-fail-ink"
+        animate={{ rotate: [0, -10, 8, -4, 0] }}
+        transition={{ duration: 0.5, delay: 0.25, ease: "easeOut" }}
+      >
+        !
+      </motion.div>
       <h2 className="font-display text-xl font-semibold text-white">{title}</h2>
       <p className="mt-2 text-ink-muted">{message}</p>
       {action && <div className="mt-6 flex justify-center gap-3">{action}</div>}
     </Card>
+    </motion.div>
   );
 }

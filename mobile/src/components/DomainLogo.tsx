@@ -4,7 +4,7 @@ import { API_URL } from "../lib/api";
 import { font } from "../lib/theme";
 
 // Letter tiles for sites without an icon: the hue is stable per domain
-const HUES = ["#2f6bff", "#7aa2ff", "#64d2ff", "#34c759", "#ff9f0a", "#bf5af2", "#ff375f"];
+const HUES = ["#2dd4bf", "#5eead4", "#7dd3fc", "#4ade80", "#fb923c", "#60a5fa", "#fbbf24"];
 const hue = (domain: string) => HUES[[...domain].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 
 /**

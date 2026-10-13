@@ -10,7 +10,7 @@ import { Tap } from "./ui";
 
 const D = EXAMPLE.domain;
 const PAPER = "linear-gradient(160deg, #f6f2e8 0%, #ece6d6 100%)";
-const COVER = "radial-gradient(120% 80% at 30% 10%, #2b55c4 0%, #172d78 45%, #0b153d 100%)";
+const COVER = "radial-gradient(120% 80% at 30% 10%, #1f5272 0%, #12304f 45%, #0a1a30 100%)";
 const INK = "#1f1b2e";
 const INK_SOFT = "#4c4660";
 const PASS_INK = "#1d7a35";
@@ -24,10 +24,10 @@ const RECORDS = [
   { label: "MX", value: EXAMPLE.mx },
 ];
 const LAYERS = [
-  { name: "SPF", pts: 30, tint: "#7aa2ff" },
-  { name: "DKIM", pts: 25, tint: "#64d2ff" },
-  { name: "DMARC", pts: 30, tint: "#bf5af2" },
-  { name: "MX", pts: 15, tint: "#34c759" },
+  { name: "SPF", pts: 30, tint: "#5eead4" },
+  { name: "DKIM", pts: 25, tint: "#7dd3fc" },
+  { name: "DMARC", pts: 30, tint: "#2dd4bf" },
+  { name: "MX", pts: 15, tint: "#4ade80" },
 ];
 
 const CHAPTERS: { name: string; photo: Photo; focus: number }[] = [
@@ -117,7 +117,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
   const page = (k: number, children: ReactNode, label?: string) => (
     <View key={k} style={{ width: SW, flexGrow: 1, paddingHorizontal: 22 }} accessibilityElementsHidden={active !== k} importantForAccessibility={active === k ? "auto" : "no-hide-descendants"}>
       <View style={s.panel} accessible={!!label} accessibilityLabel={label}>
-        <Eyebrow>{`0${k + 1} · ${CHAPTERS[k].name}`}</Eyebrow>
+        <Eyebrow>{CHAPTERS[k].name}</Eyebrow>
         {children}
       </View>
     </View>
@@ -142,13 +142,13 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             <PhotoPlane photo={c.photo} width={SW} height={stageH} focus={c.focus} opacity={0.6} scrollY={scrollY} />
           </Animated.View>
         ))}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient("linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.1) 18%, rgba(0,0,0,0.1) 42%, rgba(0,0,0,0.88) 66%, #000 100%)")]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient("linear-gradient(180deg, rgba(5,12,24,0.55) 0%, rgba(5,12,24,0.1) 18%, rgba(5,12,24,0.1) 42%, rgba(5,12,24,0.88) 66%, #0b1628 100%)")]} />
 
       <View style={s.topRow}>
         <Eyebrow>Reads public DNS only</Eyebrow>
-        <Tap onPress={onSkip} style={s.skip} accessibilityRole="button" accessibilityLabel="Skip the story and check your own domain">
+        <Tap onPress={onSkip} style={s.skip} accessibilityRole="button" accessibilityLabel="Leave the story and check your own domain">
           <Text style={s.skipText}>Check yours</Text>
-          <Icon ios="arrow.down" material="arrow_downward" size={13} color={color.accentSoft} />
+          <Icon ios="arrow.up" material="arrow_upward" size={13} color={color.accentSoft} />
         </Tap>
       </View>
 
@@ -182,7 +182,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
                 >
                   <View style={s.visaHead}>
                     <Text style={s.visaLabel}>{r.label}</Text>
-                    <Icon ios="checkmark.shield.fill" material="verified_user" size={10} color="#2f4fd0" />
+                    <Icon ios="checkmark.shield.fill" material="verified_user" size={10} color="#0f766e" />
                   </View>
                   <Text style={s.visaValue} numberOfLines={2}>
                     {r.value}
@@ -211,7 +211,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             </Text>
 
             {/* the dark plate that takes over the page for the score and the ladder */}
-            <Animated.View style={[s.plate, { opacity: plateO }, gradient("radial-gradient(120% 90% at 50% 0%, #142046 0%, #0b0d14 70%)")]}>
+            <Animated.View style={[s.plate, { opacity: plateO }, gradient("radial-gradient(120% 90% at 50% 0%, #12324a 0%, #0a1526 70%)")]}>
               <Animated.View style={[StyleSheet.absoluteFill, s.plateInner, { opacity: win(3) }]}>
                 <Text style={s.plateLabel}>SCORE · {RECORDED_ON.toUpperCase()}</Text>
                 <View style={s.scoreRow}>
@@ -245,7 +245,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
                           <Text style={s.gateText}>waits for rua reports</Text>
                         </View>
                       )}
-                      <View style={[s.rung, here && { borderColor: color.accentSoft, backgroundColor: "rgba(47,107,255,0.16)" }]}>
+                      <View style={[s.rung, here && { borderColor: color.accentSoft, backgroundColor: "rgba(45,212,191,0.16)" }]}>
                         <Text style={s.rungVerb}>{r.verb}</Text>
                         <Text style={s.rungPolicy}>p={r.policy}</Text>
                         {here && <Text style={s.here}>{D}</Text>}
@@ -262,7 +262,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             <View style={[s.spineShade, { right: 0 }, gradient("linear-gradient(270deg, rgba(31,27,46,0.18), rgba(31,27,46,0))")]} />
             <Text style={[s.micro, { position: "absolute", left: 10, top: 11, fontFamily: font.monoBold.fontFamily }]}>IDENTITY · PAGE 1</Text>
             <View style={s.photoBox}>
-              <Icon ios="globe" material="public" size={24} color="#2f4fd0" />
+              <Icon ios="globe" material="public" size={24} color="#0f766e" />
             </View>
             <View style={{ position: "absolute", left: 68, right: 8, top: 32, gap: 4 }}>
               <Text style={s.micro}>DOMAIN</Text>
@@ -285,7 +285,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
 
           {/* the cover, hinged at the spine */}
           <Animated.View style={[s.cover, { left: P, width: P, height: H, opacity: coverO, transform: [{ perspective: 1200 }, { translateX: -P / 2 }, { rotateY: coverR }, { translateX: P / 2 }] }, gradient(COVER)]}>
-            <View style={[s.spineShade, { left: 0, width: 10 }, gradient("linear-gradient(90deg, rgba(0,0,0,0.35), rgba(0,0,0,0))")]} />
+            <View style={[s.spineShade, { left: 0, width: 10 }, gradient("linear-gradient(90deg, rgba(5,12,24,0.35), rgba(5,12,24,0))")]} />
             <Text style={s.coverKicker}>DOMAIN PASSPORT</Text>
             <View style={s.crest}>
               <Icon ios="checkmark.shield" material="verified_user" size={26} color={color.accentSoft} />
@@ -356,7 +356,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             <View style={s.segment} accessibilityRole="radiogroup">
               {(["forger", "forwarded"] as const).map((k) => (
                 <Tap key={k} onPress={() => setSender(k)} style={[s.seg, sender === k && s.segOn]} accessibilityRole="radio" accessibilityState={{ selected: sender === k }} accessibilityLabel={k === "forger" ? "Sent by a forger" : "Genuine message, forwarded"}>
-                  <Text style={[s.segText, sender === k && { color: "#fff" }]}>{k === "forger" ? "Forger" : "Genuine, forwarded"}</Text>
+                  <Text style={[s.segText, sender === k && { color: color.ink }]}>{k === "forger" ? "Forger" : "Genuine, forwarded"}</Text>
                 </Tap>
               ))}
             </View>
@@ -399,27 +399,27 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
 
 const s = StyleSheet.create({
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 22, paddingTop: 14 },
-  skip: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: "rgba(0,0,0,0.55)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.45)" },
+  skip: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: "rgba(5,12,24,0.55)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.45)" },
   skipText: { ...font.bodySemi, fontSize: 13, color: color.accentSoft },
   edge: { position: "absolute", top: 0, borderTopRightRadius: 12, borderBottomRightRadius: 12 },
   page: { position: "absolute", top: 0, overflow: "hidden", backgroundColor: "#f3eee2" },
   spineShade: { position: "absolute", top: 0, bottom: 0, width: 18 },
   micro: { fontFamily: font.mono.fontFamily, fontSize: 7.5, letterSpacing: 0.8, color: INK_SOFT },
   slot: { position: "absolute", left: 10, right: 10, justifyContent: "space-between", paddingHorizontal: 6, paddingVertical: 4, borderRadius: 5, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(76,70,96,0.35)" },
-  visa: { position: "absolute", left: 10, right: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 5, backgroundColor: "#fbf8f1", borderWidth: 1, borderColor: "rgba(47,79,208,0.45)", shadowColor: INK, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  visa: { position: "absolute", left: 10, right: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 5, backgroundColor: "#fbf8f1", borderWidth: 1, borderColor: "rgba(15,118,110,0.45)", shadowColor: INK, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   visaHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  visaLabel: { fontFamily: font.monoBold.fontFamily, fontSize: 8, letterSpacing: 0.8, color: "#2f4fd0" },
+  visaLabel: { fontFamily: font.monoBold.fontFamily, fontSize: 8, letterSpacing: 0.8, color: "#0f766e" },
   visaValue: { fontFamily: font.mono.fontFamily, fontSize: 8, lineHeight: 10, color: INK, marginTop: 1 },
   stampWrap: { position: "absolute", width: 104, alignItems: "center" },
   stamp: { alignItems: "center", paddingHorizontal: 9, paddingVertical: 3, borderWidth: 2.5, borderRadius: 7, backgroundColor: "rgba(251,248,241,0.88)" },
   stampName: { fontFamily: font.monoBold.fontFamily, fontSize: 8, letterSpacing: 1.4 },
   stampWord: { ...font.display, fontSize: 18, lineHeight: 20, fontWeight: "800", letterSpacing: 1 },
   stampDetail: { fontFamily: font.monoBold.fontFamily, fontSize: 7.5 },
-  plate: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, borderTopRightRadius: 12, borderBottomRightRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#0b0d14" },
+  plate: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, borderTopRightRadius: 12, borderBottomRightRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#0a1526" },
   plateInner: { padding: 12 },
   plateLabel: { fontFamily: font.monoBold.fontFamily, fontSize: 7.5, letterSpacing: 1, color: color.inkMuted },
   scoreRow: { flexDirection: "row", alignItems: "flex-end", marginTop: 6 },
-  scoreBig: { ...font.display, fontSize: 40, lineHeight: 42, color: "#fff", letterSpacing: -1, fontVariant: ["tabular-nums"] },
+  scoreBig: { ...font.display, fontSize: 40, lineHeight: 42, color: color.ink, letterSpacing: -1, fontVariant: ["tabular-nums"] },
   scoreOf: { ...font.bodyMedium, fontSize: 13, color: color.inkMuted, marginBottom: 6, marginLeft: 2 },
   barHead: { flexDirection: "row", justifyContent: "space-between" },
   barName: { fontFamily: font.mono.fontFamily, fontSize: 8.5, color: color.inkMuted },
@@ -427,25 +427,25 @@ const s = StyleSheet.create({
   gateRow: { flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 8, paddingVertical: 4 },
   gateText: { fontFamily: font.mono.fontFamily, fontSize: 8, color: color.inkMuted },
   rung: { marginTop: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: "rgba(255,255,255,0.03)" },
-  rungVerb: { ...font.bodySemi, fontSize: 13, color: "#fff" },
+  rungVerb: { ...font.bodySemi, fontSize: 13, color: color.ink },
   rungPolicy: { fontFamily: font.mono.fontFamily, fontSize: 9, color: color.inkMuted, marginTop: 1 },
   here: { position: "absolute", right: 8, top: 8, fontFamily: font.monoBold.fontFamily, fontSize: 8, color: color.accentSoft },
-  photoBox: { position: "absolute", left: 10, top: 32, width: 50, height: 62, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(47,79,208,0.10)", borderWidth: 1, borderColor: "rgba(76,70,96,0.25)" },
+  photoBox: { position: "absolute", left: 10, top: 32, width: 50, height: 62, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(15,118,110,0.10)", borderWidth: 1, borderColor: "rgba(76,70,96,0.25)" },
   idValue: { fontFamily: font.monoBold.fontFamily, fontSize: 10.5, color: INK, marginTop: -3 },
   claim: { position: "absolute", left: 10, right: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4, borderWidth: 1, borderColor: "rgba(180,35,24,0.45)", backgroundColor: "rgba(180,35,24,0.06)" },
   claimText: { fontFamily: font.monoBold.fontFamily, fontSize: 10, color: INK },
-  cover: { position: "absolute", top: 0, overflow: "hidden", alignItems: "center", borderTopRightRadius: 12, borderBottomRightRadius: 12, borderTopLeftRadius: 3, borderBottomLeftRadius: 3, backgroundColor: "#172d78", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(122,162,255,0.35)", shadowColor: "#000", shadowOpacity: 0.7, shadowRadius: 22, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
+  cover: { position: "absolute", top: 0, overflow: "hidden", alignItems: "center", borderTopRightRadius: 12, borderBottomRightRadius: 12, borderTopLeftRadius: 3, borderBottomLeftRadius: 3, backgroundColor: "#12304f", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.35)", shadowColor: "#050c18", shadowOpacity: 0.7, shadowRadius: 22, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
   coverKicker: { fontFamily: font.monoBold.fontFamily, fontSize: 8.5, letterSpacing: 2.6, color: color.accentSoft, marginTop: 22 },
-  crest: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 26, borderWidth: 1, borderColor: "rgba(122,162,255,0.45)", backgroundColor: "rgba(122,162,255,0.1)" },
-  coverDomain: { ...font.display, fontSize: 20, color: "#fff", letterSpacing: -0.4, marginTop: 18 },
+  crest: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 26, borderWidth: 1, borderColor: "rgba(94,234,212,0.45)", backgroundColor: "rgba(94,234,212,0.1)" },
+  coverDomain: { ...font.display, fontSize: 20, color: color.ink, letterSpacing: -0.4, marginTop: 18 },
   coverSub: { fontFamily: font.mono.fontFamily, fontSize: 7.5, letterSpacing: 1.6, color: color.accentSoft, marginTop: 8 },
   hint: { ...type.caption, color: color.inkMuted, textAlign: "center", marginTop: 2 },
-  panel: { flex: 1, padding: 16, borderRadius: radius.card, backgroundColor: "rgba(10,11,14,0.84)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
-  h2: { ...font.display, fontSize: 21, lineHeight: 26, letterSpacing: -0.4, color: "#fff", marginTop: 10 },
+  panel: { flex: 1, padding: 16, borderRadius: radius.card, backgroundColor: "rgba(11,22,40,0.84)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  h2: { ...font.display, fontSize: 21, lineHeight: 26, letterSpacing: -0.4, color: color.ink, marginTop: 10 },
   body: { ...type.small, color: color.inkMuted, marginTop: 8 },
   segment: { flexDirection: "row", gap: 6, marginTop: 12 },
   seg: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, backgroundColor: "rgba(255,255,255,0.04)" },
-  segOn: { borderColor: "rgba(122,162,255,0.6)", backgroundColor: "rgba(47,107,255,0.22)" },
+  segOn: { borderColor: "rgba(94,234,212,0.6)", backgroundColor: "rgba(45,212,191,0.22)" },
   segText: { ...font.bodySemi, fontSize: 13, color: color.inkMuted },
   dots: { flexDirection: "row", justifyContent: "center", marginTop: 4 },
   dotHit: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

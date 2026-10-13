@@ -26,7 +26,7 @@ import SuggestedRecords from "../components/results/SuggestedRecords";
 import { useSectionOrder } from "../lib/sectionOrder";
 import PageHero from "../components/PageHero";
 import SectionRail from "../components/SectionRail";
-import { Badge, Bar, Card, CopyButton, ErrorPanel, GradeStamp, Reveal, RiseText, ScoreRing, ScrambleNumber, SplitReveal, Tilt, useToast } from "../components/ui";
+import { Badge, Bar, Card, CopyButton, DoneIcon, ErrorPanel, GradeStamp, Reveal, RiseText, ScoreRing, ScrambleNumber, SplitReveal, Tilt, useFlash, useToast } from "../components/ui";
 import heroPhoto from "../assets/pages/results.webp";
 import {
   copyText,
@@ -123,6 +123,7 @@ function exportCsv(r: ScanReport) {
 
 function ExportMenu({ report }: { report: ScanReport }) {
   const [open, setOpen] = useState(false);
+  const [exported, flashExported] = useFlash();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -133,7 +134,10 @@ function ExportMenu({ report }: { report: ScanReport }) {
   return (
     <div className="relative" ref={ref}>
       <button className="btn btn-primary h-10 px-4 text-[13px]" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu">
-        <Download className="h-4 w-4" /> Export <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        <DoneIcon done={exported}>
+          <Download className="h-4 w-4" />
+        </DoneIcon>{" "}
+        Export <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${open ? "rotate-180" : ""}`} />
       </button>
       <AnimatePresence>
         {open && (
@@ -147,27 +151,29 @@ function ExportMenu({ report }: { report: ScanReport }) {
           >
             <button
               role="menuitem"
-              className="w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
+              className="press w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
               onClick={() => {
                 downloadFile(`mailguard-${report.domain}.json`, JSON.stringify(report, null, 2));
                 setOpen(false);
+                flashExported();
               }}
             >
               Full report (JSON)
             </button>
             <button
               role="menuitem"
-              className="w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
+              className="press w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
               onClick={() => {
                 exportCsv(report);
                 setOpen(false);
+                flashExported();
               }}
             >
               Fix list (CSV)
             </button>
             <button
               role="menuitem"
-              className="w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
+              className="press w-full rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-white/[0.07]"
               onClick={() => {
                 setOpen(false);
                 // Sections that load data on demand (Live DNS) fetch everything first; never wait over 10s
@@ -284,6 +290,7 @@ function PrintAppendix({ report }: { report: ScanReport }) {
 function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan: () => void; rescanning: boolean }) {
   const push = useToast();
   const [monitorOpen, setMonitorOpen] = useState(false);
+  const [shared, flashShared] = useFlash();
   return (
     // relative z-20: the glass header is its own stacking context, so without a z-index the
     // cards below paint over its Export dropdown
@@ -292,7 +299,12 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5">
           <ShieldCheck className="h-5 w-5 shrink-0 text-violet-soft" />
           <h1 className="truncate font-mono text-xl font-semibold tracking-tight text-white sm:text-[34px]">
-            <RiseText text={report.domain} by="char" />
+            {/* Phones get plain text: the per-letter rise (inline-block pieces that start
+                transformed and transparent) inside this truncating box went blank on phones */}
+            <span className="sm:hidden">{report.domain}</span>
+            <span className="hidden sm:inline">
+              <RiseText text={report.domain} by="char" />
+            </span>
           </h1>
         </div>
         <Badge tone="pink" dot>
@@ -308,7 +320,7 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={onRescan} disabled={rescanning}>
+        <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={onRescan} disabled={rescanning} aria-busy={rescanning}>
           <RefreshCw className={`h-4 w-4 ${rescanning ? "animate-spin" : ""}`} /> {rescanning ? "Rescanning…" : "Rescan"}
         </button>
         <button className="btn btn-secondary h-10 px-4 text-[13px]" onClick={() => setMonitorOpen(true)}>
@@ -325,15 +337,22 @@ function Header({ report, onRescan, rescanning }: { report: ScanReport; onRescan
             if (navigator.share) {
               try {
                 await navigator.share({ title: `MailGuard report for ${report.domain}`, url });
+                flashShared();
                 return;
               } catch {
                 /* cancelled; fall back to copy */
               }
             }
-            if (await copyText(url)) push("Report link copied");
+            if (await copyText(url)) {
+              flashShared();
+              push("Report link copied");
+            }
           }}
         >
-          <Share2 className="h-4 w-4" /> Share
+          <DoneIcon done={shared}>
+            <Share2 className="h-4 w-4" />
+          </DoneIcon>{" "}
+          Share
         </button>
         <ExportMenu report={report} />
       </div>
@@ -367,10 +386,11 @@ function ScorePanel({ report }: { report: ScanReport }) {
       </div>
 
       <div className="my-8 flex justify-center">
-        <ScoreRing score={overall_score} tone={tone} size={244} stroke={16}>
+        {/* 200px on phones (360–390px screens), 244px from sm up */}
+        <ScoreRing score={overall_score} tone={tone} size={244} stroke={16} className="w-[200px] sm:w-[244px]">
           <div>
             <div className="flex items-baseline justify-center">
-              <ScrambleNumber value={overall_score} duration={1.2} className="display-wide font-display text-7xl font-extrabold tracking-[-0.04em] text-white" />
+              <ScrambleNumber value={overall_score} duration={1.2} className="display-wide font-display text-[3.5rem] font-extrabold tracking-[-0.04em] text-white sm:text-7xl" />
               <span className="ml-1 font-mono text-sm text-ink-dim">/100</span>
             </div>
             <div className={`font-mono text-2xl font-bold ${toneText[tone]}`}>{grade}</div>
@@ -413,7 +433,7 @@ function ScorePanel({ report }: { report: ScanReport }) {
 
       <PointsToGain report={report} />
 
-      <div className="mt-auto grid grid-cols-3 divide-x divide-white/[0.08] rounded-xl border border-white/[0.06] bg-black/25 pt-0 [&>div]:px-3 [&>div]:py-3 sm:[&>div]:px-4">
+      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] divide-x divide-white/[0.08] rounded-xl border border-white/[0.06] bg-black/25 pt-0 [&>div]:px-3 [&>div]:py-3 sm:[&>div]:px-4">
         <div>
           <p className="label-tech text-ink-dim">SPF lookups</p>
           <p className={`mt-1 font-mono text-[13px] sm:text-[15px] ${lookups >= limit ? "text-fail-ink" : lookups >= 8 ? "text-warn" : "text-ink"}`}>
@@ -422,7 +442,7 @@ function ScorePanel({ report }: { report: ScanReport }) {
         </div>
         <div>
           <p className="label-tech text-ink-dim">DMARC</p>
-          <p className={`mt-1 break-all font-mono text-[13px] sm:text-[15px] ${toneText[dmarcTone(dmarc.exists ? dmarc.analysis.policy : null)]}`}>
+          <p className={`mt-1 font-mono text-[13px] sm:text-[15px] ${toneText[dmarcTone(dmarc.exists ? dmarc.analysis.policy : null)]}`}>
             {dmarc.exists ? dmarc.analysis.policy : "missing"}
           </p>
         </div>
@@ -789,7 +809,7 @@ function Fixes({ report }: { report: ScanReport }) {
         <div className="mt-4 flex justify-center print:hidden">
           <button className="btn btn-secondary h-10 px-5 text-[13px]" onClick={() => setShowAll((v) => !v)}>
             {showAll ? "Show fewer" : `Show all ${recs.length} fixes`}
-            <ChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${showAll ? "rotate-180" : ""}`} />
           </button>
         </div>
       )}
@@ -1295,7 +1315,7 @@ function Inspection({ report }: { report: ScanReport }) {
                     <span className="mt-1 block truncate text-[12.5px] text-ink-dim">{s.sub}</span>
                   </span>
                   {s.score !== null && <span className={`hidden font-mono text-lg sm:block ${scoreCls}`}>{s.score}/100</span>}
-                  <ChevronDown className={`h-5 w-5 shrink-0 text-ink-muted transition-transform duration-300 print:hidden ${isOpen ? "rotate-180" : ""}`} />
+                  <ChevronDown className={`h-5 w-5 shrink-0 text-ink-muted transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] print:hidden ${isOpen ? "rotate-180" : ""}`} />
                 </button>
                 {/* perspective lives on the parent so the settled panel carries no transform */}
                 <div className="[perspective:900px] print:![perspective:none]">
@@ -1304,7 +1324,8 @@ function Inspection({ report }: { report: ScanReport }) {
                     <motion.div
                       initial={{ height: 0, opacity: 0, rotateX: -15 }}
                       animate={{ height: "auto", opacity: 1, rotateX: 0 }}
-                      exit={{ height: 0, opacity: 0, rotateX: -15 }}
+                      // Closing runs quicker than opening, so collapsing never makes you wait
+                      exit={{ height: 0, opacity: 0, rotateX: -15, transition: { duration: 0.3, ease: EASE } }}
                       transition={{ duration: 0.5, ease: EASE }}
                       style={{ transformOrigin: "top" }}
                       className="overflow-hidden print:!transform-none"

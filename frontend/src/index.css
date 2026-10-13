@@ -97,6 +97,8 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
+  /* Long records and hostnames in inline code wrap instead of pushing past a phone's edge */
+  code { overflow-wrap: anywhere; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
 }
@@ -139,6 +141,8 @@
     background: radial-gradient(380px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(123 92 255 / 0.2), transparent 65%);
   }
   .glass-hover:hover::after { opacity: 1; }
+  /* Pressing a hover card gives a little under the pointer before it springs back */
+  .glass-hover:active { transform: translateY(-2px) scale(0.99); transition-duration: 90ms; }
   /* Tier 3 — overlays */
   .glass-overlay {
     background: rgb(15 15 22 / 0.8);
@@ -176,8 +180,9 @@
     border-radius: 0.5rem;
     font-weight: 500;
     white-space: nowrap;
+    /* Transform releases on a spring-like curve: it settles just past rest, then back */
     transition:
-      transform 220ms var(--ease-out-expo),
+      transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
       filter 180ms var(--ease-out-expo),
       background-color 180ms var(--ease-out-expo),
       border-color 180ms var(--ease-out-expo),
@@ -185,7 +190,7 @@
       opacity 180ms;
   }
   /* Press: a quick, visible give, released on the slower curve above */
-  .btn:active:not(:disabled) { transform: scale(0.96); transition-duration: 90ms; }
+  .btn:active:not(:disabled) { transform: scale(0.96); transition-duration: 90ms; transition-timing-function: ease-out; }
   .btn:disabled { opacity: 0.55; }
   /* Primary CTA: solid signal with dark ink, a light sweep across it on hover */
   .btn-primary {
@@ -204,13 +209,13 @@
     z-index: -1;
     background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.7) 50%, transparent 70%);
     transform: translateX(-130%);
-    transition: transform 750ms var(--ease-out-expo);
   }
   .btn-primary:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 16px 36px -12px rgb(212 255 63 / 0.75), inset 0 -2px 0 rgb(0 0 0 / 0.16);
   }
-  .btn-primary:hover:not(:disabled)::after { transform: translateX(130%); }
+  /* The sweep runs once per hover, left to right; leaving resets it unseen (no reverse sweep) */
+  .btn-primary:hover:not(:disabled)::after { transform: translateX(130%); transition: transform 700ms var(--ease-out-expo) 40ms; }
   .btn-primary:active:not(:disabled) { transform: scale(0.96); }
   .btn-primary:active:not(:disabled) { box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.28); }
   /* Secondary: a raised plate, lit along its top edge; warms to violet on hover, sinks when pressed */
@@ -246,9 +251,30 @@
     box-shadow: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-violet-soft);
   }
   /* Arrows and chevrons lean the way the button goes */
-  .btn svg { transition: translate 260ms var(--ease-out-expo); }
+  .btn svg { transition: translate 260ms var(--ease-out-expo), rotate 480ms var(--ease-out-expo), scale 160ms var(--ease-out-expo); }
   .btn:hover:not(:disabled) :is(.lucide-arrow-right, .lucide-chevron-right, .lucide-external-link) { translate: 3px 0; }
   .btn:hover:not(:disabled) :is(.lucide-download, .lucide-arrow-down) { translate: 0 2px; }
+  .btn:hover:not(:disabled) :is(.lucide-share-2, .lucide-file-up, .lucide-arrow-up) { translate: 0 -2px; }
+  .btn:hover:not(:disabled) .lucide-arrow-left { translate: -3px 0; }
+  .btn:hover:not(:disabled) .lucide-refresh-cw { rotate: 90deg; }
+  .btn:hover:not(:disabled) .lucide-bell-ring { animation: bell-nudge 650ms var(--ease-out-expo); transform-origin: 50% 15%; }
+  /* Pressing pushes the icon a hair further in, so the press reads even on small buttons */
+  .btn:active:not(:disabled) svg { scale: 0.9; }
+
+  /* Async work (aria-busy): an indeterminate bar runs along the bottom edge in the
+     button's own ink, on top of the existing spinner and label swap */
+  :is(.btn, .busy-track)[aria-busy="true"] { position: relative; overflow: hidden; cursor: progress; }
+  :is(.btn, .busy-track)[aria-busy="true"]::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: currentColor;
+    opacity: 0.6;
+    transform-origin: left;
+    animation: busy-bar 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    pointer-events: none;
+  }
 
   /* Active segment of a segmented control (layoutId pill that slides between options) */
   .seg-pill {
@@ -262,7 +288,7 @@
     border: 1px solid rgb(255 255 255 / 0.1);
     border-radius: 0.5rem;
     color: var(--color-ink);
-    transition: border-color 160ms, box-shadow 160ms;
+    transition: border-color 200ms var(--ease-out-expo), box-shadow 260ms var(--ease-out-expo);
   }
   .input::placeholder { color: rgb(145 143 161 / 0.8); }
   .input:focus {
@@ -363,11 +389,85 @@
   }
 }
 
+/* Small controls (segments, chips, toggles, sort headers, menu items): a quick give
+   on press that springs back on release. Unlayered so it can carry their colour
+   transitions too (a utility's transition-property would otherwise drop scale). */
+.press {
+  transition:
+    color 150ms var(--ease-out-expo),
+    background-color 150ms var(--ease-out-expo),
+    border-color 150ms var(--ease-out-expo),
+    scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.press:active:not(:disabled) { scale: 0.96; transition-duration: 150ms, 150ms, 150ms, 80ms; }
+.press svg { transition: scale 220ms var(--ease-out-expo); }
+.press:hover:not(:disabled) .lucide-arrow-up-down { scale: 1.2; }
+
+/* Close / clear / remove: the x turns a quarter as you reach for it */
+button .lucide-x { transition: rotate 300ms var(--ease-out-expo); }
+button:hover:not(:disabled) > .lucide-x { rotate: 90deg; }
+
+/* Desktop nav: hovering an inactive item previews the active tick under its label */
+.nav-link::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem -1px;
+  height: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+  scale: 0.3 1;
+  transition: opacity 200ms var(--ease-out-expo), scale 320ms var(--ease-out-expo);
+  pointer-events: none;
+}
+.nav-link:not([aria-current="page"]):hover::after { opacity: 0.35; scale: 1 1; }
+
+/* Footer links: an underline draws in from the left, and retracts to the right */
+.link-draw { position: relative; }
+.link-draw::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 1px;
+  background: currentColor;
+  scale: 0 1;
+  transform-origin: right;
+  transition: scale 320ms var(--ease-out-expo);
+}
+.link-draw:hover::after, .link-draw:focus-visible::after { scale: 1 1; transform-origin: left; }
+
+/* Mobile menu: items arrive one after another (--i is the item's place) */
+.menu-item-in { animation: menu-in 360ms var(--ease-out-expo) both; animation-delay: calc(60ms + var(--i, 0) * 35ms); }
+@keyframes menu-in {
+  from { opacity: 0; translate: 0 -6px; }
+}
+
+/* A rejected domain gives the search capsule one short shake */
+.search-shell.is-error { animation: field-shake 380ms var(--ease-out-expo); }
+@keyframes field-shake {
+  0%, 100% { translate: 0; }
+  20% { translate: -6px 0; }
+  40% { translate: 5px 0; }
+  60% { translate: -3px 0; }
+  80% { translate: 2px 0; }
+}
+
 /* Display headings run a notch heavier than their utility says: Archivo at 600 reads light */
 .font-display.font-semibold { font-weight: 700; }
 
 /* Unlayered so it beats the font-display utility's own variation settings */
 .display-wide { font-variation-settings: "wdth" 122; }
+
+@keyframes busy-bar {
+  from { transform: translateX(-40%) scaleX(0.4); }
+  to { transform: translateX(100%) scaleX(0.4); }
+}
+@keyframes bell-nudge {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: 14deg; }
+  45% { rotate: -10deg; }
+  70% { rotate: 5deg; }
+}
 
 @keyframes char-glint {
   0%, 10%, 100% { color: inherit; text-shadow: none; }
@@ -417,4 +517,6 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* Busy stays visible without the motion: a still underline */
+  :is(.btn, .busy-track)[aria-busy="true"]::before { animation: none !important; transform: none; opacity: 0.35; }
 }
