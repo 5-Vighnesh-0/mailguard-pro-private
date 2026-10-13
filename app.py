@@ -879,11 +879,13 @@ def api_oauth_callback(provider):
         return _to_app(pending["redirect"], error="Sign-in was cancelled.")
     try:
         subject, email = oauth.exchange(provider, request.args["code"])
-        session = accounts.sign_in_with(provider, subject, email)
+        user_id = accounts.user_for_identity(provider, subject, email)
     except (oauth.OAuthError, accounts.AccountError) as e:
         return _to_app(pending["redirect"], error=str(e))
     code = secrets.token_urlsafe(32)
-    accounts.put_pending(code, {"session": session, "challenge": pending["challenge"]}, ttl=120)
+    # Only the user id waits here; the session is created at /finish, so an abandoned hand-off
+    # never leaves a live session token in the database (audit L3)
+    accounts.put_pending(code, {"user_id": user_id, "challenge": pending["challenge"]}, ttl=120)
     return _to_app(pending["redirect"], code=code)
 
 
@@ -894,7 +896,7 @@ def api_oauth_finish():
     pending = accounts.take_pending(str(payload.get("code", "")))
     if not pending or not oauth.pkce_matches(str(payload.get("verifier", "")), pending["challenge"]):
         return _json_error("Sign-in expired. Please try again.", 401)
-    return jsonify(pending["session"])
+    return jsonify(accounts.start_session(pending["user_id"]))
 
 
 @app.route("/api/auth/apple", methods=["POST"])

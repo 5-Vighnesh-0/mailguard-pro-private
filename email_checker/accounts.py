@@ -200,6 +200,16 @@ def forget(user_id: int, domain: str) -> None:
 
 def sign_in_with(provider: str, subject: str, email: str | None) -> dict:
     """Sign in with a provider identity; email must already be verified by the provider."""
+    return start_session(user_for_identity(provider, subject, email))
+
+
+def start_session(user_id: int) -> dict:
+    with connect() as conn:
+        return {"token": _new_session(conn, user_id, int(time.time())), "user": _user(conn, user_id)}
+
+
+def user_for_identity(provider: str, subject: str, email: str | None) -> int:
+    """The account a provider identity belongs to, creating or linking it as needed."""
     now = int(time.time())
     with connect() as conn:
         row = conn.execute("SELECT user_id FROM identities WHERE provider = ? AND subject = ?", (provider, subject)).fetchone()
@@ -228,7 +238,7 @@ def sign_in_with(provider: str, subject: str, email: str | None) -> dict:
                 user_id = conn.execute("SELECT user_id FROM identities WHERE provider = ? AND subject = ?", (provider, subject)).fetchone()["user_id"]
             # The provider vouched for this address
             _mark_verified(conn, user_id)
-        return {"token": _new_session(conn, user_id, now), "user": _user(conn, user_id)}
+        return user_id
 
 
 # ---------------------------------------------------------------- emailed codes

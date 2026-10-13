@@ -94,3 +94,15 @@ def test_apple_token_checks(client, monkeypatch):
     # Later Apple logins may omit the email; the identity alone signs in
     again = jwt.encode({k: v for k, v in claims.items() if k not in ("email", "email_verified")}, key, algorithm="RS256")
     assert client.post("/api/auth/apple", json={"identity_token": again}).get_json()["user"]["email"] == "a@privaterelay.appleid.com"
+
+
+def test_an_abandoned_hand_off_holds_no_session(client, monkeypatch):
+    # audit L3: the pending row keeps only the user id; the session is made at /finish
+    from email_checker.db import connect
+
+    login(client, monkeypatch)
+    with connect() as conn:
+        rows = [r["data"] for r in conn.execute("SELECT data FROM oauth_pending").fetchall()]
+        sessions = conn.execute("SELECT COUNT(*) AS n FROM sessions").fetchone()["n"]
+    assert rows and not any("token" in d for d in rows)
+    assert sessions == 0
