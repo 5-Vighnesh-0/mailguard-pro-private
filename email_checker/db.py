@@ -119,6 +119,15 @@ Table(
 )
 
 Table(
+    "code_attempts", metadata,  # wrong guesses at one emailed code, per source (audit L1)
+    Column("email", Text, primary_key=True),
+    Column("purpose", Text, primary_key=True),
+    Column("source", Text, primary_key=True),  # SHA-256 of the client IP
+    Column("code_created_at", BigInteger, nullable=False),  # which code these guesses were at
+    Column("count", Integer, nullable=False),
+)
+
+Table(
     "mail_log", metadata,  # every outbound email, for per-recipient and daily budgets (audit M2)
     Column("id", Integer, primary_key=True),
     Column("recipient_hash", Text, nullable=False),  # SHA-256 of the lowercased address

@@ -102,20 +102,44 @@ def test_brevo_backend_posts_the_message(monkeypatch):
     assert mailer.send_mail("user@example.com", "Hi", "x") is False
 
 
-def test_new_codes_do_not_reset_the_guess_budget(client, monkeypatch):
+def _reset(client, code, ip):
+    return client.post("/api/auth/reset", json={"email": "b@example.com", "code": code, "password": "new password"}, environ_overrides={"REMOTE_ADDR": ip})
+
+
+def _wrong(code):
+    return f"{(int(code) + 1) % 10**6:06d}"
+
+
+def test_an_attackers_guesses_do_not_lock_the_owner_out(client):
+    # audit L1: wrong guesses from one source no longer lock the address for a day
+    client.post("/api/auth/signup", json={"email": "b@example.com", "password": "long enough"})
+    client.post("/api/auth/forgot", json={"email": "b@example.com"})
+    code = last_code("b@example.com")
+    for _ in range(5):
+        assert _reset(client, _wrong(code), "203.0.113.9").status_code == 400
+    assert _reset(client, code, "203.0.113.9").status_code == 400  # that source is out of guesses
+    assert _reset(client, code, "198.51.100.7").status_code == 200  # the owner's code still works
+
+
+def test_a_code_burns_after_ten_wrong_guesses_in_total(client, monkeypatch):
     client.post("/api/auth/signup", json={"email": "b@example.com", "password": "long enough"})
     monkeypatch.setattr(accounts, "CODE_RESEND", 0)
     client.post("/api/auth/forgot", json={"email": "b@example.com"})
-    wrong = f"{(int(last_code('b@example.com')) + 1) % 10**6:06d}"
-    for _ in range(5):
-        client.post("/api/auth/reset", json={"email": "b@example.com", "code": wrong, "password": "new password"})
-    sent = len([m for m in mailer.outbox if m["To"] == "b@example.com"])
-    client.post("/api/auth/forgot", json={"email": "b@example.com"})  # locked: no dead code gets mailed
-    assert len([m for m in mailer.outbox if m["To"] == "b@example.com"]) == sent
-    r = client.post("/api/auth/reset", json={"email": "b@example.com", "code": last_code("b@example.com"), "password": "new password"})
-    assert r.status_code == 400
-    # positive control: an unlocked account resets fine with a correct code
-    client.post("/api/auth/signup", json={"email": "c@example.com", "password": "long enough"})
-    client.post("/api/auth/forgot", json={"email": "c@example.com"})
-    r = client.post("/api/auth/reset", json={"email": "c@example.com", "code": last_code("c@example.com"), "password": "new password"})
-    assert r.status_code == 200
+    code = last_code("b@example.com")
+    for ip in ("203.0.113.1", "203.0.113.2"):
+        for _ in range(5):
+            _reset(client, _wrong(code), ip)
+    assert _reset(client, code, "198.51.100.7").status_code == 400
+    # but a fresh code works straight away: no day-long lock
+    client.post("/api/auth/forgot", json={"email": "b@example.com"})
+    assert _reset(client, last_code("b@example.com"), "198.51.100.7").status_code == 200
+
+
+def test_a_code_that_could_not_be_mailed_does_not_replace_the_owners(client, monkeypatch):
+    client.post("/api/auth/signup", json={"email": "b@example.com", "password": "long enough"})
+    monkeypatch.setattr(accounts, "CODE_RESEND", 0)
+    client.post("/api/auth/forgot", json={"email": "b@example.com"})
+    code = last_code("b@example.com")
+    monkeypatch.setattr(accounts, "send_mail", lambda *a, **k: False)  # e.g. the address's mail budget is used up
+    client.post("/api/auth/forgot", json={"email": "b@example.com"})
+    assert _reset(client, code, "198.51.100.7").status_code == 200

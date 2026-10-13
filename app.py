@@ -959,7 +959,7 @@ def api_forgot():
 def api_reset():
     p = request.get_json(silent=True) or {}
     try:
-        return jsonify(accounts.reset_password(str(p.get("email", "")), str(p.get("code", "")), str(p.get("password", ""))))
+        return jsonify(accounts.reset_password(str(p.get("email", "")), str(p.get("code", "")), str(p.get("password", "")), source=get_client_ip()))
     except accounts.AccountError as e:
         return _json_error(str(e), 400)
 

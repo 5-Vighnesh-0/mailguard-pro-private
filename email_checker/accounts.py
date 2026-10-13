@@ -33,7 +33,8 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,253}\.[A-Za-z]
 SESSION_TTL = 90 * 24 * 3600
 CODE_TTL = 15 * 60
 CODE_RESEND = 60  # seconds before a new code may be sent
-CODE_ATTEMPTS = 5
+CODE_ATTEMPTS = 5  # wrong guesses per source (IP) at one code
+CODE_ATTEMPTS_TOTAL = 10  # wrong guesses from everyone before the code burns
 MAX_SAVED = 200
 # Compared against when the email is unknown, so a miss takes as long as a wrong password
 _DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -243,37 +244,52 @@ def _code_hash(email: str, purpose: str, code: str) -> str:
 
 
 def send_code(email: str, purpose: str) -> None:
-    """Email a fresh 6-digit code, at most once a minute per address and purpose."""
+    """Email a fresh 6-digit code, at most once a minute per address and purpose.
+
+    No day-long lockout (audit L1: an attacker could keep the owner out of reset): every code
+    starts fresh, guesses are counted per source in _take_code, and the mail budget
+    (mailer.PER_RECIPIENT_DAY) bounds how many codes, so guesses, a day can exist.
+    """
     now = int(time.time())
     code = f"{secrets.randbelow(10**6):06d}"
     with connect() as conn:
-        row = conn.execute("SELECT created_at, attempts FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose)).fetchone()
+        row = conn.execute("SELECT created_at FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose)).fetchone()
         if row and now - row["created_at"] < CODE_RESEND:
             return
-        if row and row["attempts"] >= CODE_ATTEMPTS and now - row["created_at"] < 24 * 3600:
-            return  # locked out for the day: don't mail a code that can't work or renew the lock
-        # Wrong guesses carry over to the new code for a day, so asking for
-        # fresh codes doesn't buy an attacker more guesses.
-        # ponytail: one counter, 5 wrong guesses per 24h per email; split per-code/daily budgets if users get locked out
-        attempts = row["attempts"] if row and now - row["created_at"] < 24 * 3600 else 0
-        conn.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose))
-        conn.execute(
-            "INSERT INTO email_codes (email, purpose, code_hash, created_at, expires_at, attempts) VALUES (?, ?, ?, ?, ?, ?)",
-            (email, purpose, _code_hash(email, purpose, code), now, now + CODE_TTL, attempts),
-        )
     subject, body = _SUBJECTS[purpose]
-    send_mail(email, subject, body.format(code=code), purpose=purpose)
+    # Store only a code that was actually sent: otherwise, once the address's mail budget is
+    # used up, every request would silently replace the code the owner already has
+    if not send_mail(email, subject, body.format(code=code), purpose=purpose):
+        return
+    with connect() as conn:
+        conn.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose))
+        conn.execute("DELETE FROM code_attempts WHERE email = ? AND purpose = ?", (email, purpose))
+        conn.execute(
+            "INSERT INTO email_codes (email, purpose, code_hash, created_at, expires_at, attempts) VALUES (?, ?, ?, ?, ?, 0)",
+            (email, purpose, _code_hash(email, purpose, code), now, now + CODE_TTL),
+        )
 
 
-def _take_code(conn, email: str, purpose: str, code: str) -> bool:
-    """Consume the code if it matches; wrong guesses count, and the fifth burns it."""
-    row = conn.execute("SELECT code_hash, expires_at, attempts FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose)).fetchone()
-    if not row or row["expires_at"] < int(time.time()) or row["attempts"] >= CODE_ATTEMPTS:
+def _take_code(conn, email: str, purpose: str, code: str, source: str = "") -> bool:
+    """Consume the code if it matches. Wrong guesses count per source (5) and in total (10, then
+    the code burns), so one attacker's guesses can't lock the owner out of their own code."""
+    row = conn.execute("SELECT code_hash, created_at, expires_at, attempts FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose)).fetchone()
+    if not row or row["expires_at"] < int(time.time()) or row["attempts"] >= CODE_ATTEMPTS_TOTAL:
+        return False
+    src = hashlib.sha256(source.encode()).hexdigest()
+    mine = conn.execute("SELECT code_created_at, count FROM code_attempts WHERE email = ? AND purpose = ? AND source = ?", (email, purpose, src)).fetchone()
+    mine_n = mine["count"] if mine and mine["code_created_at"] == row["created_at"] else 0
+    if mine_n >= CODE_ATTEMPTS:
         return False
     if hmac.compare_digest(row["code_hash"], _code_hash(email, purpose, code.strip())):
         # Conditional delete: two concurrent correct submissions can't both succeed
-        return conn.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ? AND code_hash = ?", (email, purpose, row["code_hash"])).rowcount == 1
+        if conn.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ? AND code_hash = ?", (email, purpose, row["code_hash"])).rowcount != 1:
+            return False
+        conn.execute("DELETE FROM code_attempts WHERE email = ? AND purpose = ?", (email, purpose))
+        return True
     conn.execute("UPDATE email_codes SET attempts = attempts + 1 WHERE email = ? AND purpose = ?", (email, purpose))
+    conn.execute("DELETE FROM code_attempts WHERE email = ? AND purpose = ? AND source = ?", (email, purpose, src))
+    conn.execute("INSERT INTO code_attempts (email, purpose, source, code_created_at, count) VALUES (?, ?, ?, ?, ?)", (email, purpose, src, row["created_at"], mine_n + 1))
     return False
 
 
@@ -285,11 +301,11 @@ def request_reset(email: str) -> None:
         send_code(email, "reset")
 
 
-def reset_password(email: str, code: str, password: str) -> dict:
+def reset_password(email: str, code: str, password: str, source: str = "") -> dict:
     email, password = email.strip().lower(), _check_password(password)
     with connect() as conn:
         user = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-        if not user or not _take_code(conn, email, "reset", code):
+        if not user or not _take_code(conn, email, "reset", code, source):
             raise AccountError("That code is wrong or has expired. Request a new one.")
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), user["id"]))
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))  # sign out every other device
