@@ -43,3 +43,19 @@ def test_entries_older_than_a_day_stop_counting(monkeypatch):
     assert not mailer.send_mail("d3@example.com", "s", "b")
     t[0] += 86401
     assert mailer.send_mail("d3@example.com", "s", "b")
+
+
+def test_resend_backend_posts_to_resend(monkeypatch):
+    calls = []
+
+    class R:
+        status, data = 200, b"{}"
+
+    monkeypatch.setenv("MAIL_BACKEND", "resend")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("SMTP_FROM", "MailGuard <no-reply@example.com>")
+    monkeypatch.setattr(mailer._http, "request", lambda method, url, body, headers: calls.append((url, headers, body)) or R())
+    assert mailer.send_mail("to@example.com", "Hi", "Body", purpose="verify")
+    url, headers, body = calls[0]
+    assert url == "https://api.resend.com/emails" and headers["Authorization"] == "Bearer re_test"
+    assert b'"to": ["to@example.com"]' in body and b"MailGuard <no-reply@example.com>" in body

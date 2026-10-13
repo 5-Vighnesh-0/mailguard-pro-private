@@ -1182,7 +1182,8 @@ def _deep_checks() -> dict:
             logger.error(f"Health: Redis check failed: {e.__class__.__name__}: {str(e)[:120]}")
             checks["redis"] = f"error ({e.__class__.__name__})"
     backend = os.getenv("MAIL_BACKEND", "console").lower()
-    checks["mail"] = backend if backend != "brevo" or os.getenv("BREVO_API_KEY") else "error (BREVO_API_KEY missing)"
+    key = {"brevo": "BREVO_API_KEY", "resend": "RESEND_API_KEY"}.get(backend)
+    checks["mail"] = f"error ({key} missing)" if key and not os.getenv(key) else backend
     checks["error_tracking"] = "sentry" if os.getenv("SENTRY_DSN") else "off"
     _deep.update(at=time.time(), checks=checks)
     return checks

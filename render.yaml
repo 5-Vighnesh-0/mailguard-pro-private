@@ -28,12 +28,17 @@ services:
         value: system
       # Email for sign-up codes, password resets and alerts. Brevo's HTTPS API, because
       # Render's free plan blocks outbound SMTP ports (25, 465, 587).
+      # Resend: no phone verification; free 3,000/month, 100/day (budget kept under that)
       - key: MAIL_BACKEND
-        value: brevo
-      - key: BREVO_API_KEY # Brevo -> SMTP & API -> API Keys
+        value: resend
+      - key: RESEND_API_KEY # resend.com -> API Keys
         sync: false
-      - key: SMTP_FROM # the sender you verified in Brevo, e.g. MailGuard <you@gmail.com>
+      - key: SMTP_FROM # a sender on your domain verified in Resend, e.g. MailGuard <no-reply@yourdomain>
         sync: false
+      - key: MAIL_DAILY_BUDGET
+        value: "90"
+      - key: MAIL_RESET_RESERVE
+        value: "20"
       # Mobile app sign-in
       # Only the installed app may receive sign-in codes. Never add exp:// or host.exp.Exponent:
       # any Expo Go project could then receive a victim's code or Apple token (account takeover).

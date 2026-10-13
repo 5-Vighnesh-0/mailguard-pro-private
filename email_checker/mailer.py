@@ -3,8 +3,10 @@ mailer.py — Outbound email for monitoring confirmations and alerts.
 
 MAIL_BACKEND=console (default) logs messages instead of sending, which is
 what you want in development. MAIL_BACKEND=smtp sends through SMTP_HOST.
-MAIL_BACKEND=brevo sends through Brevo's HTTPS API (BREVO_API_KEY): use it
-where outbound SMTP ports are blocked, e.g. Render's free plan.
+MAIL_BACKEND=brevo sends through Brevo's HTTPS API (BREVO_API_KEY), and
+MAIL_BACKEND=resend through Resend's (RESEND_API_KEY; no phone verification, but the
+sender must be on a domain verified in Resend). Use an HTTPS backend where outbound
+SMTP ports are blocked, e.g. Render's free plan.
 """
 
 import hashlib
@@ -90,6 +92,8 @@ def send_mail(to: str, subject: str, body: str, purpose: str = "other") -> bool:
     backend = os.getenv("MAIL_BACKEND", "console").lower()
     if backend == "brevo":
         return _send_brevo(msg, body)
+    if backend == "resend":
+        return _send_resend(msg, body)
     if backend != "smtp":
         outbox.append(msg)
         del outbox[:-50]
@@ -137,5 +141,25 @@ def _send_brevo(msg: EmailMessage, body: str) -> bool:
     if r.status >= 300:
         # Brevo's error body names the problem (e.g. unverified sender); it never echoes the key
         logger.error(f"Brevo refused mail to {msg['To']}: HTTP {r.status} {r.data[:300]!r}")
+        return False
+    return True
+
+
+def _send_resend(msg: EmailMessage, body: str) -> bool:
+    """POST to Resend's email API (HTTPS). SMTP_FROM must be on a domain verified in Resend."""
+    payload = {"from": msg["From"], "to": [msg["To"]], "subject": msg["Subject"], "text": body}
+    try:
+        r = _http.request(
+            "POST",
+            "https://api.resend.com/emails",
+            body=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {os.getenv('RESEND_API_KEY', '')}", "Content-Type": "application/json"},
+        )
+    except Exception as e:
+        logger.error(f"Sending mail to {msg['To']} via Resend failed: {e.__class__.__name__}")
+        return False
+    if r.status >= 300:
+        # Resend's error names the problem (e.g. domain not verified); it never echoes the key
+        logger.error(f"Resend refused mail to {msg['To']}: HTTP {r.status} {r.data[:300]!r}")
         return False
     return True
