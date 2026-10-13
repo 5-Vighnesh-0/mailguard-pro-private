@@ -1183,6 +1183,7 @@ def _deep_checks() -> dict:
             checks["redis"] = f"error ({e.__class__.__name__})"
     backend = os.getenv("MAIL_BACKEND", "console").lower()
     checks["mail"] = backend if backend != "brevo" or os.getenv("BREVO_API_KEY") else "error (BREVO_API_KEY missing)"
+    checks["error_tracking"] = "sentry" if os.getenv("SENTRY_DSN") else "off"
     _deep.update(at=time.time(), checks=checks)
     return checks
 
