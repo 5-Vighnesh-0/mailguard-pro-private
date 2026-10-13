@@ -8,7 +8,7 @@ ship in the app and the same flow works in Expo Go and in store builds:
   provider ──code──▶ /api/auth/oauth/<p>/callback  (exchange with our secret)
   callback ──one-time code──▶ app redirect ──code + PKCE verifier──▶ /finish ──▶ session
 
-The app redirect must start with an APP_REDIRECT_PREFIXES entry, and the hand-off
+The app redirect must match an APP_REDIRECT_PREFIXES entry exactly, and the hand-off
 code only becomes a session with the verifier the app kept, so a code
 intercepted on the way back to the app is useless on its own.
 
@@ -63,8 +63,21 @@ def enabled() -> list:
 
 
 def redirect_allowed(url: str) -> bool:
-    prefixes = [p.strip() for p in os.getenv("APP_REDIRECT_PREFIXES", "mailguard://").split(",") if p.strip()]
-    return any(url.startswith(p) for p in prefixes)
+    """Exact match per APP_REDIRECT_PREFIXES entry; an entry ending in * is a prefix (dev only).
+
+    Exact, not prefix (audit M1): the app only ever returns to mailguard://auth, so nothing else
+    under the scheme should receive a code. A bare scheme ("mailguard://", the old setting)
+    means that one route. Full fix: verified https App Links / Universal Links.
+    """
+    for p in (p.strip() for p in os.getenv("APP_REDIRECT_PREFIXES", "mailguard://auth").split(",")):
+        if not p:
+            continue
+        if p.endswith("*"):
+            if url.startswith(p[:-1]):
+                return True
+        elif url == (p + "auth" if p.endswith("://") else p):
+            return True
+    return False
 
 
 def callback_url(provider: str) -> str:

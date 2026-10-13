@@ -106,3 +106,15 @@ def test_an_abandoned_hand_off_holds_no_session(client, monkeypatch):
         sessions = conn.execute("SELECT COUNT(*) AS n FROM sessions").fetchone()["n"]
     assert rows and not any("token" in d for d in rows)
     assert sessions == 0
+
+
+def test_only_the_exact_app_route_may_receive_codes(monkeypatch):
+    # audit M1: exact match, so nothing else under the scheme gets a hand-off code
+    monkeypatch.setenv("APP_REDIRECT_PREFIXES", "mailguard://auth")
+    assert oauth.redirect_allowed("mailguard://auth")
+    for bad in ("mailguard://auth.evil", "mailguard://other", "mailguard://auth/x", "exp://1.2.3.4:8081/--/auth"):
+        assert not oauth.redirect_allowed(bad), bad
+    monkeypatch.setenv("APP_REDIRECT_PREFIXES", "mailguard://")  # the old setting still means only /auth
+    assert oauth.redirect_allowed("mailguard://auth") and not oauth.redirect_allowed("mailguard://other")
+    monkeypatch.setenv("APP_REDIRECT_PREFIXES", "mailguard://auth, exp://*")  # explicit dev prefix
+    assert oauth.redirect_allowed("exp://1.2.3.4:8081/--/auth")

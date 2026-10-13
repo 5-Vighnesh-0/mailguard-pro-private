@@ -38,7 +38,7 @@ services:
       # Only the installed app may receive sign-in codes. Never add exp:// or host.exp.Exponent:
       # any Expo Go project could then receive a victim's code or Apple token (account takeover).
       - key: APP_REDIRECT_PREFIXES
-        value: mailguard://
+        value: mailguard://auth
       - key: APPLE_AUDIENCES
         value: com.mailguard.app
       - key: GITHUB_CLIENT_ID
