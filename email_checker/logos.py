@@ -44,7 +44,8 @@ def sniff(data: bytes):
 def _get_once(url: str, limit: int, truncate: bool = False):
     """One pinned HTTPS GET. Returns (status, location, body) or None."""
     parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname:
+    # 443 only: icons never need another port, and this keeps the fetcher from probing services (audit L5)
+    if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
         return None
     host = parts.hostname
     ip = resolve_public_ip(host)

@@ -38,20 +38,30 @@ def validate_domain(domain: str) -> str:
     return domain
 
 
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def is_public_ip(ip: str) -> bool:
+    """Globally routable unicast only (audit L5: is_private alone lets 100.64.0.0/10 through).
+    IPv4 hidden inside IPv6 (mapped ::ffff:a.b.c.d, NAT64 64:ff9b::a.b.c.d) is judged as IPv4."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if addr.version == 6:
+        inner = addr.ipv4_mapped or (ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF) if addr in _NAT64 else None)
+        if inner is not None:
+            addr = inner
+    return addr.is_global and not addr.is_multicast
+
+
 def is_private_ip(ip: str) -> bool:
     """Check if IP is private/reserved (DNS rebinding protection)."""
     try:
-        ip_obj = ipaddress.ip_address(ip)
-        return (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_multicast
-            or ip_obj.is_reserved
-            or ip_obj.is_unspecified
-        )
+        ipaddress.ip_address(ip)
     except ValueError:
         return False
+    return not is_public_ip(ip)
 
 
 def validate_domain_safe(domain: str) -> str:

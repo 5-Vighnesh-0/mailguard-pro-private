@@ -28,6 +28,8 @@ import dns.rcode
 import dns.rdatatype
 import dns.resolver
 
+from email_checker.validators import is_public_ip
+
 logger = logging.getLogger(__name__)
 
 PUBLIC_RESOLVERS = {
@@ -280,8 +282,7 @@ def _query_resolver(ip: str, name: str, rtype: str) -> dict:
 
 
 def _is_public_ip(ip: str) -> bool:
-    addr = ipaddress.ip_address(ip)
-    return not (addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_multicast or addr.is_reserved or addr.is_unspecified)
+    return is_public_ip(ip)
 
 
 def _authoritative_ips(zone: str) -> list:

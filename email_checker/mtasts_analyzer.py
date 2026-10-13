@@ -11,7 +11,6 @@ a second DNS answer can't redirect it. Redirects are never followed
 (RFC 8461 §3.3) and the body is capped.
 """
 
-import ipaddress
 import logging
 import socket
 import time
@@ -19,6 +18,7 @@ import time
 import certifi
 import urllib3
 from email_checker.dns_collecter import safe_dns_query
+from email_checker.validators import is_public_ip
 
 logger = logging.getLogger(__name__)
 
@@ -85,15 +85,7 @@ def mx_matches(pattern: str, host: str) -> bool:
 
 
 def _is_public(ip: str) -> bool:
-    addr = ipaddress.ip_address(ip)
-    return not (
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-    )
+    return is_public_ip(ip)
 
 
 def resolve_public_ip(host: str):
