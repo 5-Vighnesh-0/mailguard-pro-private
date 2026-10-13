@@ -20,13 +20,13 @@ export function SearchCapsule({ onSubmit, autoFocus, inputRef }: { onSubmit: (do
   const [glow] = useState(() => new Animated.Value(0.6));
 
   useEffect(() => {
-    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true }));
+    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: !isWeb }));
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => !reduce && loop.start());
     return () => loop.stop();
   }, [spin]);
 
   useEffect(() => {
-    Animated.timing(glow, { toValue: focused ? 1 : 0.6, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(glow, { toValue: focused ? 1 : 0.6, duration: 250, useNativeDriver: !isWeb }).start();
   }, [focused, glow]);
 
   const cleaned = cleanDomain(value);
@@ -87,7 +87,9 @@ export function SearchCapsule({ onSubmit, autoFocus, inputRef }: { onSubmit: (do
           )}
           <Tap onPress={submit} style={s.button} accessibilityRole="button" accessibilityLabel="Analyze domain">
             <Text style={s.buttonText}>Analyze</Text>
-            <Icon ios="arrow.right" material="arrow_forward" size={15} color={color.accentInk} />
+            <View style={s.buttonDisk}>
+              <Icon ios="arrow.right" material="arrow_forward" size={13} color={color.accent} />
+            </View>
           </Tap>
         </View>
       </View>
@@ -104,11 +106,11 @@ export function SearchCapsule({ onSubmit, autoFocus, inputRef }: { onSubmit: (do
 
 const s = StyleSheet.create({
   shell: {
-    borderRadius: 18,
+    borderRadius: 30,
     padding: 1.5,
     overflow: "hidden",
-    backgroundColor: "rgba(148,180,220,0.16)",
-    shadowColor: "#020814",
+    backgroundColor: "rgba(232,240,210,0.16)",
+    shadowColor: "#000000",
     shadowOpacity: 0.55,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
@@ -116,11 +118,12 @@ const s = StyleSheet.create({
   },
   // Top-right quarter of the rotating square: sweeps the border as it turns
   wedge: { position: "absolute", left: "50%", top: 0, width: "50%", height: "50%", transformOrigin: "0% 100%" },
-  inner: { flexDirection: "row", alignItems: "center", gap: 10, height: 60, paddingLeft: 14, paddingRight: 6, borderRadius: 16.5, backgroundColor: color.deep },
+  inner: { flexDirection: "row", alignItems: "center", gap: 10, height: 60, paddingLeft: 16, paddingRight: 6, borderRadius: 28.5, backgroundColor: color.deep },
   // minWidth 0: without it a web TextInput keeps its intrinsic width and pushes the button out
   input: { flex: 1, minWidth: 0, height: "100%", color: color.ink, fontSize: 16, ...font.mono },
-  button: { flexDirection: "row", alignItems: "center", gap: 6, height: 48, paddingHorizontal: 16, borderRadius: 12, backgroundColor: color.accent, ...gradient(PRIMARY_GRADIENT) },
-  buttonText: { color: color.accentInk, fontSize: 15, ...font.bodySemi },
+  button: { flexDirection: "row", alignItems: "center", gap: 8, height: 48, paddingLeft: 16, paddingRight: 6, borderRadius: 24, backgroundColor: color.accent, ...gradient(PRIMARY_GRADIENT) },
+  buttonText: { color: color.accentInk, fontSize: 15, ...font.display, letterSpacing: -0.2 },
+  buttonDisk: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.accentInk },
   error: { color: color.fail, fontSize: 13, ...font.body, marginTop: 10 },
   preview: { color: color.inkMuted, fontSize: 13, ...font.body, marginTop: 10 },
 });

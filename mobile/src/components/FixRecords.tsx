@@ -138,7 +138,6 @@ export function FixRecords({ report }: { report: ScanReport }) {
       <PrimaryButton
         label="Send all to your developer"
         onPress={() => Share.share({ message: handoffText(report), title: `Email security fixes for ${report.domain}` }).catch(() => {})}
-        icon={<Icon ios="paperplane.fill" material="send" size={15} color={color.ink} />}
         style={{ marginTop: 6 }}
       />
     </View>
@@ -151,7 +150,7 @@ const s = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   title: { ...font.bodySemi, fontSize: 17, color: color.ink },
   tag: { height: 22, paddingHorizontal: 9, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1 },
-  tagNew: { backgroundColor: "rgba(45,212,191,0.14)", borderColor: "rgba(45,212,191,0.5)" },
+  tagNew: { backgroundColor: "rgba(212,255,63,0.14)", borderColor: "rgba(212,255,63,0.5)" },
   tagUpdate: { backgroundColor: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.4)" },
   tagText: { ...font.bodySemi, fontSize: 12 },
   rows: { marginHorizontal: -16, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line, marginBottom: 8 },

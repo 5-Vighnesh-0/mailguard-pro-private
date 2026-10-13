@@ -1,23 +1,23 @@
 import { Platform, type TextStyle, type ViewStyle } from "react-native";
 
-// Navy & teal (owner's brief, 13 Oct 2026): deep navy ground, near-white ink, one teal
-// accent; pass / warn / fail tuned to stay distinct on navy. Every text colour here
-// is at least 5:1 on `surfaceHigh`, the lightest ground (checked with the WCAG formula).
+// Black & lime (owner's brief, 13 Oct 2026): near-black ground, warm off-white ink, one
+// electric-lime accent (the website's signal colour); pass / warn / fail stay distinct from it.
+// Every text colour here is at least 5:1 on `surfaceHigh`, the lightest ground.
 export const color = {
-  void: "#0B1628",
+  void: "#050505",
   /** inputs and inset code blocks: one step deeper than the ground */
-  deep: "#081221",
-  surface: "#11213A",
-  surfaceHigh: "#182C49",
-  line: "rgba(148,180,220,0.12)",
-  lineStrong: "rgba(148,180,220,0.22)",
-  ink: "#F2F6FB",
-  inkMuted: "#C2CFDF",
-  inkDim: "#93A6BF",
-  accent: "#2DD4BF",
-  accentSoft: "#5EEAD4",
-  /** text and icons on a teal fill (7.8:1) */
-  accentInk: "#042F2A",
+  deep: "#000000",
+  surface: "#0F100D",
+  surfaceHigh: "#181A14",
+  line: "rgba(232,240,210,0.09)",
+  lineStrong: "rgba(232,240,210,0.18)",
+  ink: "#F4F6EE",
+  inkMuted: "#C4C8B8",
+  inkDim: "#8E9383",
+  accent: "#D4FF3F",
+  accentSoft: "#E3FF80",
+  /** text and icons on a lime fill */
+  accentInk: "#141A00",
   sky: "#7DD3FC",
   pass: "#4ADE80",
   warn: "#FBBF24",
@@ -32,10 +32,12 @@ export const alpha = (hex: string, a: number) => {
 
 const system = Platform.select({ ios: "System", android: "sans-serif", default: "system-ui, -apple-system, Roboto, sans-serif" });
 
-// System face carries the UI (SF Pro / Roboto, per the platform guidance);
+// Archivo (the website's display face) for headlines; the system face carries the UI;
 // JetBrains Mono only for addresses, DNS records and other data.
 export const font = {
-  display: { fontFamily: system, fontWeight: "700" },
+  display: { fontFamily: "Archivo_800ExtraBold" },
+  /** the stage words: one per screen, very large */
+  black: { fontFamily: "Archivo_900Black" },
   displayMedium: { fontFamily: system, fontWeight: "600" },
   body: { fontFamily: system, fontWeight: "400" },
   bodyMedium: { fontFamily: system, fontWeight: "500" },
@@ -45,8 +47,8 @@ export const font = {
 } satisfies Record<string, TextStyle>;
 
 export const type = {
-  hero: { ...font.display, fontSize: 38, lineHeight: 43, letterSpacing: -0.9, color: color.ink },
-  title: { ...font.display, fontSize: 30, lineHeight: 35, letterSpacing: -0.6, color: color.ink },
+  hero: { ...font.display, fontSize: 42, lineHeight: 44, letterSpacing: -1.6, color: color.ink },
+  title: { ...font.display, fontSize: 34, lineHeight: 37, letterSpacing: -1.1, color: color.ink },
   heading: { ...font.bodySemi, fontSize: 19, lineHeight: 24, letterSpacing: -0.3, color: color.ink },
   body: { ...font.body, fontSize: 16, lineHeight: 23, color: color.inkMuted },
   small: { ...font.body, fontSize: 14, lineHeight: 20, color: color.inkMuted },

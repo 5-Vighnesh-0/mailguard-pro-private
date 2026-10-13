@@ -128,7 +128,7 @@ export function Walkthrough() {
           <PhotoPlane photo={sl.photo} width={W} height={photoH + insets.top} focus={sl.focus} opacity={0.9} />
         </Animated.View>
       ))}
-      <View pointerEvents="none" style={[s.scrim, { height: photoH + insets.top }, gradient("linear-gradient(180deg, rgba(11,22,40,0.7) 0%, rgba(11,22,40,0.05) 24%, rgba(11,22,40,0.8) 52%, #0B1628 76%)")]} />
+      <View pointerEvents="none" style={[s.scrim, { height: photoH + insets.top }, gradient("linear-gradient(180deg, rgba(5,5,5,0.7) 0%, rgba(5,5,5,0.05) 24%, rgba(5,5,5,0.8) 52%, #050505 76%)")]} />
 
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>
         <View style={s.brand}>
@@ -188,7 +188,7 @@ export function Walkthrough() {
             />
           ))}
         </View>
-        <PrimaryButton label={last ? "Start checking" : "Next"} onPress={next} style={{ alignSelf: "stretch" }} icon={<Icon ios="arrow.right" material="arrow_forward" size={16} color={color.accentInk} />} />
+        <PrimaryButton label={last ? "Start checking" : "Next"} onPress={next} style={{ alignSelf: "stretch" }} />
       </View>
     </Animated.View>
   );
@@ -201,7 +201,7 @@ const s = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
   mark: { width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: color.accent },
   brandText: { ...font.display, fontSize: 17, color: color.ink, letterSpacing: -0.3 },
-  skip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: "rgba(8,18,33,0.7)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  skip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: "rgba(3,3,2,0.7)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   skipText: { ...font.bodySemi, fontSize: 15, color: color.ink },
   copy: { width: "100%", maxWidth: 560, alignSelf: "center", paddingHorizontal: 24 },
   kicker: { ...type.label, color: color.accentSoft },

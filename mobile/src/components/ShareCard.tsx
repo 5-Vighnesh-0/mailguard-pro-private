@@ -7,7 +7,7 @@ import { color, font, gradeColor, gradient, isWeb, radius } from "../lib/theme";
 import type { ScanReport } from "../lib/types";
 
 const SHIELD = require("../../assets/plates/hero-shield.png");
-const LIGHT = { pass: "45,212,191", warn: "251,191,36", fail: "248,113,113" } as const;
+const LIGHT = { pass: "212,255,63", warn: "251,191,36", fail: "248,113,113" } as const;
 const TONE = { pass: color.pass, warn: color.warn, fail: color.fail } as const;
 
 /** A 4:5 report card (the Wallet / Fitness share pattern), rendered off-screen and captured to PNG. */

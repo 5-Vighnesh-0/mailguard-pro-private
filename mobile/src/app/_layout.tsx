@@ -1,3 +1,4 @@
+import { Archivo_700Bold, Archivo_800ExtraBold, Archivo_900Black } from "@expo-google-fonts/archivo";
 import { JetBrainsMono_400Regular, JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -19,6 +20,9 @@ export { ErrorBoundary } from "expo-router";
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
+    Archivo_700Bold,
+    Archivo_800ExtraBold,
+    Archivo_900Black,
     JetBrainsMono_400Regular,
     JetBrainsMono_600SemiBold,
   });

@@ -1,9 +1,9 @@
 import type { AndroidSymbol, SFSymbol } from "expo-symbols";
 import { Link, router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { useReduceMotion } from "../../../lib/motion";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Aurora } from "../../../components/Aurora";
 import { CountUp } from "../../../components/CountUp";
 import { PassportStory } from "../../../components/PassportStory";
 import { DomainLogo } from "../../../components/DomainLogo";
@@ -11,6 +11,7 @@ import { Reveal } from "../../../components/Reveal";
 import { GradeChip } from "../../../components/GradeChip";
 import { Icon } from "../../../components/Icon";
 import { SearchCapsule } from "../../../components/SearchCapsule";
+import { LiveMark, STAGE, StageHero } from "../../../components/Stage";
 import { Card, Heading, Tap } from "../../../components/ui";
 import { useAccount } from "../../../lib/account";
 import { FREE_SCANS, freeUsed } from "../../../lib/gate";
@@ -45,6 +46,7 @@ export default function Scan() {
     }, []),
   );
   const left = Math.max(0, FREE_SCANS - used);
+  const { height: screenH } = useWindowDimensions();
   const [scrollY] = useState(() => new Animated.Value(0));
   const scroll = useRef<ScrollView>(null);
   const input = useRef<TextInput>(null);
@@ -56,7 +58,6 @@ export default function Scan() {
 
   return (
     <View style={s.screen}>
-      <Aurora />
       <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
           <Animated.ScrollView
@@ -66,37 +67,47 @@ export default function Scan() {
             scrollEventThrottle={16}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
           >
-            <View style={s.brandRow}>
-              <View style={s.mark}>
-                <Icon ios="checkmark.shield.fill" material="verified_user" size={17} color={color.accentInk} />
+            {/* Orient: what this is, and the search, in the first screen, over the stamp photograph */}
+            <StageHero
+              image={STAGE.scan}
+              word="Scan"
+              bleed={22}
+              height={Math.round(Math.min(720, screenH * 0.8))}
+              focusY={0.3}
+              scrollY={scrollY}
+              eyebrow="Email domain security"
+              top={
+                <View style={s.brandRow}>
+                  <LiveMark size={36} />
+                  <Text style={s.brand}>MailGuard</Text>
+                  <Pressable onPress={showWalkthrough} style={({ pressed }) => [s.round, { marginLeft: "auto" }, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel="How MailGuard works" accessibilityHint="Replays the introduction">
+                    <Icon ios="questionmark" material="question_mark" size={17} color={color.inkMuted} />
+                  </Pressable>
+                  <Pressable onPress={() => router.push("/account")} style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={user ? `Account, signed in as ${user.email}` : "Sign in"}>
+                    {user ? <Text style={s.accountInitial}>{user.email[0].toUpperCase()}</Text> : <Icon ios="person.crop.circle" material="account_circle" size={20} color={color.inkMuted} />}
+                  </Pressable>
+                </View>
+              }
+              headline={
+                <Text style={[type.hero, s.hero]} accessibilityRole="header">
+                  Can someone fake email <Text style={{ color: color.accent }}>from your domain?</Text>
+                </Text>
+              }
+              lead="Enter a domain to check SPF, DKIM, DMARC, MX and blocklists. You get a score and the exact fix."
+            >
+              <View style={{ marginTop: 20 }}>
+                <SearchCapsule onSubmit={openReport} inputRef={input} />
               </View>
-              <Text style={s.brand}>MailGuard</Text>
-              <Pressable onPress={showWalkthrough} style={({ pressed }) => [s.round, { marginLeft: "auto" }, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel="How MailGuard works" accessibilityHint="Replays the introduction">
-                <Icon ios="questionmark" material="question_mark" size={17} color={color.inkMuted} />
-              </Pressable>
-              <Pressable onPress={() => router.push("/account")} style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={user ? `Account, signed in as ${user.email}` : "Sign in"}>
-                {user ? <Text style={s.accountInitial}>{user.email[0].toUpperCase()}</Text> : <Icon ios="person.crop.circle" material="account_circle" size={20} color={color.inkMuted} />}
-              </Pressable>
-            </View>
-
-            {/* Orient: what this is, and the search, in the first screen */}
-            <Text style={s.kicker}>Email domain security</Text>
-            <Text style={[type.hero, s.hero]} accessibilityRole="header">
-              Can someone fake email <Text style={{ color: color.accentSoft }}>from your domain?</Text>
-            </Text>
-            <Text style={[type.body, s.lead]}>Enter a domain to check SPF, DKIM, DMARC, MX and blocklists. You get a score and the exact fix.</Text>
-            <View style={{ marginTop: 20 }}>
-              <SearchCapsule onSubmit={openReport} inputRef={input} />
-            </View>
-            <View style={s.chips}>
-              <Text style={type.caption}>Try</Text>
-              {EXAMPLES.map((d) => (
-                <Tap key={d} onPress={() => openReport(d)} style={s.chip} accessibilityRole="button" accessibilityLabel={`Scan ${d}`}>
-                  <DomainLogo domain={d} size={20} />
-                  <Text style={s.chipText}>{d}</Text>
-                </Tap>
-              ))}
-            </View>
+              <View style={s.chips}>
+                <Text style={type.caption}>Try</Text>
+                {EXAMPLES.map((d) => (
+                  <Tap key={d} onPress={() => openReport(d)} style={s.chip} accessibilityRole="button" accessibilityLabel={`Scan ${d}`}>
+                    <DomainLogo domain={d} size={20} />
+                    <Text style={s.chipText}>{d}</Text>
+                  </Tap>
+                ))}
+              </View>
+            </StageHero>
 
             {/* Choose: four plain doors */}
             <Heading>What do you want to do?</Heading>
@@ -105,19 +116,22 @@ export default function Scan() {
                 <Reveal key={a.title} index={i} style={s.cell}>
                   <Tap
                     onPress={() => (a.href ? router.push(a.href) : focusSearch())}
-                    style={s.action}
+                    style={[s.action, i === 0 && s.actionMain]}
                     accessibilityRole="button"
                     accessibilityLabel={`${a.title}. ${a.sub}`}
                   >
-                    <View style={s.actionIcon}>
-                      <Icon ios={a.ios} material={a.material} size={20} color={color.accent} />
+                    <View style={[s.actionIcon, i === 0 && { backgroundColor: alpha(color.accentInk, 0.12) }]}>
+                      <Icon ios={a.ios} material={a.material} size={20} color={i === 0 ? color.accentInk : color.accent} />
                     </View>
-                    <Text style={s.actionTitle}>{a.title}</Text>
-                    <Text style={s.actionSub}>{a.sub}</Text>
+                    <Text style={[s.actionTitle, i === 0 && { color: color.accentInk }]}>{a.title}</Text>
+                    <Text style={[s.actionSub, i === 0 && { color: alpha(color.accentInk, 0.75) }]}>{a.sub}</Text>
                   </Tap>
                 </Reveal>
               ))}
             </View>
+
+            {/* Signature: the grade stamp slams down as it scrolls into view */}
+            <StampMoment scrollY={scrollY} />
 
             {recent.length > 0 && (
               <>
@@ -157,7 +171,7 @@ export default function Scan() {
               </Text>
               <Text style={[type.small, { marginTop: 4 }]}>Open a real passport and follow one email through the checkpoints.</Text>
             </View>
-            <PassportStory scrollY={scrollY} onSkip={focusSearch} />
+            <PassportStory scrollY={scrollY} onSkip={focusSearch} scrollTo={(y) => scroll.current?.scrollTo({ y, animated: true })} />
 
             {/* Proof, as measured (benchmark in the repo): planted faults, then counted */}
             <Reveal scrollY={scrollY} style={s.proof}>
@@ -203,17 +217,58 @@ export default function Scan() {
   );
 }
 
+/**
+ * One grade, stamped: as this block scrolls up the screen the stamp drops from above,
+ * overshoots and settles at a tilt (scroll-driven, UI thread). Reduce Motion shows it placed.
+ */
+function StampMoment({ scrollY }: { scrollY: Animated.Value }) {
+  const reduce = useReduceMotion();
+  const { height } = useWindowDimensions();
+  const [y, setY] = useState<number | null>(null);
+  const from = (y ?? 0) - height * 0.9;
+  const p = y == null || reduce ? null : scrollY.interpolate({ inputRange: [from, from + height * 0.35], outputRange: [0, 1], extrapolate: "clamp" });
+  const stamp = p && {
+    opacity: p.interpolate({ inputRange: [0, 0.5, 0.7], outputRange: [0, 0.2, 1] }),
+    transform: [
+      { scale: p.interpolate({ inputRange: [0, 0.7, 0.82, 1], outputRange: [2.4, 0.92, 1.04, 1] }) },
+      { rotate: p.interpolate({ inputRange: [0, 1], outputRange: ["-28deg", "-9deg"] }) },
+    ],
+  };
+  const ink = p && { opacity: p.interpolate({ inputRange: [0.68, 0.75, 1], outputRange: [0, 0.9, 0.35] }), transform: [{ scale: p.interpolate({ inputRange: [0.68, 1], outputRange: [0.8, 1.5], extrapolate: "clamp" }) }] };
+  return (
+    <View style={s.stampRow} onLayout={(e) => setY(e.nativeEvent.layout.y)}>
+      <View style={s.stampBox}>
+        <Animated.View style={[s.stampInk, ink]} />
+        <Animated.View style={[s.stamp, stamp]}>
+          <Text style={s.stampGrade}>A</Text>
+          <Text style={s.stampSmall}>VERIFIED</Text>
+        </Animated.View>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.stampTitle}>One grade, stamped in seconds.</Text>
+        <Text style={[type.small, { marginTop: 6 }]}>SPF, DKIM, DMARC and MX scored out of 100, blocklists checked, and the exact record to fix it.</Text>
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  actionMain: { backgroundColor: color.accent, borderColor: color.accent },
+  stampRow: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: 40, marginBottom: 8 },
+  stampBox: { width: 112, height: 112, alignItems: "center", justifyContent: "center" },
+  stampInk: { position: "absolute", width: 100, height: 100, borderRadius: 50, backgroundColor: alpha(color.accent, 0.25) },
+  stamp: { width: 104, height: 104, borderRadius: 52, borderWidth: 4, borderColor: color.accent, alignItems: "center", justifyContent: "center", backgroundColor: alpha(color.accent, 0.06) },
+  stampGrade: { ...font.black, fontSize: 50, lineHeight: 54, color: color.accent },
+  stampSmall: { ...font.monoBold, fontSize: 9.5, letterSpacing: 2, color: color.accent, marginTop: -4 },
+  stampTitle: { ...font.display, fontSize: 24, lineHeight: 27, letterSpacing: -0.6, color: color.ink },
   screen: { flex: 1, backgroundColor: color.void },
-  content: { width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 22, paddingTop: 12, paddingBottom: 40 },
+  content: { width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 22, paddingTop: 0, paddingBottom: 40 },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  mark: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", ...gradient("linear-gradient(135deg, #5eead4 0%, #14b8a6 100%)"), backgroundColor: color.accent },
+  mark: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", ...gradient("linear-gradient(135deg, #e3ff80 0%, #a8d600 100%)"), backgroundColor: color.accent },
   brand: { ...font.display, fontSize: 19, color: color.ink, letterSpacing: -0.3 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   accountInitial: { ...font.bodySemi, fontSize: 16, color: color.accentSoft },
-  kicker: { ...type.label, color: color.accentSoft, marginTop: 30 },
-  hero: { marginTop: 10 },
-  lead: { marginTop: 12, maxWidth: 520 },
+  hero: { marginTop: 2 },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 14 },
   chip: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 36, paddingLeft: 7, paddingRight: 12, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   chipText: { ...font.mono, fontSize: 12.5, color: color.inkMuted },

@@ -15,7 +15,7 @@ import { ShieldImpact, impactKind } from "./ShieldImpact";
 import { PrimaryButton, Tap } from "./ui";
 
 // The hero light follows the forgery outcome: blue when fakes are blocked, amber when they land in spam, red when they reach inboxes
-const LIGHT = { pass: "45,212,191", warn: "251,191,36", fail: "248,113,113" } as const;
+const LIGHT = { pass: "212,255,63", warn: "251,191,36", fail: "248,113,113" } as const;
 
 // Measured from the approved comp (624px wide = 390pt): 1 comp px = 0.625pt.
 const OUTCOME = {
@@ -290,7 +290,7 @@ const s = StyleSheet.create({
 
   stage: { height: 192, marginTop: 0, alignItems: "center", justifyContent: "center" },
   glow: { position: "absolute", width: 360, height: 360, top: (192 - 360) / 2, left: "50%", marginLeft: -180 },
-  halo: { position: "absolute", width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: "rgba(94,234,212,0.14)" },
+  halo: { position: "absolute", width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: "rgba(227,255,128,0.14)" },
   score: { ...font.display, fontSize: 96, lineHeight: 100, letterSpacing: -3.5, color: color.ink, textAlign: "center", fontVariant: ["tabular-nums"], marginTop: -6 },
   scoreOf: { ...font.bodySemi, fontSize: 11.5, letterSpacing: 1.4, color: color.inkDim, textAlign: "center" },
   gradePill: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 9, minHeight: 32, paddingHorizontal: 14, marginTop: 8, borderRadius: radius.pill, backgroundColor: color.surfaceHigh },
@@ -303,7 +303,7 @@ const s = StyleSheet.create({
   card: { marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
   cardTitle: { ...font.bodySemi, fontSize: 17.5, color: color.ink, letterSpacing: -0.2 },
-  mail: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "#081221", borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  mail: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "#000000", borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   mailHead: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   mailLabel: { ...font.bodyMedium, fontSize: 13, color: color.ink },
   mailMeta: { ...font.body, fontSize: 13, color: color.inkDim },
@@ -318,12 +318,12 @@ const s = StyleSheet.create({
 
   gapsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 9 },
   gapsTitle: { ...font.bodySemi, fontSize: 18, color: color.ink, letterSpacing: -0.4 },
-  badge: { height: 22, paddingHorizontal: 10, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(45,212,191,0.6)", backgroundColor: "rgba(45,212,191,0.14)" },
+  badge: { height: 22, paddingHorizontal: 10, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(212,255,63,0.6)", backgroundColor: "rgba(212,255,63,0.14)" },
   badgeText: { ...font.bodySemi, fontSize: 13, color: color.accentSoft, fontVariant: ["tabular-nums"] },
   list: { borderRadius: 18, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingHorizontal: 14, paddingVertical: 11 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  iconTile: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(45,212,191,0.4)" },
+  iconTile: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(212,255,63,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(212,255,63,0.4)" },
   rowTitle: { ...font.bodyMedium, fontSize: 15.5, color: color.ink },
   rowProto: { ...font.bodyMedium, fontSize: 12, color: color.inkDim, marginTop: 2 },
   rowPts: { ...font.bodySemi, fontSize: 15, color: color.accentSoft, fontVariant: ["tabular-nums"] },

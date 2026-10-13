@@ -1,8 +1,8 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Animated, LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
-import { Aurora } from "../../../components/Aurora";
-import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
+import { Animated, LayoutAnimation, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useReduceMotion } from "../../../lib/motion";
+import { STAGE, StageHero } from "../../../components/Stage";
 import { Reveal } from "../../../components/Reveal";
 import { SecondaryButton, Tap } from "../../../components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -12,12 +12,13 @@ import { Icon } from "../../../components/Icon";
 import { openReport } from "../../../lib/nav";
 import { useAccount } from "../../../lib/account";
 import { loadRecent, removeRecent, syncRecent, type RecentScan } from "../../../lib/recent";
-import { color, font, isWeb, type } from "../../../lib/theme";
+import { alpha, color, font, isWeb, type } from "../../../lib/theme";
 
 export default function History() {
   const [list, setList] = useState<RecentScan[] | null>(null);
   const { user } = useAccount();
   const [scrollY] = useState(() => new Animated.Value(0));
+  const [headH, setHeadH] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -29,20 +30,20 @@ export default function History() {
 
   return (
     <View style={s.screen}>
-      <Aurora />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
       <Animated.FlatList
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
         ListHeaderComponent={
           <>
-            <PhotoHeader
-              photo={PHOTO.monitor}
+            <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
+            <StageHero
+              image={STAGE.history}
+              word="History"
               scrollY={scrollY}
-              eyebrow="Watching public DNS"
-              title="History"
+              focusY={0.32}
+              eyebrow={list?.length ? `${list.length} domain${list.length === 1 ? "" : "s"} on record` : "Watching public DNS"}
               lead={user ? "Your scans from every device. Tap one for a fresh report." : "Domains you’ve scanned on this device. Tap one for a fresh report."}
-              focus={0.8}
             />
             {!user && (
               <Tap onPress={() => router.push("/account")} style={s.banner} accessibilityRole="button">
@@ -51,6 +52,7 @@ export default function History() {
                 <Icon ios="chevron.right" material="chevron_right" size={14} color={color.inkDim} />
               </Tap>
             )}
+            </View>
           </>
         }
         data={list ?? []}
@@ -68,7 +70,8 @@ export default function History() {
         }
         renderItem={({ item, index }) => (
           <Reveal index={index}>
-            <Tap onPress={() => openReport(item.domain)} style={s.row} accessibilityRole="button">
+            <Tap onPress={() => openReport(item.domain)} style={s.row} accessibilityRole="button" accessibilityLabel={`${item.domain}, score ${item.score}, grade ${item.grade}. Open report`}>
+              <Spine scrollY={scrollY} y={headH + index * ROW} first={index === 0} last={index === (list?.length ?? 0) - 1} />
               <DomainLogo domain={item.domain} size={40} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.domain} numberOfLines={1}>
@@ -101,11 +104,39 @@ export default function History() {
   );
 }
 
+/** Fixed row height, so each row's place on the spine is known without measuring. */
+const ROW = 72;
+
+/**
+ * The timeline spine down the left of the list: each row's segment and node light lime as
+ * the row passes the lower third of the screen, so the line fills as you scroll back in time.
+ */
+function Spine({ scrollY, y, first, last }: { scrollY: Animated.Value; y: number; first: boolean; last: boolean }) {
+  const reduce = useReduceMotion();
+  const { height } = useWindowDimensions();
+  const at = y - height * 0.7;
+  const lit = reduce ? 1 : scrollY.interpolate({ inputRange: [at - 60, at], outputRange: [0, 1], extrapolate: "clamp" });
+  const grow = reduce ? 1 : scrollY.interpolate({ inputRange: [at - 60, at], outputRange: [0.6, 1], extrapolate: "clamp" });
+  return (
+    <View style={s.spine} pointerEvents="none">
+      <View style={[s.track, first && { top: ROW / 2 }, last && { bottom: ROW / 2 }]} />
+      <Animated.View style={[s.track, s.trackLit, first && { top: ROW / 2 }, last && { bottom: ROW / 2 }, { opacity: lit }]} />
+      <Animated.View style={[s.node, { transform: [{ scale: grow }] }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 6, backgroundColor: color.accent, opacity: lit }]} />
+      </Animated.View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  spine: { width: 14, alignSelf: "stretch", alignItems: "center", justifyContent: "center", marginVertical: -14 },
+  track: { position: "absolute", top: 0, bottom: 0, width: 2, backgroundColor: color.lineStrong },
+  trackLit: { backgroundColor: color.accent },
+  node: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: color.accent, backgroundColor: color.void, overflow: "hidden" },
   screen: { flex: 1, backgroundColor: color.void },
-  banner: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", marginBottom: 14, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.10)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.35)" },
+  banner: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", marginBottom: 14, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: alpha(color.accent, 0.08), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(color.accent, 0.35) },
   bannerText: { ...font.bodySemi, flex: 1, fontSize: 14, color: color.ink },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, height: ROW, paddingVertical: 14 },
   domain: { ...font.mono, fontSize: 15.5, color: color.ink },
   meta: { ...type.caption, marginTop: 3 },
   empty: { alignItems: "center", gap: 12, paddingTop: 60, paddingHorizontal: 20 },

@@ -1,7 +1,7 @@
 /**
  * The landing story's checkpoint test and rollout ladder. Pure data and logic, no
- * network: the example records were captured from MailGuard's own results
- * pages (Deep protocol inspection) on 12 October 2026 and are baked in.
+ * network: the example records were captured from MailGuard's own scans
+ * (12 and 13 October 2026, see each recordedOn) and are baked in.
  */
 
 export const RECORDED_ON = "12 October 2026";
@@ -16,6 +16,7 @@ export interface RecordedExample {
   /** Score and grade MailGuard showed for this domain on the capture date. */
   score: number;
   grade: string;
+  recordedOn: string;
 }
 
 export const RECORDED: RecordedExample[] = [
@@ -28,6 +29,7 @@ export const RECORDED: RecordedExample[] = [
     mx: ["0 github-com.mail.protection.outlook.com"],
     score: 89,
     grade: "B",
+    recordedOn: RECORDED_ON,
   },
   {
     domain: "stripe.com",
@@ -38,6 +40,96 @@ export const RECORDED: RecordedExample[] = [
     mx: ["10 aspmx.l.google.com", "20 alt1.aspmx.l.google.com", "20 alt2.aspmx.l.google.com", "30 aspmx2.googlemail.com", "30 aspmx3.googlemail.com"],
     score: 96,
     grade: "A",
+    recordedOn: RECORDED_ON,
+  },
+  // the Home story opens the next of these on every visit; scanned with MailGuard (app.py /api/scan)
+  {
+    domain: "paypal.com",
+    spf: "v=spf1 include:pp._spf.paypal.com include:3ph1._spf.paypal.com include:3ph2._spf.paypal.com include:3ph3._spf.paypal.com include:3ph4._spf.paypal.com include:sendgrid.net include:aspmx.pardot.com ~all",
+    dmarc: "v=DMARC1; p=reject; rua=mailto:d@rua.agari.com,mailto:dmarc_agg@vali.email; ruf=mailto:d@ruf.agari.com,mailto:MTc4Mzcw@ruf.vali.email",
+    dkim: "2 selectors, 2048-bit key",
+    dkimSelectors: ["s1", "s2"],
+    mx: ["10 mx1.paypalcorp.com", "10 mx2.paypalcorp.com"],
+    score: 96,
+    grade: "A",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "google.com",
+    spf: "v=spf1 include:_spf.google.com ~all",
+    dmarc: "v=DMARC1; p=reject; rua=mailto:mailauth-reports@google.com",
+    dkim: "1 selector, 2048-bit key",
+    dkimSelectors: ["20251104"],
+    mx: ["10 smtp.google.com"],
+    score: 96,
+    grade: "A",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "microsoft.com",
+    spf: "v=spf1 include:_spf-a.microsoft.com include:_spf-b.microsoft.com include:_spf-c.microsoft.com include:_spf-ssg-a.msft.net include:_spf1-meo.microsoft.com -all",
+    dmarc: "v=DMARC1; p=reject; pct=100; rua=mailto:itex-rua@microsoft.com; ruf=mailto:itex-ruf@microsoft.com; fo=1",
+    dkim: "2 selectors, 1024-bit key",
+    dkimSelectors: ["selector2", "s1024"],
+    mx: ["10 microsoft-com.mail.protection.outlook.com"],
+    score: 96,
+    grade: "A",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "apple.com",
+    spf: "v=spf1 include:_spf.apple.com include:_spf-txn.apple.com ~all",
+    dmarc: "v=DMARC1; p=quarantine; sp=reject; rua=mailto:d@rua.agari.com; ruf=mailto:d@ruf.agari.com;",
+    dkim: "2 selectors, 1024-bit key",
+    dkimSelectors: ["selector1", "selector2"],
+    mx: ["10 mx-in.g.apple.com", "20 mx-in-hfd.apple.com", "20 mx-in-ma.apple.com", "20 mx-in-rn.apple.com", "20 mx-in-sg.apple.com", "20 mx-in-vib.apple.com"],
+    score: 85,
+    grade: "B",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "cloudflare.com",
+    spf: "v=spf1 ip4:199.15.212.0/22 ip4:173.245.48.0/20 include:_spf.google.com include:spf1.mcsv.net include:spf.mandrillapp.com include:mail.zendesk.com include:stspg-customer.com include:_spf.salesforce.com -all",
+    dmarc: "v=DMARC1; p=reject; sp=reject; adkim=r; aspf=r; pct=100; rua=mailto:a1c47f179bc04efd8ee4dcd4d85dfc65@dmarc-reports.cloudflare.net,mailto:rua@cloudflare.com",
+    dkim: "4 selectors, 2048-bit key",
+    dkimSelectors: ["k1", "s1", "smtpapi", "mandrill"],
+    mx: ["5 mxa-canary.global.inbound.cf-emailsecurity.net", "5 mxb-canary.global.inbound.cf-emailsecurity.net", "10 mxa.global.inbound.cf-emailsecurity.net", "10 mxb.global.inbound.cf-emailsecurity.net"],
+    score: 100,
+    grade: "A",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "linkedin.com",
+    spf: "v=spf1 ip4:199.101.162.0/25 ip4:108.174.3.0/24 ip4:108.174.6.0/24 ip4:108.174.0.0/24 ip6:2620:109:c00d:104::/64 ip6:2620:109:c006:104::/64 ip6:2620:109:c003:104::/64 ip6:2620:119:50c0:207::/64 ip4:199.101.161.130 mx mx:docusign.net ~all",
+    dmarc: "v=DMARC1; p=reject; rua=mailto:d@rua.agari.com,mailto:yfy3q-9359@rua.dmarc.emailanalyst.com; ruf=mailto:d@ruf.agari.com",
+    dkim: "1 selector, 1024-bit key",
+    dkimSelectors: ["google"],
+    mx: ["10 mail-a.linkedin.com", "10 mail-c.linkedin.com", "10 mail-d.linkedin.com", "20 mail.linkedin.com"],
+    score: 92,
+    grade: "A",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "netflix.com",
+    spf: "v=spf1 include:_spf_ipv4.netflix.com include:_spf.google.com include:amazonses.com include:servers.mcsv.net include:_spf.salesforce.com include:_spf.createsend.com -all",
+    dmarc: "v=DMARC1; p=reject; fo=1; rua=mailto:netflix@rua.netcraft.com,mailto:dmarcreports@netflix.com,mailto:dmarc_agg@dmarc.250ok.net;ruf=mailto:netflix@ruf.netcraft.com,mailto:dmarcreports@netflix.com,mailto:dmarc_fr@dmarc.250ok.net",
+    dkim: "4 selectors, 2048-bit key",
+    dkimSelectors: ["k1", "cm", "zendesk1", "zendesk2"],
+    mx: ["1 aspmx.l.google.com", "5 alt1.aspmx.l.google.com", "5 alt2.aspmx.l.google.com", "10 aspmx2.googlemail.com", "10 aspmx3.googlemail.com"],
+    score: 100,
+    grade: "A",
+    recordedOn: "13 October 2026",
+  },
+  {
+    domain: "amazon.com",
+    spf: "v=spf1 include:spf1.amazon.com include:spf2.amazon.com include:amazonses.com -all",
+    dmarc: "v=DMARC1;p=quarantine;pct=100;rua=mailto:report@dmarc.amazon.com;ruf=mailto:report@dmarc.amazon.com",
+    dkim: "no selector found among common names",
+    dkimSelectors: [],
+    mx: ["5 amazon-smtp.amazon.com"],
+    score: 85,
+    grade: "B",
+    recordedOn: "13 October 2026",
   },
 ];
 

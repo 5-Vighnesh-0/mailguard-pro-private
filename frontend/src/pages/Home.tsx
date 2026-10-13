@@ -16,7 +16,7 @@ import { scrollToY, useLenis } from "../components/SmoothScroll";
 import BrowserFrame from "../components/story/BrowserFrame";
 import Passport, { CLAIM, H, P, SLOT_W, SLOT_X, slotTop } from "../components/story/Passport";
 import { Badge, CountUp, Eyebrow, RiseText, ScoreRing, Tilt } from "../components/ui";
-import { dmarcPolicy, gates, nextStep, RECORDED, RECORDED_ON, ROLLOUT, SENDERS, type Outcome, type Sender } from "../lib/forgery";
+import { dmarcPolicy, gates, nextStep, RECORDED, ROLLOUT, SENDERS, type Outcome, type Sender } from "../lib/forgery";
 import { gradeTone } from "../lib/format";
 import { bezier, CHAPTERS, chapterAt, chapterWindow, HOLD, N, scrollForChapter, span, STEP_VH, track, type Pose, type Pt } from "../lib/story";
 import { usePageTitle } from "../lib/usePageTitle";
@@ -57,6 +57,19 @@ function curve(dns: Pt, phone: boolean, bend = 0): [Pt, Pt, Pt, Pt] {
   return phone
     ? [CLAIM, [sx + 70 + bend, sy + 150], [dns[0] + 150 - bend, dns[1] - 160], dns]
     : [CLAIM, [sx + 160, sy + 160 + bend], [dns[0] - 220, dns[1] + 120 - bend], dns];
+}
+
+const STORY_KEY = "mailguard.story.domain";
+/** The recorded domain after the one shown last time (first visit: the first one). */
+function nextStoryDomain() {
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem(STORY_KEY);
+  } catch {
+    /* storage blocked */
+  }
+  const i = RECORDED.findIndex((r) => r.domain === last);
+  return RECORDED[(i + 1) % RECORDED.length].domain;
 }
 
 const SCORE_SHOT: Record<string, string> = { "github.com": ghScore, "stripe.com": stripeScore };
@@ -342,8 +355,17 @@ export default function Home() {
   });
 
   /* shared story state */
-  const [domain, setDomain] = useState(RECORDED[0].domain);
+  // Each visit opens the next recorded domain's passport (the effect stores which one)
+  const [domain, setDomain] = useState(nextStoryDomain);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORY_KEY, domain);
+    } catch {
+      /* private mode: rotation just restarts */
+    }
+  }, [domain]);
   const ex = RECORDED.find((r) => r.domain === domain)!;
+  const [pickFrom] = useState(domain);
   const [sender, setSender] = useState<Sender>("forger");
   const g = gates(ex, sender);
   const policy = dmarcPolicy(ex.dmarc);
@@ -430,7 +452,7 @@ export default function Home() {
         </div>
 
         {/* ---------- beside the passport: the real product (wide screens) ---------- */}
-        {reached >= 3 && (
+        {reached >= 3 && SCORE_SHOT[domain] && (
           <motion.div aria-hidden className="absolute right-[4%] top-[12%] hidden w-[19%] xl:block" style={{ opacity: scoreShotO, y: scoreShotY }}>
             <BrowserFrame src={SCORE_SHOT[domain]} width={1100} height={domain === "github.com" ? 1402 : 1346} url={`mailguard-pro/results/${domain}`} alt="" />
           </motion.div>
@@ -532,7 +554,7 @@ export default function Home() {
           <div className={PANEL}>
             <span className="label-tech text-violet-soft">2 · The answer</span>
             <h2 id="ch-2" className={`mt-3 ${H2}`}>Four records come back as its visa pages.</h2>
-            <p className={`mt-3 ${BODY}`}>{domain}'s real records, recorded from a MailGuard scan on {RECORDED_ON}.</p>
+            <p className={`mt-3 ${BODY}`}>{domain}'s real records, recorded from a MailGuard scan on {ex.recordedOn}.</p>
             <dl className="mt-3 space-y-1.5 font-mono text-[11.5px] leading-snug">
               {records.map((r) => (
                 <div key={r.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
@@ -552,7 +574,8 @@ export default function Home() {
             <div className="mt-3 grid gap-2">
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Recorded example domain">
                 <span className="w-14 text-[12px] text-ink-dim">Domain</span>
-                {RECORDED.map((r) => (
+                {/* this visit's domain and the next two, so the row stays short */}
+                {[0, 1, 2].map((k) => RECORDED[(RECORDED.findIndex((r) => r.domain === pickFrom) + k) % RECORDED.length]).map((r) => (
                   <button key={r.domain} type="button" aria-pressed={domain === r.domain} onClick={() => setDomain(r.domain)} className={`press rounded-lg border px-2.5 py-1 font-mono text-[12px] transition-colors ${domain === r.domain ? "border-violet/50 bg-violet/[0.18] text-white" : "border-white/10 text-ink-muted hover:text-white"}`}>
                     {r.domain}
                   </button>

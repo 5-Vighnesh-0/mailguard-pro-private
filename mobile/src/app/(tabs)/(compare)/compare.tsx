@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Animated, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Aurora } from "../../../components/Aurora";
-import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
+import { STAGE, StageHero } from "../../../components/Stage";
 import { CountUp } from "../../../components/CountUp";
 import { DomainLogo } from "../../../components/DomainLogo";
 import { GradeChip } from "../../../components/GradeChip";
@@ -27,9 +26,8 @@ export default function Compare() {
   if (!user) {
     return (
       <View style={s.screen}>
-        <Aurora />
         <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-          <SignInGate title="Compare domains side by side" body="Put up to four domains next to each other: vendors, competitors or your own brands. Sign in to use it." photo={PHOTO.compare} />
+          <SignInGate title="Compare domains side by side" body="Put up to four domains next to each other: vendors, competitors or your own brands. Sign in to use it." image={STAGE.compare} word="Compare" />
         </SafeAreaView>
       </View>
     );
@@ -44,6 +42,8 @@ function CompareSignedIn() {
   const [inputError, setInputError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "diff" | "gaps">("all");
   const [scrollY] = useState(() => new Animated.Value(0));
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const cardW = Math.min(300, useWindowDimensions().width * 0.74);
 
   // Scan whatever isn't scanned yet; each result lands as it arrives
   const show = (next: string[]) => {
@@ -84,7 +84,6 @@ function CompareSignedIn() {
 
   return (
     <View style={s.screen}>
-      <Aurora />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
           <Animated.ScrollView
@@ -93,7 +92,7 @@ function CompareSignedIn() {
             scrollEventThrottle={16}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
           >
-            <PhotoHeader photo={PHOTO.compare} scrollY={scrollY} eyebrow="Vendor risk · Side by side" title="Compare" lead="Put vendors, competitors or your own brands side by side, check by check." focus={0.7} />
+            <StageHero image={STAGE.compare} word="Compare" scrollY={scrollY} focusY={0.32} eyebrow="Vendor risk · Side by side" lead="Put vendors, competitors or your own brands side by side, check by check." />
 
             <View style={[s.inputRow, inputError && { borderColor: color.fail }]}>
               <Icon ios="plus.circle" material="add_circle" size={18} color={color.inkDim} />
@@ -117,27 +116,46 @@ function CompareSignedIn() {
             </View>
             {inputError && <Text style={s.error}>{inputError}</Text>}
 
+            {/* Matchups to start from, swiped sideways: the centred card is full size */}
             {domains.length === 0 && (
-              <View style={s.presets}>
-                <Text style={type.caption}>Or start with</Text>
-                {PRESETS.map((p) => (
-                  <Tap key={p.label} onPress={() => show(p.domains)} style={s.preset} accessibilityRole="button" accessibilityLabel={`Compare ${p.label}: ${p.domains.join(", ")}`}>
-                    <View style={s.presetLogos}>
-                      {p.domains.map((d, i) => (
-                        <View key={d} style={{ marginLeft: i ? -6 : 0 }}>
-                          <DomainLogo domain={d} size={24} />
-                        </View>
-                      ))}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.presetName}>{p.label}</Text>
-                      <Text style={type.caption} numberOfLines={1}>
-                        {p.domains.join(" · ")}
-                      </Text>
-                    </View>
-                    <Icon ios="chevron.right" material="chevron_right" size={14} color={color.inkDim} />
-                  </Tap>
-                ))}
+              <View style={{ marginTop: 22 }}>
+                <Text style={[type.label, { marginBottom: 10 }]}>Or start with a matchup</Text>
+                <Animated.ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={cardW + 12}
+                  decelerationRate="fast"
+                  style={{ marginHorizontal: -20 }}
+                  contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
+                  scrollEventThrottle={16}
+                  onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: !isWeb })}
+                >
+                  {PRESETS.map((p, i) => {
+                    const at = i * (cardW + 12);
+                    const r = [at - cardW, at, at + cardW];
+                    return (
+                      <Animated.View key={p.label} style={{ width: cardW, transform: [{ scale: scrollX.interpolate({ inputRange: r, outputRange: [0.92, 1, 0.92], extrapolate: "clamp" }) }], opacity: scrollX.interpolate({ inputRange: r, outputRange: [0.55, 1, 0.55], extrapolate: "clamp" }) }}>
+                        <Tap onPress={() => show(p.domains)} style={s.preset} accessibilityRole="button" accessibilityLabel={`Compare ${p.label}: ${p.domains.join(", ")}`}>
+                          <View style={s.presetLogos}>
+                            {p.domains.map((d, j) => (
+                              <View key={d} style={[s.presetLogo, { marginLeft: j ? -12 : 0, zIndex: 9 - j }]}>
+                                <DomainLogo domain={d} size={40} />
+                              </View>
+                            ))}
+                          </View>
+                          <Text style={s.presetName}>{p.label}</Text>
+                          <Text style={type.caption} numberOfLines={1}>
+                            {p.domains.join("  vs  ")}
+                          </Text>
+                          <View style={s.presetGo}>
+                            <Text style={s.presetGoText}>Compare</Text>
+                            <Icon ios="arrow.right" material="arrow_forward" size={14} color={color.accentInk} />
+                          </View>
+                        </Tap>
+                      </Animated.View>
+                    );
+                  })}
+                </Animated.ScrollView>
               </View>
             )}
 
@@ -267,10 +285,12 @@ const s = StyleSheet.create({
   addBtn: { height: 44, paddingHorizontal: 16, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: color.accent },
   addText: { ...font.bodySemi, fontSize: 15, color: color.accentInk },
   error: { ...font.body, fontSize: 13, color: color.fail, marginTop: 8 },
-  presets: { marginTop: 18, gap: 8 },
-  preset: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  presetLogos: { flexDirection: "row", width: 64 },
-  presetName: { ...font.bodySemi, fontSize: 15, color: color.ink },
+  preset: { gap: 6, padding: 18, minHeight: 190, borderRadius: radius.card + 4, backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  presetLogos: { flexDirection: "row", marginBottom: 10 },
+  presetLogo: { borderRadius: 14, borderWidth: 3, borderColor: color.surfaceHigh },
+  presetName: { ...font.display, fontSize: 22, lineHeight: 25, letterSpacing: -0.5, color: color.ink },
+  presetGo: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: "auto", height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: color.accent },
+  presetGoText: { ...font.bodySemi, fontSize: 13.5, color: color.accentInk },
   slot: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   slotLead: { borderColor: "rgba(74,222,128,0.45)", backgroundColor: "rgba(74,222,128,0.06)" },
   slotDomain: { ...font.mono, fontSize: 15, color: color.ink },

@@ -11,9 +11,10 @@ import { BOTTOM_SCRIM, Eyebrow, PHOTO, PhotoPlane } from "../../../../components
 import { Reveal } from "../../../../components/Reveal";
 import { ScanShield } from "../../../../components/ScanShield";
 import { SignInGate } from "../../../../components/SignInGate";
+import { STAGE } from "../../../../components/Stage";
 import { OffscreenShareCard, useShareReport } from "../../../../components/ShareCard";
 import { WatchCard } from "../../../../components/WatchCard";
-import { Card, Heading, PrimaryButton, Tap } from "../../../../components/ui";
+import { Card, Heading, PrimaryButton, SecondaryButton, Tap } from "../../../../components/ui";
 import { useAccount } from "../../../../lib/account";
 import { api, ApiError, cleanDomain } from "../../../../lib/api";
 import { buildRows, SCAN_STEPS, timeAgo, type CheckRow } from "../../../../lib/checks";
@@ -101,6 +102,8 @@ export default function Results() {
             title={`You’ve used your ${FREE_SCANS} free scans`}
             body={`Sign in to scan ${domain} and every other domain, free.`}
             onDismiss={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+            image={STAGE.scan}
+            word="Unlock"
           />
         ) : error ? (
           <View style={s.center}>
@@ -203,10 +206,13 @@ export default function Results() {
         {/* Only real history: at least two different days or scores, never a row of identical bars */}
         {new Set(history.map((h) => `${new Date(h.scanned_at * 1000).toDateString()}|${h.score}`)).size > 1 && <HistoryChart points={history} />}
 
-        <Tap onPress={rescan} disabled={refreshing} style={s.rescan} accessibilityRole="button" accessibilityLabel="Rescan now">
-          <Icon ios="arrow.clockwise" material="refresh" size={15} color={color.accentSoft} />
-          <Text style={s.rescanText}>{refreshing ? "Rescanning…" : "Rescan now"}</Text>
-        </Tap>
+        <SecondaryButton
+          label={refreshing ? "Rescanning…" : "Rescan now"}
+          onPress={() => !refreshing && rescan()}
+          icon={<Icon ios="arrow.clockwise" material="refresh" size={15} color={color.accent} />}
+          style={{ alignSelf: "center", marginTop: 28 }}
+          accessibilityLabel="Rescan now"
+        />
       </Animated.ScrollView>
     </View>
   );
@@ -366,7 +372,7 @@ function HistoryChart({ points }: { points: HistoryPoint[] }) {
         <View style={s.chart} accessibilityLabel={`Scores over time: ${last.map((p) => p.score).join(", ")}`}>
           {last.map((p, i) => (
             <View key={`${i}-${p.scanned_at}`} style={s.barSlot}>
-              <View style={[s.bar, { height: `${Math.max(4, p.score)}%`, backgroundColor: i === last.length - 1 ? color.accent : "rgba(94,234,212,0.28)" }]} />
+              <View style={[s.bar, { height: `${Math.max(4, p.score)}%`, backgroundColor: i === last.length - 1 ? color.accent : "rgba(227,255,128,0.28)" }]} />
             </View>
           ))}
         </View>
@@ -435,9 +441,9 @@ const s = StyleSheet.create({
   checkName: { flex: 1, ...font.bodySemi, fontSize: 15.5, color: color.ink },
   checkTop: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
   checkValue: { ...font.mono, fontSize: 12.5, fontVariant: ["tabular-nums"] },
-  track: { height: 4, borderRadius: 2, backgroundColor: "rgba(148,180,220,0.12)", overflow: "hidden" },
+  track: { height: 4, borderRadius: 2, backgroundColor: "rgba(232,240,210,0.12)", overflow: "hidden" },
   fill: { height: 4, borderRadius: 2 },
-  detail: { marginTop: 12, padding: 14, borderRadius: radius.control, backgroundColor: "rgba(5,12,24,0.35)" },
+  detail: { marginTop: 12, padding: 14, borderRadius: radius.control, backgroundColor: "rgba(0,0,0,0.35)" },
   raw: { ...font.mono, fontSize: 11.5, lineHeight: 17, color: color.inkMuted, marginBottom: 4 },
   learnLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 14, alignSelf: "flex-start" },
   learnText: { ...font.bodySemi, fontSize: 13.5, color: color.accentSoft },
@@ -445,15 +451,13 @@ const s = StyleSheet.create({
   chart: { height: 96, flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 8 },
   barSlot: { width: 10, height: "100%", justifyContent: "flex-end" },
   bar: { borderRadius: 5, minHeight: 4 },
-  rescan: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, alignSelf: "center", height: 44, paddingHorizontal: 18, marginTop: 28, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(94,234,212,0.35)" },
-  rescanText: { ...font.bodySemi, fontSize: 15, color: color.accentSoft },
   chartAxis: { flexDirection: "row", justifyContent: "space-between", marginTop: 10 },
 
   fixHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
   sevPill: { paddingHorizontal: 8, height: 22, borderRadius: 6, justifyContent: "center" },
   sevText: { ...font.bodySemi, fontSize: 11.5, textTransform: "capitalize" },
   fixText: { ...font.body, fontSize: 14.5, lineHeight: 21, color: color.ink },
-  fixBox: { marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: "rgba(5,12,24,0.45)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  fixBox: { marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   fixCode: { ...font.mono, fontSize: 12, lineHeight: 18, color: color.pass },
   copyRow: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-end", marginTop: 8 },
   copy: { ...font.bodySemi, fontSize: 12, color: color.accentSoft },

@@ -2,8 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { useRef, useState } from "react";
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Aurora } from "../../../components/Aurora";
-import { PHOTO, PhotoHeader } from "../../../components/PhotoHeader";
+import { ScrollWords, STAGE, StageHero } from "../../../components/Stage";
 import { Icon } from "../../../components/Icon";
 import { Reveal } from "../../../components/Reveal";
 import { SignInGate } from "../../../components/SignInGate";
@@ -61,9 +60,8 @@ export default function MessageCheck() {
   if (!user) {
     return (
       <View style={s.screen}>
-        <Aurora accent={0.8} />
         <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
-          <SignInGate title="Check a suspicious email" body="Paste any message and we’ll tell you if it’s phishing, spoofed or safe. Sign in to use it." photo={PHOTO.message} />
+          <SignInGate title="Check a suspicious email" body="Paste any message and we’ll tell you if it’s phishing, spoofed or safe. Sign in to use it." image={STAGE.message} word="Message" />
         </SafeAreaView>
       </View>
     );
@@ -71,7 +69,6 @@ export default function MessageCheck() {
 
   return (
     <View style={s.screen}>
-      <Aurora accent={0.8} />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <Animated.ScrollView
@@ -81,14 +78,7 @@ export default function MessageCheck() {
           scrollEventThrottle={16}
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
         >
-          <PhotoHeader
-            photo={PHOTO.message}
-            scrollY={scrollY}
-            eyebrow="Not stored · Instant verdict"
-            title="Message Check"
-            lead="Paste a suspicious email’s full source. MailGuard reads its authentication results and content for phishing signs. Nothing is stored."
-            focus={0.75}
-          />
+          <StageHero image={STAGE.message} word="Message" scrollY={scrollY} focusY={0.15} eyebrow="Not stored · Instant verdict" lead="Paste a suspicious email’s full source. MailGuard reads its authentication results and content for phishing signs. Nothing is stored." />
 
           <View style={s.actions}>
             <Tap onPress={paste} style={s.ghost} accessibilityRole="button">
@@ -145,6 +135,14 @@ export default function MessageCheck() {
             <Reveal key={`${result.verdict}|${result.parsed.subject}`}>
               <Verdict v={result} />
             </Reveal>
+          )}
+          {!result && (
+            <ScrollWords
+              scrollY={scrollY}
+              style={{ marginTop: 44 }}
+              accent={["sent", "passed", "point"]}
+              text="Your mail app hides the parts that matter. We read who really sent it, whether it passed SPF, DKIM and DMARC, and where its links really point."
+            />
           )}
         </Animated.ScrollView>
       </KeyboardAvoidingView>
@@ -266,10 +264,10 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.void },
   content: { width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, paddingTop: 0, paddingBottom: 48 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 18 },
-  ghost: { flexDirection: "row", alignItems: "center", gap: 6, height: 44, paddingHorizontal: 13, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.35)", backgroundColor: "rgba(45,212,191,0.07)" },
-  ghostWide: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, marginTop: 22, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.4)", backgroundColor: "rgba(45,212,191,0.08)" },
+  ghost: { flexDirection: "row", alignItems: "center", gap: 6, height: 44, paddingHorizontal: 13, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(227,255,128,0.35)", backgroundColor: "rgba(212,255,63,0.07)" },
+  ghostWide: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, marginTop: 22, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(227,255,128,0.4)", backgroundColor: "rgba(212,255,63,0.08)" },
   ghostText: { ...font.bodySemi, fontSize: 14, color: color.accentSoft },
-  textarea: { minHeight: 190, maxHeight: 320, marginTop: 16, padding: 14, borderRadius: radius.card, backgroundColor: "rgba(5,12,24,0.45)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, color: color.ink, ...font.mono, fontSize: 12.5, lineHeight: 18 },
+  textarea: { minHeight: 190, maxHeight: 320, marginTop: 16, padding: 14, borderRadius: radius.card, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, color: color.ink, ...font.mono, fontSize: 12.5, lineHeight: 18 },
   error: { ...font.body, color: color.fail, fontSize: 13, marginTop: 10 },
   card: { padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
@@ -287,5 +285,5 @@ const s = StyleSheet.create({
   sigSeverity: { ...font.bodySemi, fontSize: 12, flex: 1, textTransform: "capitalize" },
   sigPoints: { ...font.mono, fontSize: 12, color: color.inkDim },
   sigTitle: { ...font.display, fontSize: 17, lineHeight: 22, color: color.ink, marginTop: 6 },
-  evidence: { ...font.mono, fontSize: 11.5, color: color.inkMuted, marginTop: 10, padding: 9, borderRadius: 8, backgroundColor: "rgba(5,12,24,0.4)" },
+  evidence: { ...font.mono, fontSize: 11.5, color: color.inkMuted, marginTop: 10, padding: 9, borderRadius: 8, backgroundColor: "rgba(0,0,0,0.4)" },
 });

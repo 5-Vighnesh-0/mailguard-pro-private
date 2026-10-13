@@ -20,7 +20,7 @@ export default function AccountScreen() {
   const { user } = useAccount();
   return (
     <View style={s.screen}>
-      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 200px at 50% 30%, rgba(45,212,191,0.30) 0%, rgba(45,212,191,0.08) 55%, rgba(45,212,191,0) 100%)")]} />
+      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 200px at 50% 30%, rgba(212,255,63,0.30) 0%, rgba(212,255,63,0.08) 55%, rgba(212,255,63,0) 100%)")]} />
       <Tap onPress={() => router.back()} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
         <Icon ios="xmark" material="close" size={15} color={color.ink} />
       </Tap>
@@ -456,7 +456,7 @@ const s = StyleSheet.create({
   forgot: { alignSelf: "flex-end", marginTop: 10 },
   link: { ...font.bodySemi, fontSize: 14, color: color.accentSoft },
   legal: { ...type.caption, textAlign: "center", marginTop: 16, lineHeight: 18 },
-  stepIcon: { alignSelf: "center", width: 64, height: 64, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.4)", marginTop: 8 },
+  stepIcon: { alignSelf: "center", width: 64, height: 64, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(212,255,63,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(227,255,128,0.4)", marginTop: 8 },
   stepLinks: { flexDirection: "row", justifyContent: "center", gap: 24, marginTop: 16 },
   verify: { marginTop: 24, padding: 16, borderRadius: radius.card, backgroundColor: "rgba(251,191,36,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,191,36,0.3)" },
   verifyHead: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -467,6 +467,6 @@ const s = StyleSheet.create({
   segOn: { backgroundColor: color.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   segText: { ...font.bodySemi, fontSize: 14, color: color.inkDim },
   label: { ...font.bodySemi, fontSize: 13, color: color.inkMuted, marginTop: 12, marginBottom: 6 },
-  input: { ...font.body, height: 50, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#081221", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
+  input: { ...font.body, height: 50, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#000000", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
   error: { ...font.body, fontSize: 13.5, color: color.fail, marginTop: 12 },
 });

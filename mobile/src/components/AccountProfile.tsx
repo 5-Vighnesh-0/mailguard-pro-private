@@ -40,7 +40,7 @@ export function AccountProfile({ user, verifySlot }: { user: Account; verifySlot
   return (
     <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {/* Header */}
-      <View style={[s.avatarRing, gradient("linear-gradient(135deg, #5eead4 0%, #2dd4bf 55%, #7dd3fc 100%)")]}>
+      <View style={[s.avatarRing, gradient("linear-gradient(135deg, #e3ff80 0%, #d4ff3f 55%, #7dd3fc 100%)")]}>
         <View style={s.avatar}>
           <Text style={s.avatarText}>{initials(user)}</Text>
         </View>
@@ -320,7 +320,7 @@ function AccountActions() {
 const s = StyleSheet.create({
   content: { width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: 20, paddingTop: 30, paddingBottom: 48 },
   avatarRing: { alignSelf: "center", width: 88, height: 88, borderRadius: 44, padding: 2.5, marginTop: 10 },
-  avatar: { flex: 1, borderRadius: 44, alignItems: "center", justifyContent: "center", backgroundColor: "#0a1526" },
+  avatar: { flex: 1, borderRadius: 44, alignItems: "center", justifyContent: "center", backgroundColor: "#0b0c09" },
   avatarText: { ...font.display, fontSize: 32, letterSpacing: -0.5, color: color.ink },
   name: { ...font.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: color.ink, textAlign: "center", marginTop: 14 },
   email: { ...font.body, fontSize: 14.5, color: color.inkDim, textAlign: "center", marginTop: 2 },
@@ -343,7 +343,7 @@ const s = StyleSheet.create({
   rowValue: { ...font.body, maxWidth: "50%", fontSize: 14.5, color: color.inkDim },
   editor: { padding: 14 },
   editorLabel: { ...font.bodySemi, fontSize: 13, color: color.inkMuted, marginBottom: 8 },
-  input: { ...font.body, height: 48, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#081221", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
+  input: { ...font.body, height: 48, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#000000", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
   error: { ...font.body, fontSize: 13, color: color.fail, marginTop: 8 },
   editorActions: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 12 },
   cancel: { ...font.bodySemi, fontSize: 15, color: color.inkDim, paddingHorizontal: 6 },

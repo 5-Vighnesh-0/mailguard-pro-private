@@ -35,8 +35,8 @@ export function BeamCard({ children, style }: { children: ReactNode; style?: Sty
 
   const onLayout = (e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const { w, h } = box;
-  const horiz = gradient("linear-gradient(90deg, rgba(94,234,212,0) 0%, rgba(153,246,228,0.95) 50%, rgba(94,234,212,0) 100%)");
-  const vert = gradient("linear-gradient(180deg, rgba(94,234,212,0) 0%, rgba(153,246,228,0.95) 50%, rgba(94,234,212,0) 100%)");
+  const horiz = gradient("linear-gradient(90deg, rgba(227,255,128,0) 0%, rgba(236,255,170,0.95) 50%, rgba(227,255,128,0) 100%)");
+  const vert = gradient("linear-gradient(180deg, rgba(227,255,128,0) 0%, rgba(236,255,170,0.95) 50%, rgba(227,255,128,0) 100%)");
   const along = (v: Animated.Value, from: number, to: number) => v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   const fade = (v: Animated.Value) => v.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 0.9, 0.9, 0] });
 

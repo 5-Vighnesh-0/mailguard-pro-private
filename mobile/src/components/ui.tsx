@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { BlurView } from "expo-blur";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import type { HelpKey } from "../lib/help";
 import { alpha, color, font, gradient, isWeb, radius, type } from "../lib/theme";
@@ -39,38 +40,113 @@ export function Tap({ style, children, haptic = true, onPress, ...rest }: Omit<P
   );
 }
 
-/** Teal fill, lit slightly from the top; kept as a gradient string so callers stay unchanged. */
-export const PRIMARY_GRADIENT = "linear-gradient(180deg, #5eead4 0%, #2dd4bf 100%)";
+/** Lime fill, lit slightly from the top; kept as a gradient string so callers stay unchanged. */
+export const PRIMARY_GRADIENT = "linear-gradient(180deg, #e3ff80 0%, #d4ff3f 100%)";
 
 /**
- * The one filled button per screen: teal with navy ink. `busy` shows a spinner and blocks
- * presses; `done` briefly swaps the label for a check (e.g. "Saved").
+ * One press value (0 up, 1 down) on the native driver: in fast, out slow, so the solid fill
+ * is still visible for a beat after the finger lifts.
  */
-export function PrimaryButton({ label, onPress, busy, done, icon, style }: { label: string; onPress: () => void; busy?: boolean; done?: string | false; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
+function usePress() {
+  const [p] = useState(() => new Animated.Value(0));
+  const down = () => Animated.timing(p, { toValue: 1, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: !isWeb }).start();
+  const up = () => Animated.timing(p, { toValue: 0, duration: 420, delay: 140, easing: Easing.inOut(Easing.quad), useNativeDriver: !isWeb }).start();
+  return [p, down, up] as const;
+}
+
+/** Frosted glass behind a button: a real blur on native, a translucent fill on web. */
+function Glass() {
   return (
-    <Tap onPress={onPress} disabled={busy} style={[s.primary, busy && { opacity: 0.8 }, style]} accessibilityRole="button" accessibilityLabel={done || label} accessibilityState={{ busy }}>
-      {busy ? (
-        <ActivityIndicator color={color.accentInk} />
-      ) : done ? (
-        <>
-          <Icon ios="checkmark" material="check" size={17} color={color.accentInk} />
-          <Text style={s.primaryText}>{done}</Text>
-        </>
-      ) : (
-        <Text style={s.primaryText}>{label}</Text>
-      )}
-      {!busy && !done && icon}
-    </Tap>
+    <>
+      {!isWeb && <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.glassTint]} />
+      <View pointerEvents="none" style={s.glassLip} />
+    </>
   );
 }
 
-/** Outlined teal button for the second action on a screen. */
-export function SecondaryButton({ label, onPress, icon, style, accessibilityLabel }: { label: string; onPress: () => void; icon?: ReactNode; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
+/**
+ * The one main button per screen, in glass: at rest it's frosted and see-through with a lime
+ * rim, lime label and a lime disk; pressed, solid lime floods in, the label turns dark, the
+ * disk inverts and its arrow turns up-right. `busy` shows a spinner and blocks presses;
+ * `done` briefly swaps the label for a check (e.g. "Saved"). `icon` replaces the arrow.
+ */
+export function PrimaryButton({ label, onPress, busy, done, icon, style }: { label: string; onPress: () => void; busy?: boolean; done?: string | false; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const [p, down, up] = usePress();
+  const solid = { opacity: p };
+  const clear = { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
+  const text = done || label;
+  const glyph = (tint: string) =>
+    done ? <Icon ios="checkmark" material="check" size={16} color={tint} /> : icon ? icon : <Icon ios="arrow.right" material="arrow_forward" size={16} color={tint} />;
   return (
-    <Tap onPress={onPress} style={[s.secondary, style]} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}>
-      {icon}
-      <Text style={s.secondaryText}>{label}</Text>
-    </Tap>
+    <Pressable
+      onPress={() => {
+        if (!isWeb) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        onPress();
+      }}
+      onPressIn={down}
+      onPressOut={up}
+      disabled={busy}
+      style={style}
+      accessibilityRole="button"
+      accessibilityLabel={text}
+      accessibilityState={{ busy }}
+    >
+      <Animated.View style={[s.primary, busy && { opacity: 0.85 }, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] }]}>
+        <Glass />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.solid, solid]} />
+        {busy ? (
+          <ActivityIndicator color={color.accent} style={{ flex: 1 }} />
+        ) : (
+          <>
+            <View style={s.labelBox}>
+              <Animated.Text style={[s.primaryText, clear]} numberOfLines={1}>
+                {text}
+              </Animated.Text>
+              <Animated.Text style={[s.primaryText, s.overlay, { color: color.accentInk }, solid]} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+                {text}
+              </Animated.Text>
+            </View>
+            <Animated.View style={[s.disk, { transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }, { rotate: done || icon ? "0deg" : p.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-45deg"] }) }] }]}>
+              <Animated.View style={[StyleSheet.absoluteFill, s.diskFill, { backgroundColor: color.accent }, clear]} />
+              <Animated.View style={[StyleSheet.absoluteFill, s.diskFill, { backgroundColor: color.accentInk }, solid]} />
+              <Animated.View style={[s.glyph, clear]}>{glyph(color.accentInk)}</Animated.View>
+              <Animated.View style={[s.glyph, solid]}>{glyph(color.accent)}</Animated.View>
+            </Animated.View>
+          </>
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** The second action on a screen: the same glass, lighter; solid lime while pressed. */
+export function SecondaryButton({ label, onPress, icon, style, accessibilityLabel }: { label: string; onPress: () => void; icon?: ReactNode; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
+  const [p, down, up] = usePress();
+  return (
+    <Pressable
+      onPress={() => {
+        if (!isWeb) Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      onPressIn={down}
+      onPressOut={up}
+      style={style}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+    >
+      <Animated.View style={[s.secondary, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] }]}>
+        <Glass />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.solid, { opacity: p }]} />
+        {icon}
+        <View>
+          <Animated.Text style={[s.secondaryText, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>{label}</Animated.Text>
+          <Animated.Text style={[s.secondaryText, s.overlay, { color: color.accentInk, opacity: p }]} importantForAccessibility="no" accessibilityElementsHidden>
+            {label}
+          </Animated.Text>
+        </View>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -116,7 +192,7 @@ export function ScoreRing({ score, size = 168, stroke = 10, children }: { score:
             <Stop offset="1" stopColor={color.accentSoft} />
           </LinearGradient>
         </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(148,180,220,0.12)" strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(232,240,210,0.12)" strokeWidth={stroke} fill="none" />
         {isWeb ? (
           <Circle
             cx={size / 2}
@@ -155,24 +231,18 @@ const s = StyleSheet.create({
   headingLeft: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
   headingBar: { width: 3, height: 16, borderRadius: 2, backgroundColor: color.accent },
   aside: { ...font.bodyMedium, fontSize: 13, color: color.inkDim, fontVariant: ["tabular-nums"] },
-  primary: {
-    height: 54,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 22,
-    borderRadius: radius.pill,
-    backgroundColor: color.accent,
-    ...gradient(PRIMARY_GRADIENT),
-    shadowColor: "#020814",
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
-  },
-  primaryText: { ...font.bodySemi, fontSize: 16, color: color.accentInk },
-  secondary: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 20, borderRadius: radius.pill, borderWidth: 1, borderColor: alpha(color.accent, 0.45), backgroundColor: alpha(color.accent, 0.08) },
-  secondaryText: { ...font.bodySemi, fontSize: 15, color: color.accentSoft },
+  primary: { height: 58, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 24, paddingRight: 7, borderRadius: radius.pill, overflow: "hidden", borderWidth: 1.5, borderColor: alpha(color.accent, 0.7) },
+  secondary: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 22, borderRadius: radius.pill, overflow: "hidden", borderWidth: 1, borderColor: alpha(color.accent, 0.5) },
+  /** the glass: a faint lime-white veil over the blur, lit along the top edge */
+  glassTint: { ...gradient(`linear-gradient(180deg, ${alpha(color.accent, 0.16)} 0%, rgba(255,255,255,0.04) 55%, ${alpha(color.accent, 0.08)} 100%)`), backgroundColor: "rgba(255,255,255,0.05)" },
+  glassLip: { position: "absolute", left: 20, right: 20, top: 0, height: 1, backgroundColor: "rgba(255,255,255,0.35)" },
+  solid: { backgroundColor: color.accent },
+  labelBox: { flex: 1, marginRight: -34 },
+  overlay: { position: "absolute", left: 0, right: 0, top: 0 },
+  primaryText: { ...font.display, fontSize: 16.5, letterSpacing: -0.2, color: color.accent, textAlign: "center" },
+  disk: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
+  diskFill: { borderRadius: 21 },
+  glyph: { position: "absolute" },
+  secondaryText: { ...font.display, fontSize: 15, letterSpacing: -0.1, color: color.accent },
   card: { padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
 });

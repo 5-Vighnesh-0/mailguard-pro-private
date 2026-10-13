@@ -1,12 +1,10 @@
 import type { AndroidSymbol, SFSymbol } from "expo-symbols";
 import { router } from "expo-router";
-import { Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { color, font, gradient, type } from "../lib/theme";
+import { ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { alpha, color, font, type } from "../lib/theme";
 import { Icon } from "./Icon";
-import { BOTTOM_SCRIM, PhotoPlane, type Photo } from "./PhotoHeader";
+import { StageHero } from "./Stage";
 import { PrimaryButton, Tap } from "./ui";
-
-const SHIELD = require("../../assets/plates/hero-shield.png");
 
 const PERKS: { ios: SFSymbol; material: AndroidSymbol; text: string }[] = [
   { ios: "infinity", material: "all_inclusive", text: "Unlimited domain scans" },
@@ -16,53 +14,49 @@ const PERKS: { ios: SFSymbol; material: AndroidSymbol; text: string }[] = [
   { ios: "icloud", material: "cloud", text: "History on every device" },
 ];
 
-/** Shown in place of a signed-in feature; unlocks by itself once the user signs in. */
-export function SignInGate({ title, body, onDismiss, photo }: { title: string; body: string; onDismiss?: () => void; photo?: Photo }) {
-  const { width } = useWindowDimensions();
+/**
+ * Shown in place of a signed-in feature; unlocks by itself once the user signs in.
+ * The screen's own stage photograph sits behind the top half, the giant word over it.
+ */
+export function SignInGate({ title, body, onDismiss, image, word }: { title: string; body: string; onDismiss?: () => void; image: ImageSourcePropType; word: string }) {
   return (
-    <View style={{ flex: 1 }}>
-      {/* the screen's photograph (as on its signed-in page), fading out behind the copy */}
-      {photo && (
-        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height: 300 }}>
-          <PhotoPlane photo={photo} width={width} height={300} opacity={0.7} />
-          <View style={[StyleSheet.absoluteFill, gradient(BOTTOM_SCRIM)]} />
+    <ScrollView contentContainerStyle={s.scroll}>
+      <StageHero image={image} word={word} eyebrow="Free with an account" bleed={24} />
+      <View style={s.wrap}>
+        <Text style={s.title}>{title}</Text>
+        <Text style={s.body}>{body}</Text>
+        <View style={s.perks}>
+          {PERKS.map((p) => (
+            <View key={p.text} style={s.perk}>
+              <View style={s.perkIcon}>
+                <Icon ios={p.ios} material={p.material} size={15} color={color.accent} />
+              </View>
+              <Text style={s.perkText}>{p.text}</Text>
+            </View>
+          ))}
         </View>
-      )}
-    <View style={s.wrap}>
-      <View pointerEvents="none" style={[s.glow, gradient("radial-gradient(circle 180px at 50% 50%, rgba(45,212,191,0.30) 0%, rgba(45,212,191,0.08) 55%, rgba(45,212,191,0) 100%)")]} />
-      <Image source={SHIELD} style={s.shield} resizeMode="contain" accessible={false} />
-      <Text style={s.title}>{title}</Text>
-      <Text style={s.body}>{body}</Text>
-      <View style={s.perks}>
-        {PERKS.map((p) => (
-          <View key={p.text} style={s.perk}>
-            <Icon ios={p.ios} material={p.material} size={17} color={color.accentSoft} />
-            <Text style={s.perkText}>{p.text}</Text>
-          </View>
-        ))}
+        <PrimaryButton label="Sign in or create account" onPress={() => router.push("/account")} style={{ alignSelf: "stretch", marginTop: 26 }} />
+        {onDismiss && (
+          <Tap onPress={onDismiss} style={s.later} accessibilityRole="button">
+            <Text style={s.laterText}>Not now</Text>
+          </Tap>
+        )}
+        <Text style={s.free}>Free. Scanning is public DNS only; we never touch your mailbox.</Text>
       </View>
-      <PrimaryButton label="Sign in or create account" onPress={() => router.push("/account")} style={{ alignSelf: "stretch", marginTop: 26 }} />
-      {onDismiss && (
-        <Tap onPress={onDismiss} style={s.later} accessibilityRole="button">
-          <Text style={s.laterText}>Not now</Text>
-        </Tap>
-      )}
-      <Text style={s.free}>Free. Scanning is public DNS only; we never touch your mailbox.</Text>
-    </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, width: "100%", maxWidth: 440, alignSelf: "center", alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingVertical: 32 },
-  glow: { position: "absolute", width: 420, height: 420, top: -40, left: "50%", marginLeft: -210 },
-  shield: { width: 104, height: 104 },
-  title: { ...font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, color: color.ink, textAlign: "center", marginTop: 10 },
-  body: { ...type.small, textAlign: "center", marginTop: 8 },
-  perks: { alignSelf: "stretch", marginTop: 22, gap: 12, paddingHorizontal: 6 },
+  scroll: { flexGrow: 1, width: "100%", maxWidth: 620, alignSelf: "center", paddingHorizontal: 24, paddingBottom: 32 },
+  wrap: { width: "100%", maxWidth: 440 },
+  title: { ...font.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.7, color: color.ink },
+  body: { ...type.small, marginTop: 8 },
+  perkIcon: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: alpha(color.accent, 0.1) },
+  perks: { alignSelf: "stretch", marginTop: 20, gap: 10 },
   perk: { flexDirection: "row", alignItems: "center", gap: 12 },
   perkText: { ...font.body, fontSize: 15, color: color.inkMuted },
-  later: { marginTop: 12, paddingVertical: 10, paddingHorizontal: 20 },
+  later: { alignSelf: "center", marginTop: 12, paddingVertical: 10, paddingHorizontal: 20 },
   laterText: { ...font.bodySemi, fontSize: 15, color: color.inkDim },
   free: { ...type.caption, textAlign: "center", marginTop: 14 },
 });

@@ -1,32 +1,40 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { EASE_OUT, useReduceMotion } from "../lib/motion";
-import { EXAMPLE, gates, RECORDED_ON, ROLLOUT, type Sender } from "../lib/story";
-import { color, font, gradient, isWeb, radius, type } from "../lib/theme";
+import { useEffect, useState, type ReactNode } from "react";
+import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useReduceMotion } from "../lib/motion";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { dmarcPolicy, EXAMPLES, gates, ROLLOUT, type Example, type Sender } from "../lib/story";
+import { color, font, gradient, radius, type } from "../lib/theme";
 import { GradeChip } from "./GradeChip";
 import { Icon } from "./Icon";
 import { Eyebrow, PHOTO, PhotoPlane, RiseTitle, type Photo } from "./PhotoHeader";
 import { Tap } from "./ui";
 
-const D = EXAMPLE.domain;
 const PAPER = "linear-gradient(160deg, #f6f2e8 0%, #ece6d6 100%)";
-const COVER = "radial-gradient(120% 80% at 30% 10%, #1f5272 0%, #12304f 45%, #0a1a30 100%)";
+const COVER = "radial-gradient(120% 80% at 30% 10%, #34401a 0%, #151a0b 45%, #070806 100%)";
 const INK = "#1f1b2e";
 const INK_SOFT = "#4c4660";
 const PASS_INK = "#1d7a35";
 const FAIL_INK = "#b42318";
-const MRZ = `P<MG<<${D.toUpperCase().replace(/\./g, "<")}`.padEnd(30, "<");
+const ROTATE_KEY = "mailguard.story.example";
 
-const RECORDS = [
-  { label: "SPF · TXT", value: EXAMPLE.spf },
-  { label: "DKIM · KEYS", value: EXAMPLE.dkim },
-  { label: "DMARC · TXT", value: EXAMPLE.dmarc },
-  { label: "MX", value: EXAMPLE.mx },
-];
+/** Each time the app opens, the passport belongs to the next recorded domain. */
+function useRotatingExample(): Example {
+  const [ex, setEx] = useState(EXAMPLES[0]);
+  useEffect(() => {
+    AsyncStorage.getItem(ROTATE_KEY)
+      .then((v) => {
+        const i = (Number(v ?? -1) + 1) % EXAMPLES.length;
+        setEx(EXAMPLES[i]);
+        return AsyncStorage.setItem(ROTATE_KEY, String(i));
+      })
+      .catch(() => {});
+  }, []);
+  return ex;
+}
 const LAYERS = [
-  { name: "SPF", pts: 30, tint: "#5eead4" },
+  { name: "SPF", pts: 30, tint: "#e3ff80" },
   { name: "DKIM", pts: 25, tint: "#7dd3fc" },
-  { name: "DMARC", pts: 30, tint: "#2dd4bf" },
+  { name: "DMARC", pts: 30, tint: "#d4ff3f" },
   { name: "MX", pts: 15, tint: "#4ade80" },
 ];
 
@@ -40,51 +48,64 @@ const CHAPTERS: { name: string; photo: Photo; focus: number }[] = [
 const N = CHAPTERS.length;
 
 /**
- * The website's Home story, told natively and short: one domain passport that opens on
- * tap (a 3D hinge) and is carried through five swipeable chapters. The chapter pager's
- * offset drives everything else (photo cross-fades with parallax, records dropping into
- * their visa slots, the checkpoint stamps, the score and rollout plates) through the
- * native driver. Swiping opens the passport too, so nobody is held behind a tap.
+ * The website's Home story, told natively and vertically: one domain passport, pinned on
+ * screen while you scroll through five chapters. The scroll position past the story's top
+ * is the timeline: it opens the cover (a 3D hinge), drops the records into their visa
+ * slots, lands the checkpoint stamps, and brings up the score and rollout plates, all
+ * through the native driver. The chapter text cross-fades in place under the passport.
+ * Must be a direct child of the screen's scroll content (it measures its own offset).
  */
-export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; onSkip: () => void }) {
-  const { width } = useWindowDimensions();
+export function PassportStory({ scrollY, onSkip, scrollTo }: { scrollY: Animated.Value; onSkip: () => void; scrollTo: (y: number) => void }) {
+  const { width, height: screenH } = useWindowDimensions();
   const reduce = useReduceMotion();
+  const ex = useRotatingExample();
+  const D = ex.domain;
+  const MRZ = `P<MG<<${D.toUpperCase().replace(/\./g, "<")}`.padEnd(30, "<");
+  const RECORDS = [
+    { label: "SPF · TXT", value: ex.spf },
+    { label: "DKIM · KEYS", value: ex.dkim },
+    { label: "DMARC · TXT", value: ex.dmarc },
+    { label: "MX", value: ex.mx },
+  ];
   const SW = Math.min(width, 664);
-  const P = Math.min(170, Math.floor((SW - 40) / 2));
+  // the pinned stage has to fit the visible scroll area (screen minus status and tab bars)
+  const view = screenH - 150;
+  const P = Math.max(110, Math.min(176, Math.floor((SW - 36) / 2), Math.floor((view - 270) / 2 / 1.36)));
   const H = Math.round(P * 1.36);
+  const STEP = Math.round(screenH * 0.6); // scroll distance per chapter
 
-  const [x] = useState(() => new Animated.Value(0));
-  const [open] = useState(() => new Animated.Value(0));
-  const [opened, setOpened] = useState(false);
-  const [active, setActive] = useState(0);
+  const [top, setTop] = useState<number | null>(null);
   const [stageH, setStageH] = useState(0);
+  const [panelH, setPanelH] = useState<number[]>([]);
+  const [active, setActive] = useState(0);
   const [sender, setSender] = useState<Sender>("forger");
-  const pager = useRef<ScrollView>(null);
-  const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const g = gates(EXAMPLE, sender);
+  const g = gates(ex, sender);
+  const t0 = top ?? 1e6;
+  const travel = (N - 1) * STEP;
 
+  // scroll → story position, in the units the chapter maths below was written in (SW per chapter)
+  const x = scrollY.interpolate({ inputRange: [t0, t0 + travel], outputRange: [0, (N - 1) * SW], extrapolate: "clamp" });
+  const pin = scrollY.interpolate({ inputRange: [t0, t0 + travel], outputRange: [0, travel], extrapolate: "clamp" });
   useEffect(() => {
-    if (!opened) return;
-    Animated.timing(open, { toValue: 1, duration: reduce ? 0 : 950, easing: EASE_OUT, useNativeDriver: !isWeb }).start();
-  }, [opened, reduce, open]);
-  useEffect(() => () => clearTimeout(advance.current), []);
-
-  const goTo = (k: number) => pager.current?.scrollTo({ x: k * SW, animated: !reduce });
-  const openPassport = () => {
-    setOpened(true);
-    // the cover swings open, then the page carries you into the next chapter (as on the website)
-    advance.current = setTimeout(() => goTo(1), reduce ? 0 : 1000);
-  };
+    const id = scrollY.addListener(({ value }) => {
+      const k = Math.max(0, Math.min(N - 1, Math.round((value - t0) / STEP)));
+      setActive((a) => (a === k ? a : k));
+    });
+    return () => scrollY.removeListener(id);
+  }, [scrollY, t0, STEP]);
+  const goTo = (k: number) => scrollTo(t0 + k * STEP);
 
   /** Chapter-relative ramp: 0 before c0, 1 after c1 (in chapters). */
   const ramp = (c0: number, c1: number) => x.interpolate({ inputRange: [c0 * SW, c1 * SW], outputRange: [0, 1], extrapolate: "clamp" });
   /** Visible around chapter k, fading through the neighbours (first and last hold at the ends). */
   const win = (k: number) =>
     x.interpolate({
-      inputRange: [(k - 0.6) * SW, k * SW, (k + 0.6) * SW],
+      inputRange: [(k - 0.55) * SW, k * SW, (k + 0.55) * SW],
       outputRange: [k === 0 ? 1 : 0, 1, k === N - 1 ? 1 : 0],
       extrapolate: "clamp",
     });
+  // the cover swings open over the first half chapter of scrolling
+  const open = ramp(0.08, 0.6);
 
   const shift = open.interpolate({ inputRange: [0, 1], outputRange: [-P / 2, 0] });
   const coverO = open.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [1, 1, 0, 0] });
@@ -115,16 +136,27 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
           : { word: "Delivered.", tone: color.fail, why: "Nothing tells receivers to stop it." };
 
   const page = (k: number, children: ReactNode, label?: string) => (
-    <View key={k} style={{ width: SW, flexGrow: 1, paddingHorizontal: 22 }} accessibilityElementsHidden={active !== k} importantForAccessibility={active === k ? "auto" : "no-hide-descendants"}>
+    <Animated.View
+      key={k}
+      onLayout={(e) => {
+        const h = e.nativeEvent.layout.height;
+        setPanelH((a) => (a[k] === h ? a : Object.assign([...a], { [k]: h })));
+      }}
+      pointerEvents={active === k ? "auto" : "none"}
+      style={[s.chapter, { opacity: win(k), transform: reduce ? [] : [{ translateY: x.interpolate({ inputRange: [(k - 1) * SW, k * SW, (k + 1) * SW], outputRange: [40, 0, -40], extrapolate: "clamp" }) }] }]}
+      accessibilityElementsHidden={active !== k}
+      importantForAccessibility={active === k ? "auto" : "no-hide-descendants"}
+    >
       <View style={s.panel} accessible={!!label} accessibilityLabel={label}>
         <Eyebrow>{CHAPTERS[k].name}</Eyebrow>
         {children}
       </View>
-    </View>
+    </Animated.View>
   );
 
   return (
-    <View style={{ marginHorizontal: -22, overflow: "hidden" }} onLayout={(e) => setStageH(e.nativeEvent.layout.height)}>
+    <View style={{ marginHorizontal: -22, height: (stageH || view) + travel }} onLayout={(e) => setTop(e.nativeEvent.layout.y)}>
+    <Animated.View style={{ overflow: "hidden", transform: [{ translateY: pin }] }} onLayout={(e) => setStageH(e.nativeEvent.layout.height)}>
       {/* ---------- one photograph per chapter, crossing through each swipe ---------- */}
       {stageH > 0 &&
         CHAPTERS.map((c, k) => (
@@ -139,10 +171,10 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
               },
             ]}
           >
-            <PhotoPlane photo={c.photo} width={SW} height={stageH} focus={c.focus} opacity={0.6} scrollY={scrollY} />
+            <PhotoPlane photo={c.photo} width={SW} height={stageH} focus={c.focus} opacity={0.6} />
           </Animated.View>
         ))}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient("linear-gradient(180deg, rgba(5,12,24,0.55) 0%, rgba(5,12,24,0.1) 18%, rgba(5,12,24,0.1) 42%, rgba(5,12,24,0.88) 66%, #0b1628 100%)")]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient("linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.1) 18%, rgba(0,0,0,0.1) 42%, rgba(0,0,0,0.88) 66%, #050505 100%)")]} />
 
       <View style={s.topRow}>
         <Eyebrow>Reads public DNS only</Eyebrow>
@@ -156,8 +188,8 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
       <View style={{ height: H + 14, alignItems: "center", marginTop: 6 }}>
         <Animated.View
           style={{ width: 2 * P, height: H, transform: [{ translateX: shift }] }}
-          accessibilityElementsHidden={opened}
-          importantForAccessibility={opened ? "no-hide-descendants" : "auto"}
+          accessibilityElementsHidden={active > 0}
+          importantForAccessibility={active > 0 ? "no-hide-descendants" : "auto"}
         >
           {/* page edges peek out under the visa page */}
           <View style={[s.edge, { left: P, width: P, height: H, backgroundColor: "#d9d2bf", transform: [{ translateX: 4 }, { translateY: 4 }] }]} />
@@ -182,7 +214,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
                 >
                   <View style={s.visaHead}>
                     <Text style={s.visaLabel}>{r.label}</Text>
-                    <Icon ios="checkmark.shield.fill" material="verified_user" size={10} color="#0f766e" />
+                    <Icon ios="checkmark.shield.fill" material="verified_user" size={10} color="#5f7a00" />
                   </View>
                   <Text style={s.visaValue} numberOfLines={2}>
                     {r.value}
@@ -211,14 +243,14 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             </Text>
 
             {/* the dark plate that takes over the page for the score and the ladder */}
-            <Animated.View style={[s.plate, { opacity: plateO }, gradient("radial-gradient(120% 90% at 50% 0%, #12324a 0%, #0a1526 70%)")]}>
+            <Animated.View style={[s.plate, { opacity: plateO }, gradient("radial-gradient(120% 90% at 50% 0%, #1c2410 0%, #0b0c09 70%)")]}>
               <Animated.View style={[StyleSheet.absoluteFill, s.plateInner, { opacity: win(3) }]}>
-                <Text style={s.plateLabel}>SCORE · {RECORDED_ON.toUpperCase()}</Text>
+                <Text style={s.plateLabel}>SCORE · {ex.recordedOn.toUpperCase()}</Text>
                 <View style={s.scoreRow}>
-                  <Text style={s.scoreBig}>{EXAMPLE.score}</Text>
+                  <Text style={s.scoreBig}>{ex.score}</Text>
                   <Text style={s.scoreOf}>/100</Text>
                   <View style={{ marginLeft: "auto" }}>
-                    <GradeChip grade={EXAMPLE.grade} size={30} />
+                    <GradeChip grade={ex.grade} size={30} />
                   </View>
                 </View>
                 {LAYERS.map((l) => (
@@ -236,7 +268,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
               <Animated.View style={[StyleSheet.absoluteFill, s.plateInner, { opacity: win(4) }]}>
                 <Text style={s.plateLabel}>DMARC ROLLOUT</Text>
                 {ROLLOUT.map((r, i) => {
-                  const here = r.policy === "quarantine"; // github.com publishes p=quarantine
+                  const here = r.policy === dmarcPolicy(ex.dmarc);
                   return (
                     <View key={r.policy}>
                       {i > 0 && (
@@ -245,7 +277,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
                           <Text style={s.gateText}>waits for rua reports</Text>
                         </View>
                       )}
-                      <View style={[s.rung, here && { borderColor: color.accentSoft, backgroundColor: "rgba(45,212,191,0.16)" }]}>
+                      <View style={[s.rung, here && { borderColor: color.accentSoft, backgroundColor: "rgba(212,255,63,0.16)" }]}>
                         <Text style={s.rungVerb}>{r.verb}</Text>
                         <Text style={s.rungPolicy}>p={r.policy}</Text>
                         {here && <Text style={s.here}>{D}</Text>}
@@ -262,7 +294,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             <View style={[s.spineShade, { right: 0 }, gradient("linear-gradient(270deg, rgba(31,27,46,0.18), rgba(31,27,46,0))")]} />
             <Text style={[s.micro, { position: "absolute", left: 10, top: 11, fontFamily: font.monoBold.fontFamily }]}>IDENTITY · PAGE 1</Text>
             <View style={s.photoBox}>
-              <Icon ios="globe" material="public" size={24} color="#0f766e" />
+              <Icon ios="globe" material="public" size={24} color="#5f7a00" />
             </View>
             <View style={{ position: "absolute", left: 68, right: 8, top: 32, gap: 4 }}>
               <Text style={s.micro}>DOMAIN</Text>
@@ -285,7 +317,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
 
           {/* the cover, hinged at the spine */}
           <Animated.View style={[s.cover, { left: P, width: P, height: H, opacity: coverO, transform: [{ perspective: 1200 }, { translateX: -P / 2 }, { rotateY: coverR }, { translateX: P / 2 }] }, gradient(COVER)]}>
-            <View style={[s.spineShade, { left: 0, width: 10 }, gradient("linear-gradient(90deg, rgba(5,12,24,0.35), rgba(5,12,24,0))")]} />
+            <View style={[s.spineShade, { left: 0, width: 10 }, gradient("linear-gradient(90deg, rgba(0,0,0,0.35), rgba(0,0,0,0))")]} />
             <Text style={s.coverKicker}>DOMAIN PASSPORT</Text>
             <View style={s.crest}>
               <Icon ios="checkmark.shield" material="verified_user" size={26} color={color.accentSoft} />
@@ -294,9 +326,9 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             <Text style={s.coverSub}>ISSUED FROM PUBLIC DNS</Text>
           </Animated.View>
 
-          {!opened && (
+          {active === 0 && (
             <Pressable
-              onPress={openPassport}
+              onPress={() => goTo(1)}
               style={({ pressed }) => [{ position: "absolute", left: P, top: 0, width: P, height: H }, pressed && { transform: [{ scale: 0.985 }] }]}
               accessibilityRole="button"
               accessibilityLabel={`Open the domain passport of ${D}`}
@@ -304,28 +336,12 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
           )}
         </Animated.View>
       </View>
-      <Text style={[s.hint, opened && { opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        Tap the passport to open it, or swipe the story
-      </Text>
+      <Animated.Text style={[s.hint, { opacity: win(0) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        Keep scrolling to open the passport
+      </Animated.Text>
 
-      {/* ---------- the chapters: swipe, and the passport follows ---------- */}
-      <Animated.ScrollView
-        ref={pager}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        style={{ marginTop: 6 }}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], {
-          useNativeDriver: !isWeb,
-          listener: (e: { nativeEvent: { contentOffset: { x: number } } }) => {
-            const v = e.nativeEvent.contentOffset.x;
-            const k = Math.max(0, Math.min(N - 1, Math.round(v / SW)));
-            if (k !== active) setActive(k);
-            if (!opened && v > SW * 0.3) setOpened(true);
-          },
-        })}
-      >
+      {/* ---------- the chapters, stacked in place: scrolling cross-fades them ---------- */}
+      <View style={{ marginTop: 6, marginHorizontal: 22, height: Math.max(150, ...panelH.filter(Boolean)) }}>
         {page(
           0,
           <>
@@ -342,7 +358,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
               The receiving server asks DNS. Four records come back as visa pages.
             </Text>
             <Text style={s.body}>
-              SPF, DKIM, DMARC and MX for {D}, as MailGuard recorded them on {RECORDED_ON}.
+              SPF, DKIM, DMARC and MX for {D}, as MailGuard recorded them on {ex.recordedOn}.
             </Text>
           </>,
           `Chapter 2, The answer. The receiving server asks DNS. Four records come back as visa pages. ${RECORDS.map((r) => `${r.label}: ${r.value}`).join(". ")}`,
@@ -370,7 +386,7 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
           3,
           <>
             <Text style={s.h2} accessibilityRole="header">
-              The stamps add up to {EXAMPLE.score}/100, grade {EXAMPLE.grade}.
+              The stamps add up to {ex.score}/100, grade {ex.grade}.
             </Text>
             <Text style={s.body}>Points per layer: SPF 30, DKIM 25, DMARC 30, MX 15. Critical flaws cap the grade whatever the points say, and a failed lookup shows “?”, never a confident letter.</Text>
           </>,
@@ -384,22 +400,24 @@ export function PassportStory({ scrollY, onSkip }: { scrollY: Animated.Value; on
             <Text style={s.body}>DNS can’t show who sends mail for you, so each tightening step unlocks only when your aggregate (rua) reports show legitimate senders passing aligned SPF or DKIM.</Text>
           </>,
         )}
-      </Animated.ScrollView>
+      </View>
 
       <View style={s.dots}>
         {CHAPTERS.map((c, k) => (
-          <Pressable key={c.name} onPress={() => (k > 0 && !opened ? openPassport() : goTo(k))} style={s.dotHit} accessibilityRole="button" accessibilityLabel={`Chapter ${k + 1}: ${c.name}`} accessibilityState={{ selected: active === k }}>
+          <Pressable key={c.name} onPress={() => goTo(k)} style={s.dotHit} accessibilityRole="button" accessibilityLabel={`Chapter ${k + 1}: ${c.name}`} accessibilityState={{ selected: active === k }}>
             <Animated.View style={[s.dot, { opacity: win(k).interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ scaleX: win(k).interpolate({ inputRange: [0, 1], outputRange: [1, 3] }) }] }]} />
           </Pressable>
         ))}
       </View>
+    </Animated.View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  chapter: { position: "absolute", left: 0, right: 0, top: 0 },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 22, paddingTop: 14 },
-  skip: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: "rgba(5,12,24,0.55)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.45)" },
+  skip: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: "rgba(0,0,0,0.55)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(227,255,128,0.45)" },
   skipText: { ...font.bodySemi, fontSize: 13, color: color.accentSoft },
   edge: { position: "absolute", top: 0, borderTopRightRadius: 12, borderBottomRightRadius: 12 },
   page: { position: "absolute", top: 0, overflow: "hidden", backgroundColor: "#f3eee2" },
@@ -408,14 +426,14 @@ const s = StyleSheet.create({
   slot: { position: "absolute", left: 10, right: 10, justifyContent: "space-between", paddingHorizontal: 6, paddingVertical: 4, borderRadius: 5, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(76,70,96,0.35)" },
   visa: { position: "absolute", left: 10, right: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 5, backgroundColor: "#fbf8f1", borderWidth: 1, borderColor: "rgba(15,118,110,0.45)", shadowColor: INK, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   visaHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  visaLabel: { fontFamily: font.monoBold.fontFamily, fontSize: 8, letterSpacing: 0.8, color: "#0f766e" },
+  visaLabel: { fontFamily: font.monoBold.fontFamily, fontSize: 8, letterSpacing: 0.8, color: "#5f7a00" },
   visaValue: { fontFamily: font.mono.fontFamily, fontSize: 8, lineHeight: 10, color: INK, marginTop: 1 },
   stampWrap: { position: "absolute", width: 104, alignItems: "center" },
   stamp: { alignItems: "center", paddingHorizontal: 9, paddingVertical: 3, borderWidth: 2.5, borderRadius: 7, backgroundColor: "rgba(251,248,241,0.88)" },
   stampName: { fontFamily: font.monoBold.fontFamily, fontSize: 8, letterSpacing: 1.4 },
   stampWord: { ...font.display, fontSize: 18, lineHeight: 20, fontWeight: "800", letterSpacing: 1 },
   stampDetail: { fontFamily: font.monoBold.fontFamily, fontSize: 7.5 },
-  plate: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, borderTopRightRadius: 12, borderBottomRightRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#0a1526" },
+  plate: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, borderTopRightRadius: 12, borderBottomRightRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "#0b0c09" },
   plateInner: { padding: 12 },
   plateLabel: { fontFamily: font.monoBold.fontFamily, fontSize: 7.5, letterSpacing: 1, color: color.inkMuted },
   scoreRow: { flexDirection: "row", alignItems: "flex-end", marginTop: 6 },
@@ -434,18 +452,18 @@ const s = StyleSheet.create({
   idValue: { fontFamily: font.monoBold.fontFamily, fontSize: 10.5, color: INK, marginTop: -3 },
   claim: { position: "absolute", left: 10, right: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4, borderWidth: 1, borderColor: "rgba(180,35,24,0.45)", backgroundColor: "rgba(180,35,24,0.06)" },
   claimText: { fontFamily: font.monoBold.fontFamily, fontSize: 10, color: INK },
-  cover: { position: "absolute", top: 0, overflow: "hidden", alignItems: "center", borderTopRightRadius: 12, borderBottomRightRadius: 12, borderTopLeftRadius: 3, borderBottomLeftRadius: 3, backgroundColor: "#12304f", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(94,234,212,0.35)", shadowColor: "#050c18", shadowOpacity: 0.7, shadowRadius: 22, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
+  cover: { position: "absolute", top: 0, overflow: "hidden", alignItems: "center", borderTopRightRadius: 12, borderBottomRightRadius: 12, borderTopLeftRadius: 3, borderBottomLeftRadius: 3, backgroundColor: "#20240f", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(227,255,128,0.35)", shadowColor: "#050c18", shadowOpacity: 0.7, shadowRadius: 22, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
   coverKicker: { fontFamily: font.monoBold.fontFamily, fontSize: 8.5, letterSpacing: 2.6, color: color.accentSoft, marginTop: 22 },
-  crest: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 26, borderWidth: 1, borderColor: "rgba(94,234,212,0.45)", backgroundColor: "rgba(94,234,212,0.1)" },
+  crest: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 26, borderWidth: 1, borderColor: "rgba(227,255,128,0.45)", backgroundColor: "rgba(227,255,128,0.1)" },
   coverDomain: { ...font.display, fontSize: 20, color: color.ink, letterSpacing: -0.4, marginTop: 18 },
   coverSub: { fontFamily: font.mono.fontFamily, fontSize: 7.5, letterSpacing: 1.6, color: color.accentSoft, marginTop: 8 },
   hint: { ...type.caption, color: color.inkMuted, textAlign: "center", marginTop: 2 },
-  panel: { flex: 1, padding: 16, borderRadius: radius.card, backgroundColor: "rgba(11,22,40,0.84)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
+  panel: { padding: 16, borderRadius: radius.card, backgroundColor: "rgba(5,5,5,0.84)", borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   h2: { ...font.display, fontSize: 21, lineHeight: 26, letterSpacing: -0.4, color: color.ink, marginTop: 10 },
   body: { ...type.small, color: color.inkMuted, marginTop: 8 },
   segment: { flexDirection: "row", gap: 6, marginTop: 12 },
   seg: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong, backgroundColor: "rgba(255,255,255,0.04)" },
-  segOn: { borderColor: "rgba(94,234,212,0.6)", backgroundColor: "rgba(45,212,191,0.22)" },
+  segOn: { borderColor: "rgba(227,255,128,0.6)", backgroundColor: "rgba(212,255,63,0.22)" },
   segText: { ...font.bodySemi, fontSize: 13, color: color.inkMuted },
   dots: { flexDirection: "row", justifyContent: "center", marginTop: 4 },
   dotHit: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

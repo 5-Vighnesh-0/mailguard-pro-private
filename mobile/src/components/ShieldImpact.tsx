@@ -138,7 +138,7 @@ export function ShieldImpact({ grade, style }: { grade: string; style?: StylePro
         {kind === "crack" && (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: after.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }) }]}>
             <Svg width={SIZE} height={SIZE}>
-              <Path d={CRACKS} stroke="rgba(5,12,24,0.65)" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <Path d={CRACKS} stroke="rgba(0,0,0,0.65)" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
               <Path d={CRACKS} stroke="rgba(255,236,200,0.9)" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
             </Svg>
           </Animated.View>
@@ -154,7 +154,7 @@ export function ShieldImpact({ grade, style }: { grade: string; style?: StylePro
           <Svg width={34} height={26} viewBox="0 0 34 26">
             {/* the forged message as a red warning token (no envelope) */}
             <Rect x={5} y={1} width={24} height={24} rx={12} fill="#f87171" stroke="#3b0d0d" strokeWidth={1} />
-            <Path d="M17 7 L17 15 M17 19 L17 19.2" stroke="#0B1628" strokeWidth={3} strokeLinecap="round" />
+            <Path d="M17 7 L17 15 M17 19 L17 19.2" stroke="#050505" strokeWidth={3} strokeLinecap="round" />
           </Svg>
         </Animated.View>
       )}

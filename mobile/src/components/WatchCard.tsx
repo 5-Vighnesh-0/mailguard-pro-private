@@ -83,10 +83,10 @@ export function WatchCard({ domain }: { domain: string }) {
 const s = StyleSheet.create({
   card: { padding: 16, borderRadius: 18, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
   head: { flexDirection: "row", gap: 14, alignItems: "flex-start", marginBottom: 14 },
-  iconTile: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(45,212,191,0.4)" },
+  iconTile: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(212,255,63,0.14)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(212,255,63,0.4)" },
   title: { ...font.bodySemi, fontSize: 17, color: color.ink },
   sub: { ...font.body, fontSize: 13.5, lineHeight: 18, color: color.inkDim, marginTop: 3 },
-  input: { ...font.body, height: 48, minWidth: 0, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#081221", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
+  input: { ...font.body, height: 48, minWidth: 0, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: "#000000", borderWidth: 1, borderColor: color.lineStrong, color: color.ink, fontSize: 16 },
   error: { ...font.body, fontSize: 13, color: color.fail, marginTop: 8 },
   sent: { flexDirection: "row", gap: 10, alignItems: "center", padding: 12, borderRadius: 12, backgroundColor: "rgba(74,222,128,0.10)", borderWidth: 1, borderColor: "rgba(74,222,128,0.28)" },
   sentText: { ...font.body, flex: 1, fontSize: 14, lineHeight: 19, color: color.pass },
