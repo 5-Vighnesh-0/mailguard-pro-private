@@ -1,15 +1,16 @@
 import { Link, useLocation } from "react-router-dom";
-import { EFFECTIVE, PRIVACY, TERMS } from "../data/legal";
+import { EFFECTIVE, PRIVACY, SECURITY, TERMS } from "../data/legal";
 import { usePageTitle } from "../lib/usePageTitle";
 
 // Set VITE_CONTACT_EMAIL at build time; the same address as the app's EXPO_PUBLIC_CONTACT_EMAIL
 const CONTACT = import.meta.env.VITE_CONTACT_EMAIL ?? "";
 
 export default function Legal() {
-  const doc = useLocation().pathname.startsWith("/terms") ? "terms" : "privacy";
-  const title = doc === "privacy" ? "Privacy Policy" : "Terms of Use";
+  const path = useLocation().pathname;
+  const doc = path.startsWith("/terms") ? "terms" : path.startsWith("/security") ? "security" : "privacy";
+  const title = { privacy: "Privacy Policy", terms: "Terms of Use", security: "Security & Disclosure" }[doc];
   usePageTitle(title);
-  const sections = doc === "privacy" ? PRIVACY : TERMS;
+  const sections = { privacy: PRIVACY, terms: TERMS, security: SECURITY }[doc];
   return (
     <article className="mx-auto max-w-2xl px-4 pt-12 sm:px-6">
       <p className="label-tech text-ink-dim">Effective {EFFECTIVE}</p>
@@ -39,9 +40,16 @@ export default function Legal() {
       </section>
       <p className="mt-12 text-[13px] text-ink-dim">
         See also:{" "}
-        <Link className="text-violet-soft hover:text-white" to={doc === "privacy" ? "/terms" : "/privacy"}>
-          {doc === "privacy" ? "Terms of Use" : "Privacy Policy"}
-        </Link>
+        {(["privacy", "terms", "security"] as const)
+          .filter((d) => d !== doc)
+          .map((d, i) => (
+            <span key={d}>
+              {i > 0 && " · "}
+              <Link className="text-violet-soft hover:text-white" to={`/${d}`}>
+                {{ privacy: "Privacy Policy", terms: "Terms of Use", security: "Security & Disclosure" }[d]}
+              </Link>
+            </span>
+          ))}
       </p>
     </article>
   );

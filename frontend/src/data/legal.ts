@@ -99,3 +99,33 @@ export const TERMS: Section[] = [
     body: ["We may update these terms. If you keep using MailGuard after a change, the updated terms apply."],
   },
 ];
+
+/** Responsible disclosure: linked from /.well-known/security.txt (RFC 9116). */
+export const SECURITY: Section[] = [
+  {
+    heading: "Reporting a vulnerability",
+    body: [
+      "If you find a security problem in MailGuard (the website, the API or the mobile app), please tell us privately at the contact address below before telling anyone else. Include what you found, the steps to reproduce it and what an attacker could do with it.",
+      "We’ll acknowledge your report within 3 working days, keep you updated, and credit you when the fix ships if you’d like.",
+    ],
+  },
+  {
+    heading: "Please don’t",
+    body: [
+      "Access, change or delete other people’s data; use more than a test account of your own; run automated scanners or load tests against the service; send spam or phishing through it; or test the email providers, DNS hosts or cloud services we rely on. Stop and report as soon as you can show the problem exists.",
+    ],
+  },
+  {
+    heading: "In scope",
+    body: [
+      "Account takeover, authentication or session flaws, injection, server-side request forgery, ways to read or change other users’ data, ways to send email through MailGuard to arbitrary people, and denial-of-service bugs that one request can trigger.",
+      "Out of scope: findings about the domains MailGuard scans (report those to their owners), missing best-practice headers with no real impact, rate limits that are merely generous, and attacks that need a compromised device.",
+    ],
+  },
+  {
+    heading: "Safe harbour",
+    body: [
+      "If you act in good faith and follow this policy, we won’t pursue legal action against you for your research, and we’ll work with you to understand and fix the issue quickly.",
+    ],
+  },
+];

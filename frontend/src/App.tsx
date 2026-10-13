@@ -141,6 +141,7 @@ export default function App() {
                   <Route path="/monitor/:token" element={<Monitor />} />
                   <Route path="/privacy" element={<Legal />} />
                   <Route path="/terms" element={<Legal />} />
+                  <Route path="/security" element={<Legal />} />
                   {/* Old Flask template URLs */}
                   <Route path="/validate" element={<Navigate to="/benchmark" replace />} />
                   <Route path="/email-analyzer" element={<Navigate to="/message" replace />} />

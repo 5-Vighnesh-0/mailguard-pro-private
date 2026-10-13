@@ -1098,6 +1098,18 @@ def monitor_backup_command():
     print(f"Backup written to {dest}")
 
 
+@app.route("/.well-known/security.txt")
+@limiter.exempt
+def security_txt():
+    """RFC 9116. Contact is SECURITY_CONTACT (mailto: or https:), else the disclosure page."""
+    base = os.getenv("PUBLIC_BASE_URL", request.host_url).rstrip("/")
+    contact = os.getenv("SECURITY_CONTACT", "").strip() or f"{base}/security"
+    # Expires must be within a year; computed per request so it never goes stale
+    expires = time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() + 180 * 86400))
+    body = f"Contact: {contact}\nExpires: {expires}\nPolicy: {base}/security\nPreferred-Languages: en\nCanonical: {base}/.well-known/security.txt\n"
+    return body, 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=86400"}
+
+
 @app.route("/api/client-error", methods=["POST"])
 @limiter.limit("10 per minute; 200 per day")
 def api_client_error():

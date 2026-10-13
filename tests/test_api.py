@@ -179,3 +179,12 @@ def test_client_error_reports_are_capped_and_never_fail(client, caplog):
     assert r.status_code == 204
     assert client.post("/api/client-error", data="not json").status_code == 204
     assert "secret" not in caplog.text and "/monitor/[token]" in caplog.text
+
+
+def test_security_txt_follows_rfc_9116(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://mailguard.example")
+    body = client.get("/.well-known/security.txt").get_data(as_text=True)
+    assert "Contact: https://mailguard.example/security" in body and "Policy: https://mailguard.example/security" in body
+    assert "Expires: 20" in body
+    monkeypatch.setenv("SECURITY_CONTACT", "mailto:security@mailguard.example")
+    assert "Contact: mailto:security@mailguard.example" in client.get("/.well-known/security.txt").get_data(as_text=True)
