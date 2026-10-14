@@ -82,14 +82,18 @@ function useOriginFill(ref: RefObject<View | null>) {
 }
 
 /**
- * The one main button per screen: solid lime with dark ink, the website's lime glow and dark key
- * edge, and the origin press (a deeper lime grows from the finger). `busy` shows a spinner and
+ * The one main button per screen, as the OriginButton: it starts empty (a dark plate with a lime
+ * outline and lime label) and lime grows from the finger until it fills the button, the label and
+ * arrow turning dark ink as it's covered; it drains back on release. `busy` shows a spinner and
  * blocks presses; `done` briefly swaps the label for a check (e.g. "Saved"). `icon` replaces the arrow.
  */
 export function PrimaryButton({ label, onPress, busy, done, icon, style }: { label: string; onPress: () => void; busy?: boolean; done?: string | false; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const ref = useRef<View>(null);
   const o = useOriginFill(ref);
   const text = done || label;
+  const lime = { opacity: o.fill.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) };
+  const ink = { opacity: o.fill.interpolate({ inputRange: [0.3, 0.8], outputRange: [0, 1], extrapolate: "clamp" }) };
+  const glyph = (tint: string) => (done ? <Icon ios="checkmark" material="check" size={17} color={tint} /> : <Icon ios="arrow.right" material="arrow_forward" size={17} color={tint} />);
   return (
     <Pressable
       onPress={() => {
@@ -107,16 +111,26 @@ export function PrimaryButton({ label, onPress, busy, done, icon, style }: { lab
       {/* the glow lives on an outer layer: the inner one clips the growing circle */}
       <Animated.View style={[s.primaryGlow, busy && { opacity: 0.55 }, o.squeeze]}>
         <View ref={ref} style={s.primary}>
-          {o.circle(PRIMARY_FILL)}
+          {o.circle(color.accent)}
           {busy ? (
-            <ActivityIndicator color={color.accentInk} />
+            <ActivityIndicator color={color.accent} />
           ) : (
             <>
-              <Text style={s.primaryText} numberOfLines={1}>
-                {text}
-              </Text>
+              <View>
+                <Animated.Text style={[s.primaryText, lime]} numberOfLines={1}>
+                  {text}
+                </Animated.Text>
+                <Animated.Text style={[s.primaryText, s.inkOverlay, ink]} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
+                  {text}
+                </Animated.Text>
+              </View>
               <Animated.View style={{ transform: [{ translateX: o.press.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] }}>
-                {done ? <Icon ios="checkmark" material="check" size={17} color={color.accentInk} /> : (icon ?? <Icon ios="arrow.right" material="arrow_forward" size={17} color={color.accentInk} />)}
+                {icon ?? (
+                  <>
+                    <Animated.View style={lime}>{glyph(color.accent)}</Animated.View>
+                    <Animated.View style={[StyleSheet.absoluteFill, ink]}>{glyph(color.accentInk)}</Animated.View>
+                  </>
+                )}
               </Animated.View>
             </>
           )}
@@ -125,9 +139,6 @@ export function PrimaryButton({ label, onPress, busy, done, icon, style }: { lab
     </Pressable>
   );
 }
-
-/** A deeper lime for the main button's press fill: same hue, darker, so the dark label stays readable. */
-const PRIMARY_FILL = "#A8D61E";
 
 /**
  * The second action on a screen: the website's raised dark plate with its drop shadow; pressed,
@@ -247,8 +258,8 @@ const s = StyleSheet.create({
   headingLeft: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
   headingBar: { width: 3, height: 16, borderRadius: 2, backgroundColor: color.accent },
   aside: { ...font.bodyMedium, fontSize: 13, color: color.inkDim, fontVariant: ["tabular-nums"] },
-  // Website .btn-primary: glow 0 10px 28px -12px signal/0.6 and a dark key edge inside the bottom
-  primaryGlow: { borderRadius: radius.control, boxShadow: `0 10px 28px -12px ${alpha(color.accent, 0.6)}` },
+  // Empty at rest: a dark plate with a lime outline, a faint lime glow under it
+  primaryGlow: { borderRadius: radius.control, boxShadow: `0 10px 28px -14px ${alpha(color.accent, 0.45)}` },
   primary: {
     height: 56,
     flexDirection: "row",
@@ -258,10 +269,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 22,
     borderRadius: radius.control,
     overflow: "hidden",
-    backgroundColor: color.accent,
-    boxShadow: "inset 0 -2px 0 rgba(0,0,0,0.16)",
+    borderWidth: 1.5,
+    borderColor: alpha(color.accent, 0.6),
+    ...gradient("linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))"),
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
   },
-  primaryText: { ...font.display, fontSize: 16.5, letterSpacing: -0.2, color: color.accentInk },
+  primaryText: { ...font.display, fontSize: 16.5, letterSpacing: -0.2, color: color.accent },
   // Website .btn-secondary: a raised plate, lit along its top edge, with a soft drop shadow
   secondary: {
     minHeight: 50,

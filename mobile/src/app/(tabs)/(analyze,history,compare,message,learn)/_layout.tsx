@@ -31,6 +31,7 @@ export default function TabStack({ segment }: { segment: keyof typeof ROOTS }) {
       <Stack.Screen name={ROOTS[segment]} options={{ headerShown: false }} />
       <Stack.Screen name="results/[domain]" options={{ title: "Report" }} />
       <Stack.Screen name="learn/[id]" options={{ title: "Learn" }} />
+      <Stack.Screen name="verdict" options={{ title: "Verdict" }} />
     </Stack>
   );
 }
