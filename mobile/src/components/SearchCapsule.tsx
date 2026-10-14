@@ -2,9 +2,9 @@ import { useEffect, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { cleanDomain } from "../lib/api";
-import { color, font, gradient, isWeb } from "../lib/theme";
+import { color, font, isWeb } from "../lib/theme";
 import { Icon } from "./Icon";
-import { PRIMARY_GRADIENT, Tap } from "./ui";
+import { Tap } from "./ui";
 
 /**
  * Domain input and Analyze button in one capsule, with a light orbiting its
@@ -121,7 +121,8 @@ const s = StyleSheet.create({
   inner: { flexDirection: "row", alignItems: "center", gap: 10, height: 60, paddingLeft: 16, paddingRight: 6, borderRadius: 28.5, backgroundColor: color.deep },
   // minWidth 0: without it a web TextInput keeps its intrinsic width and pushes the button out
   input: { flex: 1, minWidth: 0, height: "100%", color: color.ink, fontSize: 16, ...font.mono },
-  button: { flexDirection: "row", alignItems: "center", gap: 8, height: 48, paddingLeft: 16, paddingRight: 6, borderRadius: 24, backgroundColor: color.accent, ...gradient(PRIMARY_GRADIENT) },
+  // same as the website's .btn-primary: lime glow under it and a dark key edge along the bottom
+  button: { flexDirection: "row", alignItems: "center", gap: 8, height: 48, paddingLeft: 16, paddingRight: 6, borderRadius: 24, backgroundColor: color.accent, boxShadow: "0 10px 28px -12px rgba(212,255,63,0.6), inset 0 -2px 0 rgba(0,0,0,0.16)" },
   buttonText: { color: color.accentInk, fontSize: 15, ...font.display, letterSpacing: -0.2 },
   buttonDisk: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.accentInk },
   error: { color: color.fail, fontSize: 13, ...font.body, marginTop: 10 },

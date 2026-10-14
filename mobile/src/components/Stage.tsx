@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
+import { Asset } from "expo-asset";
 import { useVideoPlayer, VideoView, type VideoSource } from "expo-video";
 import Svg, { Path } from "react-native-svg";
 import { EASE_OUT, useReduceMotion } from "../lib/motion";
@@ -13,7 +14,7 @@ export const STAGE = {
   message: require("../../assets/stage/message.webp"),
   learn: require("../../assets/stage/learn.webp"),
 } satisfies Record<string, ImageSourcePropType>;
-/** The Scan hero's backdrop: the globe turning, sparks along the network (Veo 3 Fast via kie.ai; end cross-faded into the start so it loops). */
+/** The Scan hero's backdrop: the globe turning, sparks along the network (a full 360° turn; the end blends into the start over 0.4 s). */
 export const GLOBE_VIDEO = require("../../assets/stage/globe.mp4");
 const STAGE_ASPECT = 9 / 16;
 
@@ -82,7 +83,21 @@ export function StageHero({ image, video, word, headline, top, eyebrow, lead, sc
 
 /** A muted, looping, control-less clip used as a backdrop (expo-video; works in Expo Go). */
 function LoopVideo({ source, style }: { source: VideoSource; style: StyleProp<ViewStyle> }) {
-  const player = useVideoPlayer(source, (p) => {
+  // iOS can't open a bundled clip from the dev server's extension-less URL ("Cannot Open"), so a
+  // require()d clip is first copied to a local .mp4 file; URLs and objects pass straight through
+  const [local, setLocal] = useState<VideoSource>(null);
+  useEffect(() => {
+    if (typeof source !== "number") return;
+    let alive = true;
+    Asset.fromModule(source)
+      .downloadAsync()
+      .then((a) => alive && setLocal({ uri: a.localUri ?? a.uri }))
+      .catch(() => {}); // no clip: the still image underneath stays
+    return () => {
+      alive = false;
+    };
+  }, [source]);
+  const player = useVideoPlayer(typeof source === "number" ? local : source, (p) => {
     p.loop = true;
     p.muted = true;
     p.play();

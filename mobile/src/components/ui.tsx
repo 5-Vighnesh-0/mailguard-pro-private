@@ -1,7 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import { BlurView } from "expo-blur";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import type { HelpKey } from "../lib/help";
 import { alpha, color, font, gradient, isWeb, radius, type } from "../lib/theme";
@@ -40,51 +39,40 @@ export function Tap({ style, children, haptic = true, onPress, ...rest }: Omit<P
   );
 }
 
-/** Lime fill, lit slightly from the top; kept as a gradient string so callers stay unchanged. */
-export const PRIMARY_GRADIENT = "linear-gradient(180deg, #e3ff80 0%, #d4ff3f 100%)";
-
 /**
- * One press value (0 up, 1 down) on the native driver: in fast, out slow, so the solid fill
- * is still visible for a beat after the finger lifts.
+ * One press value (0 up, 1 down) on the native driver, timed like the website's .btn: a quick
+ * give on press (90 ms), released on a spring that settles just past rest.
  */
 function usePress() {
   const [p] = useState(() => new Animated.Value(0));
-  const down = () => Animated.timing(p, { toValue: 1, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: !isWeb }).start();
-  const up = () => Animated.timing(p, { toValue: 0, duration: 420, delay: 140, easing: Easing.inOut(Easing.quad), useNativeDriver: !isWeb }).start();
+  const down = () => Animated.timing(p, { toValue: 1, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: !isWeb }).start();
+  const up = () => Animated.spring(p, { toValue: 0, speed: 18, bounciness: 9, useNativeDriver: !isWeb }).start();
   return [p, down, up] as const;
 }
 
-/** Frosted glass behind a button: a real blur on native, a translucent fill on web. */
-function Glass() {
-  return (
-    <>
-      {!isWeb && <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.glassTint]} />
-      <View pointerEvents="none" style={s.glassLip} />
-    </>
-  );
-}
-
 /**
- * The one main button per screen, in glass: at rest it's frosted and see-through with a lime
- * rim, lime label and a lime disk; pressed, solid lime floods in, the label turns dark, the
- * disk inverts and its arrow turns up-right. `busy` shows a spinner and blocks presses;
+ * The one main button per screen, as on the website (.btn-primary): solid lime with dark ink,
+ * a lime glow underneath and a darker key edge along the bottom; pressed, it gives a little,
+ * sinks (inner shadow) and a light sweeps across it. `busy` shows a spinner and blocks presses;
  * `done` briefly swaps the label for a check (e.g. "Saved"). `icon` replaces the arrow.
  */
 export function PrimaryButton({ label, onPress, busy, done, icon, style }: { label: string; onPress: () => void; busy?: boolean; done?: string | false; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const [p, down, up] = usePress();
-  const solid = { opacity: p };
-  const clear = { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
+  const [shine] = useState(() => new Animated.Value(0));
+  const [w, setW] = useState(0);
   const text = done || label;
-  const glyph = (tint: string) =>
-    done ? <Icon ios="checkmark" material="check" size={16} color={tint} /> : icon ? icon : <Icon ios="arrow.right" material="arrow_forward" size={16} color={tint} />;
+  const press = () => {
+    down();
+    shine.setValue(0);
+    Animated.timing(shine, { toValue: 1, duration: 700, easing: Easing.out(Easing.exp), useNativeDriver: !isWeb }).start();
+  };
   return (
     <Pressable
       onPress={() => {
         if (!isWeb) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
       }}
-      onPressIn={down}
+      onPressIn={press}
       onPressOut={up}
       disabled={busy}
       style={style}
@@ -92,35 +80,35 @@ export function PrimaryButton({ label, onPress, busy, done, icon, style }: { lab
       accessibilityLabel={text}
       accessibilityState={{ busy }}
     >
-      <Animated.View style={[s.primary, busy && { opacity: 0.85 }, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] }]}>
-        <Glass />
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.solid, solid]} />
-        {busy ? (
-          <ActivityIndicator color={color.accent} style={{ flex: 1 }} />
-        ) : (
-          <>
-            <View style={s.labelBox}>
-              <Animated.Text style={[s.primaryText, clear]} numberOfLines={1}>
+      {/* the glow lives on an outer layer: an inner one clips for the sweep */}
+      <Animated.View style={[s.primaryGlow, busy && { opacity: 0.55 }, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }] }]}>
+        <View style={s.primary} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+          {w > 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={[s.sweep, { width: w * 0.6, transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-w * 0.8, w * 1.3] }) }] }]}
+            />
+          )}
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.primarySunk, { opacity: p }]} />
+          {busy ? (
+            <ActivityIndicator color={color.accentInk} />
+          ) : (
+            <>
+              <Text style={s.primaryText} numberOfLines={1}>
                 {text}
-              </Animated.Text>
-              <Animated.Text style={[s.primaryText, s.overlay, { color: color.accentInk }, solid]} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
-                {text}
-              </Animated.Text>
-            </View>
-            <Animated.View style={[s.disk, { transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }, { rotate: done || icon ? "0deg" : p.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-45deg"] }) }] }]}>
-              <Animated.View style={[StyleSheet.absoluteFill, s.diskFill, { backgroundColor: color.accent }, clear]} />
-              <Animated.View style={[StyleSheet.absoluteFill, s.diskFill, { backgroundColor: color.accentInk }, solid]} />
-              <Animated.View style={[s.glyph, clear]}>{glyph(color.accentInk)}</Animated.View>
-              <Animated.View style={[s.glyph, solid]}>{glyph(color.accent)}</Animated.View>
-            </Animated.View>
-          </>
-        )}
+              </Text>
+              <Animated.View style={{ transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] }}>
+                {done ? <Icon ios="checkmark" material="check" size={17} color={color.accentInk} /> : (icon ?? <Icon ios="arrow.right" material="arrow_forward" size={17} color={color.accentInk} />)}
+              </Animated.View>
+            </>
+          )}
+        </View>
       </Animated.View>
     </Pressable>
   );
 }
 
-/** The second action on a screen: the same glass, lighter; solid lime while pressed. */
+/** The second action on a screen, as on the website (.btn-secondary): a raised plate lit along its top edge; pressed, it sinks. */
 export function SecondaryButton({ label, onPress, icon, style, accessibilityLabel }: { label: string; onPress: () => void; icon?: ReactNode; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
   const [p, down, up] = usePress();
   return (
@@ -135,16 +123,10 @@ export function SecondaryButton({ label, onPress, icon, style, accessibilityLabe
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
     >
-      <Animated.View style={[s.secondary, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] }]}>
-        <Glass />
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.solid, { opacity: p }]} />
+      <Animated.View style={[s.secondary, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }] }]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.secondarySunk, { opacity: p }]} />
         {icon}
-        <View>
-          <Animated.Text style={[s.secondaryText, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>{label}</Animated.Text>
-          <Animated.Text style={[s.secondaryText, s.overlay, { color: color.accentInk, opacity: p }]} importantForAccessibility="no" accessibilityElementsHidden>
-            {label}
-          </Animated.Text>
-        </View>
+        <Text style={s.secondaryText}>{label}</Text>
       </Animated.View>
     </Pressable>
   );
@@ -231,18 +213,38 @@ const s = StyleSheet.create({
   headingLeft: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
   headingBar: { width: 3, height: 16, borderRadius: 2, backgroundColor: color.accent },
   aside: { ...font.bodyMedium, fontSize: 13, color: color.inkDim, fontVariant: ["tabular-nums"] },
-  primary: { height: 58, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 24, paddingRight: 7, borderRadius: radius.pill, overflow: "hidden", borderWidth: 1.5, borderColor: alpha(color.accent, 0.7) },
-  secondary: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 22, borderRadius: radius.pill, overflow: "hidden", borderWidth: 1, borderColor: alpha(color.accent, 0.5) },
-  /** the glass: a faint lime-white veil over the blur, lit along the top edge */
-  glassTint: { ...gradient(`linear-gradient(180deg, ${alpha(color.accent, 0.16)} 0%, rgba(255,255,255,0.04) 55%, ${alpha(color.accent, 0.08)} 100%)`), backgroundColor: "rgba(255,255,255,0.05)" },
-  glassLip: { position: "absolute", left: 20, right: 20, top: 0, height: 1, backgroundColor: "rgba(255,255,255,0.35)" },
-  solid: { backgroundColor: color.accent },
-  labelBox: { flex: 1, marginRight: -34 },
-  overlay: { position: "absolute", left: 0, right: 0, top: 0 },
-  primaryText: { ...font.display, fontSize: 16.5, letterSpacing: -0.2, color: color.accent, textAlign: "center" },
-  disk: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
-  diskFill: { borderRadius: 21 },
-  glyph: { position: "absolute" },
-  secondaryText: { ...font.display, fontSize: 15, letterSpacing: -0.1, color: color.accent },
+  // Website .btn-primary: glow 0 10px 28px -12px signal/0.6 and a dark key edge inside the bottom
+  primaryGlow: { borderRadius: radius.control, boxShadow: `0 10px 28px -12px ${alpha(color.accent, 0.6)}` },
+  primary: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    borderRadius: radius.control,
+    overflow: "hidden",
+    backgroundColor: color.accent,
+    boxShadow: "inset 0 -2px 0 rgba(0,0,0,0.16)",
+  },
+  primarySunk: { borderRadius: radius.control, boxShadow: "inset 0 2px 5px rgba(0,0,0,0.28)" },
+  sweep: { position: "absolute", top: 0, bottom: 0, left: 0, ...gradient("linear-gradient(105deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0) 80%)") },
+  primaryText: { ...font.display, fontSize: 16.5, letterSpacing: -0.2, color: color.accentInk },
+  // Website .btn-secondary: a raised plate, lit along its top edge, with a soft drop shadow
+  secondary: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.13)",
+    ...gradient("linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03))"),
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 18px -12px rgba(0,0,0,0.9)",
+  },
+  secondarySunk: { borderRadius: radius.control, backgroundColor: "rgba(0,0,0,0.25)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.5)" },
+  secondaryText: { ...font.bodySemi, fontSize: 15, color: color.ink },
   card: { padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
 });
