@@ -38,13 +38,13 @@ You need: Docker, `gpg`, the passphrase, and a database to restore into.
    `postgresql://…` form, without `+psycopg`).
 4. **Restore**:
    ```bash
-   docker run --rm -v "$PWD":/w -w /w postgres:17 \
+   docker run --rm -v "$PWD":/w -w /w postgres:18 \
      pg_restore --no-owner --no-privileges --exit-on-error --dbname="postgresql://USER:PASS@HOST/DB?sslmode=require" /w/db.dump
    ```
    Restoring into a database that already has the tables: add `--clean --if-exists`.
 5. **Check** the counts look right:
    ```bash
-   docker run --rm postgres:17 psql "postgresql://…" -c "SELECT count(*) FROM users; SELECT count(*) FROM watches;"
+   docker run --rm postgres:18 psql "postgresql://…" -c "SELECT count(*) FROM users; SELECT count(*) FROM watches;"
    ```
 6. **Point the app at it**: Render → mailguard → Environment → `DATABASE_URL` =
    `postgresql+psycopg://…` (the app's form), Save and deploy. Update the GitHub
@@ -62,7 +62,7 @@ Neon's point-in-time restore when the problem is recent (within its history wind
 ## If the backup job breaks
 
 - `pg_dump: server version mismatch`: Neon moved to a newer Postgres major. Change both
-  `postgres:17` images in `.github/workflows/backup.yml` to the new version.
+  `postgres:18` images in `.github/workflows/backup.yml` to the new version.
 - `BACKUP_PASSPHRASE secret is missing`: add it (setup step 2).
 - Restore test fails on a table: a schema change broke something; run the same restore
   locally (step 4) to see the error.

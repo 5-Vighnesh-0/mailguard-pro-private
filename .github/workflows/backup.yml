@@ -25,14 +25,14 @@ jobs:
     timeout-minutes: 20
     services:
       scratch: # the restore test target; thrown away with the runner
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: scratch
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - name: Postgres 17 client (as the runner user, so it can shred what it writes)
-        run: echo "PG=docker run --rm --network host --user $(id -u):$(id -g) -v $PWD:/w -w /w postgres:17" >> "$GITHUB_ENV"
+      - name: Postgres 18 client (Neon runs 18) (as the runner user, so it can shred what it writes)
+        run: echo "PG=docker run --rm --network host --user $(id -u):$(id -g) -v $PWD:/w -w /w postgres:18" >> "$GITHUB_ENV"
 
       - name: Check secrets
         env:
