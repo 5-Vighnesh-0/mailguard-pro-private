@@ -92,3 +92,18 @@ def test_wrong_passwords_back_off_per_email(monkeypatch):
             accounts.sign_in("nobody@example.com", "x" * 10)
     with pytest.raises(accounts.AccountError, match="Too many"):
         accounts.sign_in("nobody@example.com", "x" * 10)
+
+
+def test_deleting_an_account_removes_its_counters():
+    from email_checker.db import connect
+
+    accounts.sign_up("gone@example.com", "right password")
+    with pytest.raises(accounts.AccountError):
+        accounts.sign_in("gone@example.com", "wrong password")
+    with connect() as conn:
+        uid = conn.execute("SELECT id FROM users WHERE email = ?", ("gone@example.com",)).fetchone()["id"]
+        assert conn.execute("SELECT COUNT(*) AS n FROM login_failures").fetchone()["n"] == 1
+    accounts.delete_account(uid)
+    with connect() as conn:
+        for table in ("users", "email_codes", "code_attempts", "login_failures"):
+            assert conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE email = ?", ("gone@example.com",)).fetchone()["n"] == 0, table

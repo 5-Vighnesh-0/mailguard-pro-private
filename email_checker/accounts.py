@@ -120,6 +120,8 @@ def sign_in(email: str, password: str) -> dict:
     with connect() as conn:
         # Per-email throttle, shared by every worker and IP (audit L6: per-IP limits alone don't
         # slow credential stuffing). Counted for unknown emails too, so it reveals nothing.
+        # A day without failures starts the count afresh (and keeps the table small)
+        conn.execute("DELETE FROM login_failures WHERE last_at < ?", (now - 86400,))
         fail = conn.execute("SELECT count, last_at FROM login_failures WHERE email = ?", (email,)).fetchone()
         wait = _login_wait(fail["count"]) - (now - fail["last_at"]) if fail else 0
         if wait > 0:
@@ -185,7 +187,8 @@ def delete_account(user_id: int) -> None:
         conn.execute("DELETE FROM profiles WHERE user_id = ?", (user_id,))
         email = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
         if email:
-            conn.execute("DELETE FROM email_codes WHERE email = ?", (email["email"],))
+            for table in ("email_codes", "code_attempts", "login_failures"):
+                conn.execute(f"DELETE FROM {table} WHERE email = ?", (email["email"],))
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
@@ -294,6 +297,7 @@ def send_code(email: str, purpose: str) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose))
         conn.execute("DELETE FROM code_attempts WHERE email = ? AND purpose = ?", (email, purpose))
+        conn.execute("DELETE FROM code_attempts WHERE code_created_at < ?", (now - 86400,))  # codes long expired
         conn.execute(
             "INSERT INTO email_codes (email, purpose, code_hash, created_at, expires_at, attempts) VALUES (?, ?, ?, ?, ?, 0)",
             (email, purpose, _code_hash(email, purpose, code), now, now + CODE_TTL),

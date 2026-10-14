@@ -1,9 +1,10 @@
 // Privacy Policy and Terms, shared by the website (/privacy, /terms) and the mobile app.
 // Every statement describes what the code actually does (checked against app.py,
-// accounts.py, audit.py, history.py, monitor.py, logos.py, the website and the app).
+// accounts.py, audit.py, history.py, monitor.py, logos.py, mailer.py, rate_limiter.py,
+// the backup workflow, the website and the app; last audited 13 Oct 2026).
 // Change the code, change this text. Have a lawyer review it before release.
 
-export const EFFECTIVE = "28 September 2026";
+export const EFFECTIVE = "13 October 2026";
 
 export type Section = { heading: string; body: string[] };
 
@@ -23,7 +24,10 @@ export const PRIVACY: Section[] = [
       "Monitoring alerts: if you watch a domain, we keep your email address and that domain until you unsubscribe. Requests you don’t confirm within 24 hours are deleted.",
       "Security logs: our server logs the IP address and domain of each scan request to prevent abuse and enforce rate limits. These logs are deleted after 30 days.",
       "Server request logs, which include IP addresses, are kept by our hosting platform for operations and rotated automatically.",
-      "Email codes: verification and password-reset codes are stored only as hashes and expire after 15 minutes.",
+      "Email codes: verification and password-reset codes are stored only as hashes and expire after 15 minutes. Wrong guesses at a code are counted with a one-way hash of the IP address, never the address itself, and cleared within a day.",
+      "Abuse limits: to stop floods, we count requests per IP address (kept at most a day), wrong passwords per email address (cleared when you sign in or reset your password, or after a day without failures), and every email we send, recorded with a one-way hash of the recipient address and deleted after 24 hours.",
+      "Crash reports: if the website or app hits an error, it sends us the error message, a technical stack trace, the page path and the browser or device type. No page content, scan results, pasted messages or account details are included.",
+      "Backups: once a week an encrypted copy of our database is made and kept for 30 days, so accounts and watches can be restored after a failure. A deleted account can remain in these encrypted backups until they expire.",
     ],
   },
   {
@@ -37,6 +41,7 @@ export const PRIVACY: Section[] = [
     heading: "Message check",
     body: [
       "When you paste an email into Message check, it is sent to our server, analysed in memory and not stored.",
+      "DMARC reports you upload are read in memory to build the summary you see, and are never stored or logged.",
     ],
   },
   {
@@ -48,13 +53,15 @@ export const PRIVACY: Section[] = [
   {
     heading: "Who else sees data",
     body: [
-      "The sign-in provider you choose (Apple, Google or GitHub) handles that sign-in under its own privacy policy. Our email provider delivers verification codes, reset codes and alerts. Our error-monitoring provider receives technical details when the server hits an error, without IP addresses, pasted messages or passwords. None of them receives your scan history.",
+      "The sign-in provider you choose (Apple, Google or GitHub) handles that sign-in under its own privacy policy.",
+      "These companies run parts of MailGuard for us and only process data to do that: Render (hosting, including its request logs), Neon (the database), Upstash (the short-lived abuse counters above), Resend (sending verification codes, reset codes and alerts), Sentry (error reports, without IP addresses, pasted messages or passwords) and GitHub (scheduled jobs and the encrypted backups). When the bot check is switched on, Cloudflare Turnstile checks that a scan comes from a person, under Cloudflare’s privacy policy.",
+      "None of them receives your scan history, and we don’t sell or share data with anyone else.",
     ],
   },
   {
     heading: "Your choices",
     body: [
-      "Delete your account at any time in the mobile app (Account → Delete account). This deletes your account, sign-in links and synced scan history immediately.",
+      "Delete your account at any time in the mobile app (Account → Delete account). This immediately deletes your account, sign-in links, synced scan history, pending codes and sign-in counters (copies in encrypted backups expire within 30 days). Domain watches are separate: stop them with the link in any alert email.",
       "Remove single domains from your history, and unsubscribe from alerts with the link in any alert email.",
     ],
   },
