@@ -143,6 +143,13 @@ Table(
 )
 
 Table(
+    "usage_daily", metadata,  # anonymous usage counts per UTC day: no IPs, users or domains (usage.py)
+    Column("day", Text, primary_key=True),  # YYYY-MM-DD
+    Column("event", Text, primary_key=True),
+    Column("count", Integer, nullable=False),
+)
+
+Table(
     "mail_log", metadata,  # every outbound email, for per-recipient and daily budgets (audit M2)
     Column("id", Integer, primary_key=True),
     Column("recipient_hash", Text, nullable=False),  # SHA-256 of the lowercased address

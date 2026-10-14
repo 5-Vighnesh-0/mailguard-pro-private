@@ -2,6 +2,7 @@ import { animate, AnimatePresence, motion, useInView, useMotionTemplate, useMoti
 import { Check, Copy } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { copyText, toneClasses, toneHex, type Tone } from "../lib/format";
+import { track } from "../lib/usage";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -565,6 +566,7 @@ export function CopyButton({ text, label = "Copy", toast, className = "" }: { te
       onClick={async () => {
         if (await copyText(text)) {
           flash();
+          track("record_copied");
           push(toast ?? "Copied to clipboard");
         }
       }}

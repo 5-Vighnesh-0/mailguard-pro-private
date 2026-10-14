@@ -1,4 +1,5 @@
 import * as Clipboard from "expo-clipboard";
+import { track } from "../lib/usage";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
@@ -57,6 +58,7 @@ function Row({ label, value, first }: { label: string; value: string; first?: bo
     <Tap
       onPress={async () => {
         await Clipboard.setStringAsync(value);
+        track("record_copied");
         if (!isWeb) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setCopied(true);
         setTimeout(() => setCopied(false), 1400);

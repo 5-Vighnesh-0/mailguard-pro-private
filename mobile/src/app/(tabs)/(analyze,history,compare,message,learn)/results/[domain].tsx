@@ -1,4 +1,5 @@
 import * as Clipboard from "expo-clipboard";
+import { track } from "../../../../lib/usage";
 import * as Haptics from "expo-haptics";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,6 +29,7 @@ import { alpha, color, font, gradient, isWeb, radius, severityColor, toneColor, 
 import type { HistoryPoint, Recommendation, ScanReport } from "../../../../lib/types";
 
 export default function Results() {
+  useEffect(() => track("view_app:results"), []);
   const { domain } = useLocalSearchParams<{ domain: string }>();
   const [report, setReport] = useState<ScanReport | null>(null);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
@@ -389,6 +391,7 @@ function Fix({ rec, compact }: { rec: Recommendation; compact?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     await Clipboard.setStringAsync(rec.fix);
+    track("record_copied");
     if (!isWeb) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);

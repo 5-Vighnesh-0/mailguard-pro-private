@@ -67,3 +67,7 @@ services:
       # Redis: rediss://default:<password>@<host>:6379. Unset = per-process limits.
       - key: REDIS_URL
         sync: false
+      # Owner-only token for /api/usage (anonymous usage counts) and /api/metrics.
+      # Any long random string; send it as "Authorization: Bearer <token>".
+      - key: METRICS_TOKEN
+        sync: false

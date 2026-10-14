@@ -6,6 +6,7 @@ import Layout from "./components/Layout";
 import ShaderBackground from "./components/ShaderBackground";
 import SmoothScroll, { scrollToY, useLenis } from "./components/SmoothScroll";
 import { ToastProvider } from "./components/ui";
+import { trackView } from "./lib/usage";
 import Home from "./pages/Home";
 
 // After a redeploy, an open tab may request chunk names that no longer exist.
@@ -105,6 +106,7 @@ function PageFallback() {
 export default function App() {
   const location = useLocation();
   usePrefetchPages();
+  useEffect(() => trackView(location.pathname), [location.pathname]);
   // Results for different domains share one page instance key so rescans don't remount.
   const key = location.pathname.split("/")[1] || "home";
 

@@ -53,7 +53,7 @@ from email_checker.domain_limiter import domain_limiter
 from email_checker.domains import registrable_domain
 from email_checker.errors import DNSLookupError, DomainValidationError
 from email_checker.generator import generate_records
-from email_checker import accounts, history, logos, monitor, oauth, turnstile
+from email_checker import accounts, history, logos, monitor, oauth, turnstile, usage
 from email_checker import metrics
 from email_checker.mx_analyzer import analyze_mx
 # Rate limiting
@@ -140,6 +140,15 @@ def add_cors_headers(response):
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
         response.headers["Access-Control-Max-Age"] = "600"
         response.headers.add("Vary", "Origin")
+    return response
+
+
+@app.after_request
+def count_usage(response):
+    # Anonymous daily counters for successful key actions (email_checker/usage.py)
+    event = usage.ENDPOINT_EVENTS.get(request.endpoint or "")
+    if event and response.status_code < 300:
+        usage.count(event)
     return response
 
 
@@ -1108,6 +1117,32 @@ def security_txt():
     expires = time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() + 180 * 86400))
     body = f"Contact: {contact}\nExpires: {expires}\nPolicy: {base}/security\nPreferred-Languages: en\nCanonical: {base}/.well-known/security.txt\n"
     return body, 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=86400"}
+
+
+@app.route("/api/event", methods=["POST"])
+@limiter.limit("60 per minute; 2000 per day")
+def api_event():
+    """A page view or action from the website or app, counted anonymously (allowlisted names only)."""
+    event = str((request.get_json(silent=True) or {}).get("event", ""))[:60]
+    if event in usage.CLIENT_EVENTS:
+        usage.count(event)
+    return "", 204
+
+
+@app.route("/api/usage")
+@limiter.limit("30 per minute")
+def api_usage():
+    """Usage counts for the owner. Requires 'Authorization: Bearer $METRICS_TOKEN'."""
+    token = os.getenv("METRICS_TOKEN", "")
+    # header only: a token in the URL would land in access logs
+    supplied = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token or not hmac.compare_digest(supplied, token):
+        return _json_error("Unauthorized", 401)
+    try:
+        days = int(request.args.get("days", "30"))
+    except ValueError:
+        days = 30
+    return jsonify(usage.summary(days))
 
 
 @app.route("/api/client-error", methods=["POST"])

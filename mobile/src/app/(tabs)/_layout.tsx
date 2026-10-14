@@ -3,12 +3,14 @@ import { Icon } from "../../components/Icon";
 import { TabBar } from "../../components/TabBar";
 import { useReduceMotion } from "../../lib/motion";
 import { color } from "../../lib/theme";
+import { TAB_SCREEN, track } from "../../lib/usage";
 
 export default function TabLayout() {
   const reduce = useReduceMotion();
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
+      screenListeners={({ route }) => ({ focus: () => TAB_SCREEN[route.name] && track(`view_app:${TAB_SCREEN[route.name]}`) })}
       screenOptions={{
         headerShown: false,
         // A short directional slide shows which way you moved between tabs; Reduce Motion crossfades instead
