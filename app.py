@@ -654,15 +654,16 @@ def _safe_benchmark_row(domain: str):
         return None
 
 
-_last_benchmark = None  # last good copy, served while a refresh runs
+# The last good copy, served instantly while a refresh runs. Kept in the shared cache (Redis when
+# configured) for a month, so a restart, a new worker or a free-tier wake-up still has it.
+BENCHMARK_KEEP = 30 * 24 * 60 * 60
 
 
 def _build_benchmark():
-    global _last_benchmark
     try:
         data = _run_benchmark()
         benchmark_cache.set("latest", data)
-        _last_benchmark = data
+        benchmark_cache.set("last", data, ttl=BENCHMARK_KEEP)
     finally:
         _benchmark_lock.release()
 
@@ -681,9 +682,11 @@ def api_benchmark():
         except BaseException:
             _benchmark_lock.release()
             raise
-    if _last_benchmark is not None:
-        return jsonify(_last_benchmark)
-    return (*_json_error("The benchmark is being built. Try again in a minute.", 503), {"Retry-After": "60"})
+    last = benchmark_cache.get("last")
+    if last is not None:
+        return jsonify(last)
+    # Only the very first build ever gets here; the website retries by itself
+    return (*_json_error("The benchmark is being built. It will appear in about a minute.", 503), {"Retry-After": "15"})
 
 
 # Records the propagation check may look up, relative to the domain

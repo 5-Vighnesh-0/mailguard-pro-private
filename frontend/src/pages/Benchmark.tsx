@@ -23,12 +23,16 @@ function rowNote(r: BenchmarkRow): string {
   return "Strong configuration";
 }
 
-function Loading() {
+function Loading({ building }: { building: boolean }) {
   return (
     <div className="mt-10 flex flex-col gap-6">
       <Card className="flex items-center gap-4 p-5">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-violet-soft" />
-        <p className="text-[14px] text-ink-muted">Scanning 20 domains against live DNS. This takes about 10 seconds the first time.</p>
+        <p className="text-[14px] text-ink-muted" aria-live="polite">
+          {building
+            ? "Building the benchmark: scanning 20 domains against live DNS. This page updates by itself in about a minute."
+            : "Loading the latest benchmark of 20 well-known domains."}
+        </p>
       </Card>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
@@ -51,8 +55,28 @@ export default function Benchmark() {
   const [ceilingOnly, setCeilingOnly] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "score", dir: -1 });
 
+  const [building, setBuilding] = useState(false);
   useEffect(() => {
-    api.benchmark().then(setData).catch((e) => setError(e instanceof ApiError ? e : new ApiError(String(e), 0)));
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    // 503 = the very first build is still running on the server: wait and ask again instead of erroring
+    const load = (tries: number) =>
+      api.benchmark().then(
+        (d) => alive && setData(d),
+        (e) => {
+          if (!alive) return;
+          const err = e instanceof ApiError ? e : new ApiError(String(e), 0);
+          if (err.status === 503 && tries < 12) {
+            setBuilding(true);
+            timer = setTimeout(() => load(tries + 1), 15000);
+          } else setError(err);
+        },
+      );
+    load(0);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   const rows = data?.domains ?? [];
@@ -177,7 +201,7 @@ export default function Benchmark() {
           <ErrorPanel title="Benchmark unavailable" message={error.message} action={<button className="btn btn-secondary h-10 px-4" onClick={() => window.location.reload()}>Retry</button>} />
         </div>
       )}
-      {!data && !error && <Loading />}
+      {!data && !error && <Loading building={building} />}
 
       {data && (
         <>

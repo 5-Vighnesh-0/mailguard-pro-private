@@ -125,11 +125,10 @@ def test_cold_benchmark_does_not_block(client, monkeypatch):
         return {"generated_at": 1, "elapsed_seconds": 0, "domains": []}
 
     monkeypatch.setattr(app_module, "_run_benchmark", slow_build)
-    monkeypatch.setattr(app_module, "_last_benchmark", None, raising=False)
     app_module.benchmark_cache.clear()
     t = time.monotonic()
     r = client.get("/api/benchmark")
-    assert time.monotonic() - t < 1 and r.status_code == 503 and r.headers["Retry-After"] == "60"
+    assert time.monotonic() - t < 1 and r.status_code == 503 and r.headers["Retry-After"] == "15"
     gate.set()
     for _ in range(50):
         r = client.get("/api/benchmark")
@@ -138,6 +137,20 @@ def test_cold_benchmark_does_not_block(client, monkeypatch):
         time.sleep(0.05)
     assert r.status_code == 200 and r.get_json()["domains"] == []
     app_module.benchmark_cache.clear()  # don't leak the stub into later tests
+
+
+def test_benchmark_serves_the_last_copy_after_a_restart(client, monkeypatch):
+    # Restart: the 6-hour copy has expired but the month-long "last" copy is still in the shared
+    # cache, so visitors get it instantly while a rebuild runs (no 503, no Retry button)
+    started = []
+    monkeypatch.setattr(app_module.threading, "Thread", lambda target, daemon: type("T", (), {"start": lambda self: started.append(1)})())
+    app_module.benchmark_cache.clear()
+    app_module.benchmark_cache.set("last", {"generated_at": 7, "elapsed_seconds": 0, "domains": []}, ttl=60)
+    r = client.get("/api/benchmark")
+    assert r.status_code == 200 and r.get_json()["generated_at"] == 7
+    assert started == [1]  # a fresh build was kicked off in the background
+    app_module._benchmark_lock.release()  # the stub never ran the build that would release it
+    app_module.benchmark_cache.clear()
 
 
 def test_report_has_four_scored_checks_plus_blocklists(monkeypatch):
