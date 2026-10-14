@@ -11,7 +11,7 @@ import { Reveal } from "../../../components/Reveal";
 import { GradeChip } from "../../../components/GradeChip";
 import { Icon } from "../../../components/Icon";
 import { SearchCapsule } from "../../../components/SearchCapsule";
-import { LiveMark, STAGE, StageHero } from "../../../components/Stage";
+import { GLOBE_VIDEO, LiveMark, STAGE, StageHero } from "../../../components/Stage";
 import { Card, Heading, Tap } from "../../../components/ui";
 import { useAccount } from "../../../lib/account";
 import { FREE_SCANS, freeUsed } from "../../../lib/gate";
@@ -70,6 +70,7 @@ export default function Scan() {
             {/* Orient: what this is, and the search, in the first screen, over the stamp photograph */}
             <StageHero
               image={STAGE.scan}
+              video={GLOBE_VIDEO}
               word="Scan"
               bleed={22}
               height={Math.round(Math.min(720, screenH * 0.8))}

@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
+import { useVideoPlayer, VideoView, type VideoSource } from "expo-video";
 import Svg, { Path } from "react-native-svg";
 import { EASE_OUT, useReduceMotion } from "../lib/motion";
 import { alpha, color, font, gradient, isWeb, type } from "../lib/theme";
 
-/** One generated photograph per tab (Higgsfield z_image, 9:16, black ground + lime light). */
+/** One generated photograph per tab (Higgsfield z_image, 9:16, black ground + lime light). Scan's is the globe clip's first frame. */
 export const STAGE = {
-  scan: require("../../assets/stage/scan.webp"),
+  scan: require("../../assets/stage/scan-globe.webp"),
   history: require("../../assets/stage/history.webp"),
   compare: require("../../assets/stage/compare.webp"),
   message: require("../../assets/stage/message.webp"),
   learn: require("../../assets/stage/learn.webp"),
 } satisfies Record<string, ImageSourcePropType>;
-const STAGE_ASPECT = 1152 / 2048;
+/** The Scan hero's backdrop: the globe turning, sparks along the network (Veo 3 Fast via kie.ai; end cross-faded into the start so it loops). */
+export const GLOBE_VIDEO = require("../../assets/stage/globe.mp4");
+const STAGE_ASPECT = 9 / 16;
 
 const native = !isWeb;
 const clamp = "clamp" as const;
@@ -24,7 +27,7 @@ const clamp = "clamp" as const;
  * sized to the width. Transform and opacity only, so it runs on the UI thread.
  * Place it first in the scroll content; `bleed` is that content's side padding.
  */
-export function StageHero({ image, word, headline, top, eyebrow, lead, scrollY, height, focusY = 0.35, bleed = 20, children }: { image: ImageSourcePropType; word: string; headline?: ReactNode; top?: ReactNode; eyebrow?: string; lead?: string; scrollY?: Animated.Value; height?: number; focusY?: number; bleed?: number; children?: ReactNode }) {
+export function StageHero({ image, video, word, headline, top, eyebrow, lead, scrollY, height, focusY = 0.35, bleed = 20, children }: { image: ImageSourcePropType; video?: VideoSource; word: string; headline?: ReactNode; top?: ReactNode; eyebrow?: string; lead?: string; scrollY?: Animated.Value; height?: number; focusY?: number; bleed?: number; children?: ReactNode }) {
   const { width, height: screenH } = useWindowDimensions();
   const reduce = useReduceMotion();
   const h = height ?? Math.round(Math.min(560, screenH * 0.58));
@@ -55,6 +58,8 @@ export function StageHero({ image, word, headline, top, eyebrow, lead, scrollY, 
       <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: w, height: h, overflow: "hidden" }}>
         <Animated.View style={[StyleSheet.absoluteFill, { transform: photo }]}>
           <Image source={image} accessible={false} style={{ position: "absolute", width: pw, height: ph, left: (w - pw) / 2, top: -(ph - h) * focusY }} />
+          {/* the still stays underneath: it shows while the clip loads, and alone under Reduce Motion */}
+          {video && !reduce ? <LoopVideo source={video} style={{ position: "absolute", width: pw, height: ph, left: (w - pw) / 2, top: -(ph - h) * focusY }} /> : null}
         </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, { transform: haze }, gradient(`radial-gradient(ellipse 70% 45% at 85% 20%, ${alpha(color.accent, 0.16)} 0%, ${alpha(color.accent, 0)} 100%)`)]} />
         <View style={[StyleSheet.absoluteFill, gradient(`linear-gradient(0deg, ${color.void} 0%, ${alpha(color.void, 0.88)} 34%, ${alpha(color.void, 0)} 70%, ${alpha(color.void, 0.15)} 100%)`)]} />
@@ -73,6 +78,23 @@ export function StageHero({ image, word, headline, top, eyebrow, lead, scrollY, 
       </Animated.View>
     </View>
   );
+}
+
+/** A muted, looping, control-less clip used as a backdrop (expo-video; works in Expo Go). */
+function LoopVideo({ source, style }: { source: VideoSource; style: StyleProp<ViewStyle> }) {
+  const player = useVideoPlayer(source, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  // play() before the clip has loaded is ignored on some platforms (the web): retry once it's ready
+  useEffect(() => {
+    const sub = player.addListener("statusChange", ({ status }) => {
+      if (status === "readyToPlay" && !player.playing) player.play();
+    });
+    return () => sub.remove();
+  }, [player]);
+  return <VideoView player={player} style={style} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} pointerEvents="none" />;
 }
 
 /**
