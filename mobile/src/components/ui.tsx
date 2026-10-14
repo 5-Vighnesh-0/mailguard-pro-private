@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
-import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { EASE_OUT } from "../lib/motion";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import type { HelpKey } from "../lib/help";
 import { alpha, color, font, gradient, isWeb, radius, type } from "../lib/theme";
@@ -39,57 +40,74 @@ export function Tap({ style, children, haptic = true, onPress, ...rest }: Omit<P
   );
 }
 
-/**
- * One press value (0 up, 1 down) on the native driver, timed like the website's .btn: a quick
- * give on press (90 ms), released on a spring that settles just past rest.
- */
-function usePress() {
-  const [p] = useState(() => new Animated.Value(0));
-  const down = () => Animated.timing(p, { toValue: 1, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: !isWeb }).start();
-  const up = () => Animated.spring(p, { toValue: 0, speed: 18, bounciness: 9, useNativeDriver: !isWeb }).start();
-  return [p, down, up] as const;
+/** Diameter of a circle centred at (x, y) that covers every corner of a w x h box. */
+export function coverDiameter(w: number, h: number, x: number, y: number) {
+  return Math.ceil(2 * Math.max(Math.hypot(x, y), Math.hypot(w - x, y), Math.hypot(x, h - y), Math.hypot(w - x, h - y)));
 }
 
 /**
- * The one main button per screen, as on the website (.btn-primary): solid lime with dark ink,
- * a lime glow underneath and a darker key edge along the bottom; pressed, it gives a little,
- * sinks (inner shadow) and a light sweeps across it. `busy` shows a spinner and blocks presses;
- * `done` briefly swaps the label for a check (e.g. "Saved"). `icon` replaces the arrow.
+ * The "origin" press: a circle grows from exactly where the finger lands until it covers the
+ * button, and shrinks back when it lifts (0.5 s, ease-out-expo, as the 21st.dev OriginButton),
+ * with a slight 0.985 squeeze. Scale and opacity only, so it runs on the native driver.
+ */
+function useOriginFill(ref: RefObject<View | null>) {
+  const [fill] = useState(() => new Animated.Value(0));
+  const [press] = useState(() => new Animated.Value(0));
+  const [dot, setDot] = useState({ x: 0, y: 0, d: 0 });
+  const run = (v: Animated.Value, to: number) => Animated.timing(v, { toValue: to, duration: 500, easing: EASE_OUT, useNativeDriver: !isWeb }).start();
+  const onPressIn = (e: GestureResponderEvent) => {
+    const { pageX, pageY } = e.nativeEvent;
+    // locationX is relative to whichever child was touched (the label, the icon), so measure the button itself
+    ref.current?.measureInWindow((bx, by, w, h) => {
+      const x = Math.min(Math.max(pageX - bx, 0), w);
+      const y = Math.min(Math.max(pageY - by, 0), h);
+      setDot({ x, y, d: coverDiameter(w, h, x, y) });
+      fill.setValue(0);
+      run(fill, 1);
+    });
+    Animated.timing(press, { toValue: 1, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: !isWeb }).start();
+  };
+  const onPressOut = () => {
+    run(fill, 0);
+    Animated.spring(press, { toValue: 0, speed: 18, bounciness: 6, useNativeDriver: !isWeb }).start();
+  };
+  const circle = (tint: string) => (
+    <Animated.View
+      pointerEvents="none"
+      style={{ position: "absolute", left: dot.x - dot.d / 2, top: dot.y - dot.d / 2, width: dot.d, height: dot.d, borderRadius: dot.d / 2, backgroundColor: tint, transform: [{ scale: fill }] }}
+    />
+  );
+  const squeeze = { transform: [{ scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.985] }) }] };
+  return { fill, press, onPressIn, onPressOut, circle, squeeze };
+}
+
+/**
+ * The one main button per screen: solid lime with dark ink, the website's lime glow and dark key
+ * edge, and the origin press (a deeper lime grows from the finger). `busy` shows a spinner and
+ * blocks presses; `done` briefly swaps the label for a check (e.g. "Saved"). `icon` replaces the arrow.
  */
 export function PrimaryButton({ label, onPress, busy, done, icon, style }: { label: string; onPress: () => void; busy?: boolean; done?: string | false; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const [p, down, up] = usePress();
-  const [shine] = useState(() => new Animated.Value(0));
-  const [w, setW] = useState(0);
+  const ref = useRef<View>(null);
+  const o = useOriginFill(ref);
   const text = done || label;
-  const press = () => {
-    down();
-    shine.setValue(0);
-    Animated.timing(shine, { toValue: 1, duration: 700, easing: Easing.out(Easing.exp), useNativeDriver: !isWeb }).start();
-  };
   return (
     <Pressable
       onPress={() => {
         if (!isWeb) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
       }}
-      onPressIn={press}
-      onPressOut={up}
+      onPressIn={o.onPressIn}
+      onPressOut={o.onPressOut}
       disabled={busy}
       style={style}
       accessibilityRole="button"
       accessibilityLabel={text}
       accessibilityState={{ busy }}
     >
-      {/* the glow lives on an outer layer: an inner one clips for the sweep */}
-      <Animated.View style={[s.primaryGlow, busy && { opacity: 0.55 }, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }] }]}>
-        <View style={s.primary} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-          {w > 0 && (
-            <Animated.View
-              pointerEvents="none"
-              style={[s.sweep, { width: w * 0.6, transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-w * 0.8, w * 1.3] }) }] }]}
-            />
-          )}
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.primarySunk, { opacity: p }]} />
+      {/* the glow lives on an outer layer: the inner one clips the growing circle */}
+      <Animated.View style={[s.primaryGlow, busy && { opacity: 0.55 }, o.squeeze]}>
+        <View ref={ref} style={s.primary}>
+          {o.circle(PRIMARY_FILL)}
           {busy ? (
             <ActivityIndicator color={color.accentInk} />
           ) : (
@@ -97,7 +115,7 @@ export function PrimaryButton({ label, onPress, busy, done, icon, style }: { lab
               <Text style={s.primaryText} numberOfLines={1}>
                 {text}
               </Text>
-              <Animated.View style={{ transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] }}>
+              <Animated.View style={{ transform: [{ translateX: o.press.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] }}>
                 {done ? <Icon ios="checkmark" material="check" size={17} color={color.accentInk} /> : (icon ?? <Icon ios="arrow.right" material="arrow_forward" size={17} color={color.accentInk} />)}
               </Animated.View>
             </>
@@ -108,25 +126,41 @@ export function PrimaryButton({ label, onPress, busy, done, icon, style }: { lab
   );
 }
 
-/** The second action on a screen, as on the website (.btn-secondary): a raised plate lit along its top edge; pressed, it sinks. */
+/** A deeper lime for the main button's press fill: same hue, darker, so the dark label stays readable. */
+const PRIMARY_FILL = "#A8D61E";
+
+/**
+ * The second action on a screen: the website's raised dark plate with its drop shadow; pressed,
+ * lime floods in from the finger and the label turns dark ink as it's covered.
+ */
 export function SecondaryButton({ label, onPress, icon, style, accessibilityLabel }: { label: string; onPress: () => void; icon?: ReactNode; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
-  const [p, down, up] = usePress();
+  const ref = useRef<View>(null);
+  const o = useOriginFill(ref);
   return (
     <Pressable
       onPress={() => {
         if (!isWeb) Haptics.selectionAsync().catch(() => {});
         onPress();
       }}
-      onPressIn={down}
-      onPressOut={up}
+      onPressIn={o.onPressIn}
+      onPressOut={o.onPressOut}
       style={style}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
     >
-      <Animated.View style={[s.secondary, { transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }] }]}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.secondarySunk, { opacity: p }]} />
+      <Animated.View ref={ref} style={[s.secondary, o.squeeze]}>
+        {o.circle(color.accent)}
         {icon}
-        <Text style={s.secondaryText}>{label}</Text>
+        <View>
+          <Animated.Text style={[s.secondaryText, { opacity: o.fill.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }]}>{label}</Animated.Text>
+          <Animated.Text
+            style={[s.secondaryText, s.inkOverlay, { opacity: o.fill.interpolate({ inputRange: [0.3, 0.8], outputRange: [0, 1], extrapolate: "clamp" }) }]}
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+          >
+            {label}
+          </Animated.Text>
+        </View>
       </Animated.View>
     </Pressable>
   );
@@ -227,8 +261,6 @@ const s = StyleSheet.create({
     backgroundColor: color.accent,
     boxShadow: "inset 0 -2px 0 rgba(0,0,0,0.16)",
   },
-  primarySunk: { borderRadius: radius.control, boxShadow: "inset 0 2px 5px rgba(0,0,0,0.28)" },
-  sweep: { position: "absolute", top: 0, bottom: 0, left: 0, ...gradient("linear-gradient(105deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0) 80%)") },
   primaryText: { ...font.display, fontSize: 16.5, letterSpacing: -0.2, color: color.accentInk },
   // Website .btn-secondary: a raised plate, lit along its top edge, with a soft drop shadow
   secondary: {
@@ -239,12 +271,13 @@ const s = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 22,
     borderRadius: radius.control,
+    overflow: "hidden",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.13)",
     ...gradient("linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03))"),
     boxShadow: "inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 18px -12px rgba(0,0,0,0.9)",
   },
-  secondarySunk: { borderRadius: radius.control, backgroundColor: "rgba(0,0,0,0.25)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.5)" },
+  inkOverlay: { position: "absolute", left: 0, top: 0, color: color.accentInk },
   secondaryText: { ...font.bodySemi, fontSize: 15, color: color.ink },
   card: { padding: 16, borderRadius: radius.card, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.lineStrong },
 });
