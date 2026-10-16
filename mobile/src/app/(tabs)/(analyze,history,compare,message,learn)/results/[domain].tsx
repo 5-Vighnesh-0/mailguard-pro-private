@@ -10,6 +10,7 @@ import { FixRecords } from "../../../../components/FixRecords";
 import { ReportHero, ReportNav } from "../../../../components/ReportHero";
 import { BOTTOM_SCRIM, Eyebrow, PHOTO, PhotoPlane } from "../../../../components/PhotoHeader";
 import { Reveal } from "../../../../components/Reveal";
+import { ResultFeedback } from "../../../../components/ResultFeedback";
 import { ScanShield } from "../../../../components/ScanShield";
 import { SignInGate } from "../../../../components/SignInGate";
 import { STAGE } from "../../../../components/Stage";
@@ -215,6 +216,7 @@ export default function Results() {
           style={{ alignSelf: "center", marginTop: 28 }}
           accessibilityLabel="Rescan now"
         />
+        <ResultFeedback report={report} />
       </Animated.ScrollView>
     </View>
   );

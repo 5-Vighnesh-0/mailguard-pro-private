@@ -150,6 +150,19 @@ Table(
 )
 
 Table(
+    "result_feedback", metadata,  # "this result looks wrong" reports: no IP, account or email
+    Column("id", Integer, primary_key=True),
+    Column("domain", Text, nullable=False),
+    Column("check_name", Text, nullable=False),  # spf | dkim | dmarc | mx | score | other
+    Column("note", Text, nullable=False),
+    Column("score", Integer),  # what the user was shown
+    Column("grade", Text),
+    Column("source", Text, nullable=False),  # web | app
+    Column("created_at", BigInteger, nullable=False),
+    Index("result_feedback_at", "created_at"),
+)
+
+Table(
     "mail_log", metadata,  # every outbound email, for per-recipient and daily budgets (audit M2)
     Column("id", Integer, primary_key=True),
     Column("recipient_hash", Text, nullable=False),  # SHA-256 of the lowercased address

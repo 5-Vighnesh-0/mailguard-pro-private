@@ -53,6 +53,8 @@ export const api = {
     request<PropagationResult>(
       `/api/propagation?${new URLSearchParams({ domain, record, ...(selector ? { selector } : {}) })}`,
     ),
+  feedback: (body: { domain: string; check: string; note: string; score: number; grade: string }) =>
+    request<{ status: string; message: string }>("/api/feedback", { method: "POST", body: JSON.stringify({ ...body, source: "web" }) }),
   analyzeEmail: async (raw_email: string) =>
     request<EmailVerdict>("/api/analyze-email", { method: "POST", headers: await botCheck(), body: JSON.stringify({ raw_email }) }),
   dmarcReport: async (file: File) => {

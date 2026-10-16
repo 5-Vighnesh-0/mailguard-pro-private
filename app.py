@@ -1148,6 +1148,53 @@ def api_usage():
     return jsonify(usage.summary(days))
 
 
+FEEDBACK_CHECKS = ("spf", "dkim", "dmarc", "mx", "score", "other")
+
+
+@app.route("/api/feedback", methods=["POST"])
+@limiter.limit("5 per minute; 30 per day")
+def api_feedback_submit():
+    """'This result looks wrong': kept for review. No IP, account or email is stored."""
+    p = request.get_json(silent=True) or {}
+    try:
+        domain = validate_domain(str(p.get("domain", "")))
+    except DomainValidationError as e:
+        return _json_error(str(e), 400)
+    check = str(p.get("check", "")).lower()
+    if check not in FEEDBACK_CHECKS:
+        return _json_error(f"check must be one of: {', '.join(FEEDBACK_CHECKS)}", 400)
+    note = str(p.get("note") or "").strip()[:500]
+    score = p.get("score") if isinstance(p.get("score"), int) and 0 <= p.get("score") <= 100 else None
+    grade = str(p.get("grade") or "")[:2] or None
+    source = "app" if p.get("source") == "app" else "web"
+    from email_checker.db import connect
+
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO result_feedback (domain, check_name, note, score, grade, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (domain, check, note, score, grade, source, int(time.time())),
+        )
+    usage.count("result_feedback")
+    return jsonify({"status": "received", "message": "Thanks. We'll check this result."}), 201
+
+
+@app.route("/api/feedback", methods=["GET"])
+@limiter.limit("30 per minute")
+def api_feedback_list():
+    """The latest 'looks wrong' reports, newest first, for the owner (METRICS_TOKEN)."""
+    token = os.getenv("METRICS_TOKEN", "")
+    supplied = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token or not hmac.compare_digest(supplied, token):
+        return _json_error("Unauthorized", 401)
+    from email_checker.db import connect
+
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT domain, check_name, note, score, grade, source, created_at FROM result_feedback ORDER BY created_at DESC, id DESC LIMIT 200"
+        ).fetchall()
+    return jsonify({"feedback": [dict(r) for r in rows]})
+
+
 @app.route("/api/client-error", methods=["POST"])
 @limiter.limit("10 per minute; 200 per day")
 def api_client_error():

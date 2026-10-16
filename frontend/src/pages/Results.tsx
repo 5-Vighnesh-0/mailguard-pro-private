@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  Flag,
   GitCompareArrows,
   Hourglass,
   Info,
@@ -23,6 +24,7 @@ import LookupTree from "../components/results/LookupTree";
 import MonitorDialog from "../components/results/MonitorDialog";
 import Propagation from "../components/results/Propagation";
 import SuggestedRecords from "../components/results/SuggestedRecords";
+import { api, ApiError } from "../lib/api";
 import { useSectionOrder } from "../lib/sectionOrder";
 import PageHero from "../components/PageHero";
 import SectionRail from "../components/SectionRail";
@@ -1540,7 +1542,87 @@ export default function Results() {
           }
         })}
       </Reorder.Group>
+      <ResultFeedback report={data} />
       <PrintAppendix report={data} />
     </div>
+  );
+}
+
+const FEEDBACK_CHECKS = [
+  ["spf", "SPF"],
+  ["dkim", "DKIM"],
+  ["dmarc", "DMARC"],
+  ["mx", "MX"],
+  ["score", "Score"],
+  ["other", "Something else"],
+] as const;
+
+/** "This result looks wrong": which check, an optional note; reviewed by us (no IP or account kept). */
+function ResultFeedback({ report }: { report: ScanReport }) {
+  const [open, setOpen] = useState(false);
+  const [check, setCheck] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [err, setErr] = useState<string | null>(null);
+  const send = async () => {
+    if (!check) return;
+    setState("sending");
+    setErr(null);
+    try {
+      await api.feedback({ domain: report.domain, check, note, score: report.overall.overall_score, grade: report.overall.grade });
+      setState("sent");
+    } catch (e) {
+      setState("idle");
+      setErr(e instanceof ApiError ? e.message : "Couldn't send. Please try again.");
+    }
+  };
+  if (state === "sent")
+    return <p className="mt-12 text-center text-[13.5px] text-ink-muted print:hidden">Thanks. We'll check this result for {report.domain}.</p>;
+  if (!open)
+    return (
+      <div className="mt-12 flex justify-center print:hidden">
+        <button type="button" onClick={() => setOpen(true)} className="btn btn-ghost h-9 px-3 text-[13px]">
+          <Flag className="h-3.5 w-3.5" /> Result looks wrong? Tell us
+        </button>
+      </div>
+    );
+  return (
+    <Card className="mx-auto mt-12 max-w-xl p-5 print:hidden">
+      <p className="font-display text-[17px] font-semibold text-white">What looks wrong?</p>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Which part looks wrong">
+        {FEEDBACK_CHECKS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={check === id}
+            onClick={() => setCheck(id)}
+            className={`press rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${check === id ? "border-signal/60 bg-signal/15 text-white" : "border-white/10 text-ink-muted hover:text-white"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+        rows={3}
+        placeholder="Optional: what did you expect? e.g. we do publish DKIM under selector s1"
+        aria-label="What did you expect?"
+        className="mt-3 w-full resize-none rounded-lg border border-white/10 bg-black/30 p-3 text-[13.5px] text-white placeholder:text-ink-dim focus:border-signal/50 focus:outline-none"
+      />
+      {err && <p className="mt-2 text-[13px] text-fail-ink">{err}</p>}
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className="text-[12px] text-ink-dim">We keep the domain, your choice and note. No account, email or IP.</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost h-9 px-3 text-[13px]">
+            Cancel
+          </button>
+          <button type="button" onClick={send} disabled={!check || state === "sending"} aria-busy={state === "sending"} className="btn btn-primary h-9 px-4 text-[13px]">
+            {state === "sending" ? "Sending…" : "Send"}
+          </button>
+        </div>
+      </div>
+    </Card>
   );
 }

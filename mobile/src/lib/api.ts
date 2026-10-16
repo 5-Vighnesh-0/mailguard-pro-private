@@ -84,6 +84,8 @@ export const api = {
     request<{ domain: string; scans: HistoryPoint[] }>(`/api/history/${encodeURIComponent(domain)}`),
   monitor: (domain: string, email: string) =>
     request<{ status: string; message: string }>("/api/monitor", { method: "POST", body: JSON.stringify({ domain, email }) }),
+  feedback: (body: { domain: string; check: string; note: string; score: number; grade: string }) =>
+    request<{ status: string; message: string }>("/api/feedback", { method: "POST", body: JSON.stringify({ ...body, source: "app" }) }),
   analyzeEmail: (raw_email: string) =>
     request<EmailVerdict>("/api/analyze-email", { method: "POST", body: JSON.stringify({ raw_email }) }),
 };

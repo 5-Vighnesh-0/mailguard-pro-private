@@ -31,7 +31,7 @@ ENDPOINT_EVENTS = {
 # Client-side: page types (route templates, never the domain in them) and a few actions
 PAGES = {"/", "/results/:domain", "/message", "/message/verdict", "/reports", "/benchmark", "/compare",
          "/learn", "/learn/:protocol", "/docs", "/monitor/:token", "/privacy", "/terms", "/security", "404"}
-ACTIONS = {"record_copied", "report_shared", "fix_handoff", "sample_tried"}
+ACTIONS = {"record_copied", "report_shared", "fix_handoff", "sample_tried"}  # result_feedback is counted server-side
 CLIENT_EVENTS = {f"view:{p}" for p in PAGES} | {f"view_app:{p}" for p in ("scan", "results", "history", "compare", "message", "learn")} | ACTIONS
 RETENTION_DAYS = 400
 
