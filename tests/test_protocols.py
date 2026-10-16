@@ -88,3 +88,14 @@ class TestSpfVoidLookups:
         monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): [rec]}))
         r = spf_analyzer.analyze_spf("example.com")
         assert 255 < len(rec) <= 450 and r["score"] == 40
+
+    def test_unknown_mechanism_in_an_include_is_permerror(self, monkeypatch):
+        # Yandex's _spf-ipv4-x.yandex.ru really publishes "ipv4:" (checkdmarc caught it, we didn't)
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({
+            ("example.com", "TXT"): ["v=spf1 include:_spf.example.net -all"],
+            ("_spf.example.net", "TXT"): ["v=spf1 ipv4:192.0.2.0/24 ip4:198.51.100.0/24 ~all"],
+        }))
+        r = spf_analyzer.analyze_spf("example.com")
+        assert r["analysis"]["permerror"]
+        issue = next(i for i in r["issues"] if i["type"] == "include_invalid_spf")
+        assert "ipv4:192.0.2.0/24" in issue["description"]

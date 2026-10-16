@@ -175,6 +175,11 @@ def build_lookup_tree(
                     if records:
                         sub = [parse_mechanism(m) for m in parse_spf_record(records[0])]
                         child = build_lookup_tree(sub, target, depth + 1, visited_domains, mech_type, records[0], sender_domain)
+                        # A syntax error in an included record is a PermError for every domain that
+                        # includes it (RFC 7208 §4.6), e.g. Yandex's "ipv4:" for ip4:
+                        bad = [m["raw"] for m in sub if m["type"] not in KNOWN_MECHANISMS | MODIFIERS and "=" not in m["type"]]
+                        if bad:
+                            child["error"] = f"Unknown mechanism {bad[0]!r} in its SPF record (PermError)"
                     else:
                         child["error"] = "No SPF record at this domain (PermError)"
                         if not txt:
@@ -380,11 +385,14 @@ def analyze_spf(domain: str) -> dict:
     lookup_count = lookup_tree["cost"]
 
     for broken in _tree_errors(lookup_tree, []):
+        missing = broken["error"].startswith("No SPF record")
         result["issues"].append(
             {
-                "type": "include_without_spf",
+                "type": "include_without_spf" if missing else "include_invalid_spf",
                 "severity": "high",
-                "description": f"{broken['via']} target {broken['domain']} has no SPF record, so evaluation ends in PermError.",
+                "description": f"{broken['via']} target {broken['domain']} "
+                + ("has no SPF record" if missing else f"is invalid: {broken['error'].removesuffix(' (PermError)')}")
+                + ", so evaluation ends in PermError.",
             }
         )
 
@@ -422,7 +430,7 @@ def analyze_spf(domain: str) -> dict:
         )
     permerror = (
         lookup_count > MAX_DNS_LOOKUPS or void_lookups > MAX_VOID_LOOKUPS or len(spf_records) > 1
-        or any(i["type"] in ("include_without_spf", "unknown_mechanism") for i in result["issues"])
+        or any(i["type"] in ("include_without_spf", "include_invalid_spf", "unknown_mechanism") for i in result["issues"])
     )
 
     result["analysis"] = {
