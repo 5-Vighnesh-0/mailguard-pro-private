@@ -2,7 +2,10 @@
 compare_sample.py — Check a random sample of bulk-scan results against checkdmarc (task 5).
 
 Usage:
-    venv/bin/python scripts/compare_sample.py data/scan-10k.jsonl data/compare-500.json [--n 500] [--seed 7]
+    venv/bin/python scripts/compare_sample.py data/scan-10k.jsonl data/compare-500.json [--n 500] [--seed 7] [--recheck]
+
+--recheck re-scans every disagreeing domain live with today's analyzers, so a DNS hiccup on scan
+day (or a bug fixed since) isn't counted as a disagreement. Both before and after are kept.
 
 Uses eval_reference.py's reference (checkdmarc for SPF/DMARC/MX, a _domainkey probe for DKIM)
 and compares fact by fact with what the bulk scan recorded. Writes every disagreement for review.
@@ -26,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 logging.disable(logging.WARNING)
 
 from eval_reference import QUALIFIER, reference  # noqa: E402
+from scripts.bulk_scan import summarize  # noqa: E402
 
 FACTS = ["spf", "spf_valid", "spf_lookups", "spf_all", "dmarc", "dmarc_policy", "mx_count", "dkim"]
 
@@ -45,7 +49,7 @@ def ours(row: dict) -> dict:
     }
 
 
-def compare(row: dict) -> dict:
+def compare(row: dict, recheck: bool = False) -> dict:
     try:
         ref = reference(row["domain"])
     except Exception as e:
@@ -57,7 +61,14 @@ def compare(row: dict) -> dict:
     if not ref.get("dmarc"):
         ref["dmarc_policy"] = None
     diff = {f: {"ours": mine[f], "reference": ref[f]} for f in FACTS if ref.get(f) is not None and mine[f] != ref[f]}
-    return {"domain": row["domain"], "ours": mine, "reference": ref, "diff": diff}
+    out = {"domain": row["domain"], "ours": mine, "reference": ref, "diff": diff, "scan_diff": diff}
+    if diff and recheck:
+        fresh = summarize(row["domain"])
+        if fresh.get("ok"):
+            mine = ours(fresh)
+            out.update(ours=mine, rechecked=True, dkim_zone=fresh["dkim"].get("zone"), dkim_verified=fresh["dkim"]["exists"],
+                       diff={f: {"ours": mine[f], "reference": ref[f]} for f in FACTS if ref.get(f) is not None and mine[f] != ref[f]})
+    return out
 
 
 def main():
@@ -66,6 +77,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--n", type=int, default=500)
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--recheck", action="store_true")
     args = ap.parse_args()
 
     rows = [json.loads(line) for line in Path(args.scan).read_text().splitlines()]
@@ -75,7 +87,7 @@ def main():
 
     results = []
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for i, fut in enumerate(as_completed([pool.submit(compare, r) for r in sample]), 1):
+        for i, fut in enumerate(as_completed([pool.submit(compare, r, args.recheck) for r in sample]), 1):
             results.append(fut.result())
             if i % 50 == 0:
                 print(f"{i}/{len(sample)}", flush=True)
@@ -85,7 +97,9 @@ def main():
     for f in FACTS:
         comparable = [r for r in done if r["reference"].get(f) is not None]
         agreeing = [r for r in comparable if f not in r["diff"]]
-        agreement[f] = {"agree": len(agreeing), "of": len(comparable), "pct": round(100 * len(agreeing) / max(len(comparable), 1), 1)}
+        on_scan_day = [r for r in comparable if f not in r["scan_diff"]]
+        agreement[f] = {"agree": len(agreeing), "of": len(comparable), "pct": round(100 * len(agreeing) / max(len(comparable), 1), 1),
+                        "pct_scan_day": round(100 * len(on_scan_day) / max(len(comparable), 1), 1)}
     out = {"n": len(sample), "compared": len(done), "reference_errors": len(results) - len(done), "agreement": agreement,
            "disagreements": [r for r in done if r["diff"]]}
     Path(args.out).write_text(json.dumps(out, indent=2))

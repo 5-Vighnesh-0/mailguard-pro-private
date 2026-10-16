@@ -186,8 +186,10 @@ def _validators() -> list:
     Validating resolvers: configured public ones first, then known validators,
     skipping any that timed out in the last BENCH_SECONDS (circuit breaker).
     """
+    # DNSSEC_VALIDATORS=127.0.0.2 uses only your own validating resolver (bulk scans: spares the public ones)
+    own = [ip.strip() for ip in os.getenv("DNSSEC_VALIDATORS", "").split(",") if ip.strip()]
     configured = [ip for ip in _active["nameservers"] if any(ip in p["ips"] for p in PUBLIC_RESOLVERS.values())]
-    candidates = list(dict.fromkeys(configured + ["1.1.1.1", "8.8.8.8", "9.9.9.9"]))
+    candidates = own or list(dict.fromkeys(configured + ["1.1.1.1", "8.8.8.8", "9.9.9.9"]))
     now = time.monotonic()
     healthy = [ip for ip in candidates if _validator_bench.get(ip, 0) <= now]
     return healthy or candidates

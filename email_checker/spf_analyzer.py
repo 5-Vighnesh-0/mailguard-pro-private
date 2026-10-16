@@ -31,6 +31,24 @@ MODIFIERS = {"redirect", "exp"}
 KNOWN_MECHANISMS = {"all", "include", "a", "mx", "ptr", "ip4", "ip6", "exists"}
 
 
+def is_unknown_term(mech: dict) -> bool:
+    """A PermError term: not a known mechanism, and not a well-formed modifier (letter first, no
+    qualifier: RFC 7208 §6, §12), e.g. "-allgoogle-site-verification=..." from a missing space."""
+    if mech["type"] in KNOWN_MECHANISMS | MODIFIERS:
+        return False
+    return not re.match(r"^[A-Za-z][A-Za-z0-9._-]*=", mech["raw"])
+
+
+def is_invalid_ip(mech: dict) -> bool:
+    """ip4:/ip6: with a missing or malformed network, or the wrong IP version: a syntax error (PermError)."""
+    if mech["type"] not in ("ip4", "ip6"):
+        return False
+    try:
+        return ipaddress.ip_network(mech["value"], strict=False).version != int(mech["type"][-1])
+    except ValueError:
+        return True
+
+
 def parse_mechanism(mechanism: str) -> dict:
     """Parse a single SPF mechanism or modifier (redirect=, exp=)."""
     original = mechanism
@@ -136,6 +154,7 @@ def build_lookup_tree(
     via: str = "root",
     record: str = None,
     sender_domain: str = None,
+    ancestors: tuple = (),
 ) -> dict:
     """
     Follow include: and redirect= recursively, recording what each branch
@@ -147,7 +166,7 @@ def build_lookup_tree(
         sender_domain = domain
 
     node = _node(domain, via, record)
-    if depth > 5:  # Prevent infinite recursion
+    if depth > MAX_DNS_LOOKUPS:  # deeper chains are over the lookup limit anyway (loops are caught by visited_domains)
         node["error"] = "Nested too deeply"
         return node
 
@@ -165,6 +184,9 @@ def build_lookup_tree(
                 child["error"] = "Missing domain"
             elif target is None:
                 child["note"] = "Depends on the sending IP or address (SPF macro), so it can't be evaluated from DNS alone"
+            elif target.lower() in ancestors + (domain.lower(),):
+                # Including a domain that is already being evaluated never ends (RFC 7208 §4.6.4)
+                child["error"] = "Include loop back to an including domain (PermError)"
             elif target in visited_domains:
                 child["error"] = "Already included elsewhere (counted once more)"
             else:
@@ -174,12 +196,13 @@ def build_lookup_tree(
                     records = [r for r in txt if parse_spf_record(r)]
                     if records:
                         sub = [parse_mechanism(m) for m in parse_spf_record(records[0])]
-                        child = build_lookup_tree(sub, target, depth + 1, visited_domains, mech_type, records[0], sender_domain)
+                        child = build_lookup_tree(sub, target, depth + 1, visited_domains, mech_type, records[0], sender_domain,
+                                                  ancestors + (domain.lower(),))
                         # A syntax error in an included record is a PermError for every domain that
                         # includes it (RFC 7208 §4.6), e.g. Yandex's "ipv4:" for ip4:
-                        bad = [m["raw"] for m in sub if m["type"] not in KNOWN_MECHANISMS | MODIFIERS and "=" not in m["type"]]
+                        bad = [m["raw"] for m in sub if is_unknown_term(m) or is_invalid_ip(m)]
                         if bad:
-                            child["error"] = f"Unknown mechanism {bad[0]!r} in its SPF record (PermError)"
+                            child["error"] = f"Invalid term {bad[0]!r} in its SPF record (PermError)"
                     else:
                         child["error"] = "No SPF record at this domain (PermError)"
                         if not txt:
@@ -313,7 +336,7 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
     # Check 4b: Unknown mechanisms are a PermError (RFC 7208 §5); unknown
     # modifiers (name=value) must be ignored
     for mech in mechanisms:
-        if mech["type"] not in KNOWN_MECHANISMS | MODIFIERS and "=" not in mech["type"]:
+        if is_unknown_term(mech):
             issues.append(
                 {
                     "type": "unknown_mechanism",
@@ -324,18 +347,14 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
 
     # Check 5: Validate IP addresses
     for mech in mechanisms:
-        if mech["type"] in ("ip4", "ip6") and mech["value"]:
-            try:
-                # Check if it's valid CIDR notation
-                ipaddress.ip_network(mech["value"], strict=False)
-            except ValueError:
-                issues.append(
-                    {
-                        "type": "invalid_ip",
-                        "severity": "high",
-                        "description": f"Invalid IP address in SPF: {mech['value']}",
-                    }
-                )
+        if is_invalid_ip(mech):
+            issues.append(
+                {
+                    "type": "invalid_ip",
+                    "severity": "high",
+                    "description": f"Invalid IP address in SPF: {mech['raw']} (PermError)",
+                }
+            )
 
     return issues
 
@@ -430,7 +449,7 @@ def analyze_spf(domain: str) -> dict:
         )
     permerror = (
         lookup_count > MAX_DNS_LOOKUPS or void_lookups > MAX_VOID_LOOKUPS or len(spf_records) > 1
-        or any(i["type"] in ("include_without_spf", "include_invalid_spf", "unknown_mechanism") for i in result["issues"])
+        or any(i["type"] in ("include_without_spf", "include_invalid_spf", "unknown_mechanism", "invalid_ip") for i in result["issues"])
     )
 
     result["analysis"] = {
