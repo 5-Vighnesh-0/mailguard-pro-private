@@ -1,4 +1,10 @@
+import os
+
 import pytest
+
+# Tests must never reach a developer's real Redis (rate-limit counters, caches) from .env:
+# set before app.py's load_dotenv runs, which never overrides a variable that already exists
+os.environ["REDIS_URL"] = ""
 
 
 @pytest.fixture(autouse=True)
