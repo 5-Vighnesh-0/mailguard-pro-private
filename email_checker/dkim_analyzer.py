@@ -54,6 +54,44 @@ COMMON_SELECTORS = [
 ]
 
 
+# Who sends a domain's mail, read from its SPF includes and MX hosts, and the selectors that
+# sender uses. None = the provider picks random selectors per domain, which can't be guessed.
+PROVIDERS = [
+    ("Google Workspace", ("_spf.google.com", "aspmx.l.google.com", "googlemail.com"), ["google", "20230601", "20221208", "20210112", "20161025"]),
+    ("Microsoft 365", ("spf.protection.outlook.com", "mail.protection.outlook.com"), ["selector1", "selector2"]),
+    ("SendGrid", ("sendgrid.net",), ["s1", "s2", "smtpapi"]),
+    ("Mailchimp", ("servers.mcsv.net", "mandrillapp.com"), ["k1", "k2", "k3", "mandrill"]),
+    ("Mailgun", ("mailgun.org",), ["mailo", "smtp", "mg", "k1", "pic"]),
+    ("Zendesk", ("mail.zendesk.com",), ["zendesk1", "zendesk2"]),
+    ("HubSpot", ("hubspotemail.net",), ["hs1", "hs2"]),
+    ("Klaviyo", ("klaviyomail.com",), ["kl", "kl2"]),
+    ("Constant Contact", ("constantcontact.com",), ["ctct1", "ctct2"]),
+    ("Brevo", ("sendinblue.com", "brevo.com"), ["brevo1", "brevo2", "mail"]),
+    ("Zoho", ("zoho.com", "zoho.eu", "zoho.in"), ["zmail", "zoho"]),
+    ("Fastmail", ("messagingengine.com",), ["fm1", "fm2", "fm3"]),
+    ("Proton", ("protonmail.ch",), ["protonmail", "protonmail2", "protonmail3"]),
+    ("Yahoo", ("yahoodns.net", "_spf.mail.yahoo.com"), ["s1024", "s2048"]),
+    ("Amazon SES", ("amazonses.com",), None),
+    ("Postmark", ("mtasv.net",), None),
+    ("Mimecast", ("mimecast.com",), None),
+]
+
+
+def detect_providers(domain: str) -> list:
+    """[(provider, selectors or None)] for the senders named in the domain's SPF and MX records."""
+    hints = []
+    try:
+        hints += [r.lower() for r in safe_dns_query(domain, "TXT") if r.lower().startswith("v=spf1")]
+    except Exception:
+        pass
+    try:
+        hints += [str(r).lower() for r in safe_dns_query(domain, "MX")]
+    except Exception:
+        pass
+    text = " ".join(hints)
+    return [(name, sels) for name, markers, sels in PROVIDERS if any(m in text for m in markers)]
+
+
 def generate_date_selectors() -> list:
     """
     Generate date-based selectors used by Gmail and others.
@@ -265,11 +303,15 @@ def analyze_dkim(
         "max_score": 30,
     }
 
+    # The domain's own senders first: their selectors are the likeliest hits
+    providers = detect_providers(domain) if selectors is None else []
+    hinted = [sel for _, sels in providers for sel in (sels or [])]
+
     # Build selector list
     if selectors is None:
         # Real provider selectors first, then generic guesses. The cap used to
         # be 100, which cut off Google's date-style selectors entirely.
-        selectors = []
+        selectors = list(hinted)
         selectors.extend(KNOWN_PROVIDER_SELECTORS)
         selectors.extend(COMMON_SELECTORS)
         selectors.extend(generate_date_selectors())
@@ -288,7 +330,7 @@ def analyze_dkim(
     # non-terminals) instead of the full guess list.
     zone_absent = _domainkey_absent(domain)
     if zone_absent:
-        selectors = KNOWN_PROVIDER_SELECTORS[:12]
+        selectors = list(dict.fromkeys(hinted + KNOWN_PROVIDER_SELECTORS[:12]))
     if extra_selectors:
         selectors = list(dict.fromkeys(extra_selectors + selectors))
 
@@ -349,6 +391,9 @@ def analyze_dkim(
                 )
                 break
 
+    # Senders that pick random selectors per domain: their keys can't be found by guessing
+    random_senders = [name for name, sels in providers if sels is None]
+
     if not found_records:
         if zone_absent:
             result["issues"].append(
@@ -359,14 +404,20 @@ def analyze_dkim(
                 }
             )
         else:
+            why = (
+                f"{domain} sends through {', '.join(random_senders)}, which gives each domain random DKIM selectors that can't be guessed"
+                if random_senders
+                else f"Keys are published under _domainkey.{domain}, but none of the {queries_made} common selectors matched"
+            )
             result["issues"].append(
                 {
                     "type": "dkim_selector_unknown",
                     "severity": "medium",
-                    "description": f"Keys are published under _domainkey.{domain}, but none of the {queries_made} common selectors matched. Enter your selector (the s= tag in a sent message's DKIM-Signature) to verify it.",
+                    "description": f"{why}. Enter your selector (the s= tag in a sent message's DKIM-Signature) to verify it.",
                 }
             )
         result["analysis"]["domainkey_zone"] = "absent" if zone_absent else "present"
+        result["analysis"]["providers"] = [name for name, _ in providers]
         result["analysis"]["selectors_checked"] = queries_made
         result["analysis"]["custom_selectors"] = extra_selectors
         if extra_selectors:
@@ -381,7 +432,9 @@ def analyze_dkim(
             {
                 "type": "only_revoked_dkim",
                 "severity": "medium",
-                "description": f"Only revoked DKIM keys found ({revoked}) on the {queries_made} common selectors checked. Your active key is likely under another selector: enter it (the s= tag in a sent message's DKIM-Signature) to verify it.",
+                "description": f"Only revoked DKIM keys found ({revoked}) on the {queries_made} common selectors checked. Your active key is likely under another selector"
+                + (f" ({domain} sends through {', '.join(random_senders)}, which uses random selectors that can't be guessed)" if random_senders else "")
+                + ": enter it (the s= tag in a sent message's DKIM-Signature) to verify it.",
             }
         )
         # Finding any key proves _domainkey exists, so active keys may sit
@@ -391,6 +444,7 @@ def analyze_dkim(
             "selectors_checked": queries_made,
             "revoked_selectors": [r["selector"] for r in found_records],
             "custom_selectors": extra_selectors,
+            "providers": [name for name, _ in providers],
         }
         return result
     found_records = active_records
@@ -417,6 +471,7 @@ def analyze_dkim(
         "hash_algorithms": best_record["tags"].get("h", "sha256"),
         "custom_selectors": extra_selectors,
         "domainkey_zone": "absent" if zone_absent else "present",
+        "providers": [name for name, _ in providers],
     }
 
     # Score
