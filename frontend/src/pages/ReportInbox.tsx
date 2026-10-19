@@ -210,7 +210,7 @@ export default function ReportInbox() {
                 <CopyButton text={data.suggested_record} toast="DMARC record copied" />
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-ink-dim">
-                Automatic collection at this address is being switched on. Until then, upload the reports your mail providers send you below; they count the same.
+                Reports sent to this address arrive here by themselves, usually once a day from each mail provider. You can also upload older reports below; they count the same.
               </p>
             </Card>
           </Reveal>
