@@ -10,6 +10,8 @@ Reports are parsed by dmarc_reports.summarize_report and stored per sending IP, 
 computed over any time window without keeping the raw XML.
 """
 
+import email
+import email.policy
 import hashlib
 import json
 import os
@@ -160,6 +162,41 @@ def reports_for(inbox_id: int, since: int = 0) -> list:
                 for s in conn.execute("SELECT * FROM dmarc_report_sources WHERE report_id = ? ORDER BY count DESC", (r["id"],)).fetchall()
             ]
     return reports
+
+
+REPORT_TYPES = ("application/gzip", "application/x-gzip", "application/zip", "application/x-zip-compressed",
+                "text/xml", "application/xml", "application/octet-stream")
+
+
+def report_attachments(raw: bytes) -> list[tuple[str, bytes]]:
+    """(filename, bytes) for each report-looking attachment in an emailed report (RFC 7489 §7.2.1.1)."""
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    found = []
+    for part in msg.walk():
+        if part.is_multipart():
+            continue
+        name = part.get_filename() or ""
+        if name.lower().endswith((".xml", ".gz", ".zip")) or (part.get_content_type() in REPORT_TYPES and name):
+            data = part.get_payload(decode=True)
+            if data:
+                found.append((name or "report.xml", data))
+    return found
+
+
+def receive_email(recipient: str, raw: bytes) -> dict:
+    """An emailed report arriving at an inbox's address: save every report attached. Never raises for bad mail."""
+    inbox = inbox_for_address(recipient)
+    if inbox is None:
+        return {"inbox": False, "stored": 0, "duplicates": 0, "rejected": 0}
+    stored = duplicates = rejected = 0
+    for name, data in report_attachments(raw):
+        try:
+            r = store_report(inbox, data, name)
+            stored += r["stored"]
+            duplicates += r["duplicate"]
+        except ReportError:
+            rejected += 1  # not a report, or about another domain: drop it, the sender can't fix it anyway
+    return {"inbox": True, "stored": stored, "duplicates": duplicates, "rejected": rejected}
 
 
 def latest_end(inbox_id: int) -> int | None:

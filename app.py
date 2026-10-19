@@ -872,6 +872,26 @@ def api_report_inbox_upload(token):
     return jsonify({"stored": saved["stored"], "duplicate": saved["duplicate"]}), 201 if saved["stored"] else 200
 
 
+@app.route("/api/inbound/dmarc", methods=["POST"])
+@limiter.limit("600 per minute")
+def api_inbound_dmarc():
+    """Emailed DMARC reports, handed over by the Cloudflare Email Worker (cloudflare/dmarc-inbound-worker.js).
+
+    Authorization: Bearer $INBOUND_TOKEN, X-Recipient: the address it was sent to, body: the raw email.
+    Always 200 for mail we take or drop (so the worker never retries junk); 401 / 503 otherwise.
+    """
+    from email_checker import report_store
+    token = os.getenv("INBOUND_TOKEN", "")
+    supplied = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token:
+        return _json_error("Inbound reports aren't set up on this server.", 503)
+    if not hmac.compare_digest(supplied, token):
+        return _json_error("Unauthorized", 401)
+    result = report_store.receive_email(request.headers.get("X-Recipient", ""), request.get_data())
+    logger.info(f"inbound dmarc: inbox={result['inbox']} stored={result['stored']} dup={result['duplicates']} rejected={result['rejected']}")
+    return jsonify(result)
+
+
 @app.route("/api/report-inboxes/<token>", methods=["DELETE"])
 @limiter.limit("10 per minute")
 def api_report_inbox_delete(token):
