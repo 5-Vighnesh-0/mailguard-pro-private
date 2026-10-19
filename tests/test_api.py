@@ -201,3 +201,17 @@ def test_security_txt_follows_rfc_9116(client, monkeypatch):
     assert "Expires: 20" in body
     monkeypatch.setenv("SECURITY_CONTACT", "mailto:security@mailguard.example")
     assert "Contact: mailto:security@mailguard.example" in client.get("/.well-known/security.txt").get_data(as_text=True)
+
+
+def test_report_page_has_its_own_link_preview(client, tmp_path, monkeypatch):
+    import app as app_module
+    (tmp_path / "index.html").write_text(
+        '<title>MailGuard Pro</title><meta name="description" content="Generic" />'
+        '<meta property="og:title" content="Generic" /><meta property="og:description" content="Generic" />'
+    )
+    monkeypatch.setattr(app_module, "FRONTEND_DIST", tmp_path)
+    html = client.get("/state-of-email-security").get_data(as_text=True)
+    assert "<title>State of email security 2026 · MailGuard Pro</title>" in html
+    assert 'og:title" content="State of email security 2026' in html and "100,000 domains" in html
+    assert "Generic" not in html
+    assert "Generic" in client.get("/benchmark").get_data(as_text=True)  # other pages keep the defaults

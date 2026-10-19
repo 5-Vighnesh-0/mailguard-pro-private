@@ -293,6 +293,7 @@ function Footer() {
         <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-dim" aria-label="Footer">
           <Link className="link-draw hover:text-white" to="/learn">Learn</Link>
           <Link className="link-draw hover:text-white" to="/benchmark">Benchmark</Link>
+          <Link className="link-draw hover:text-white" to="/state-of-email-security">State of email security</Link>
           <Link className="link-draw hover:text-white" to="/docs">API</Link>
           <Link className="link-draw hover:text-white" to="/privacy">Privacy</Link>
           <Link className="link-draw hover:text-white" to="/terms">Terms</Link>

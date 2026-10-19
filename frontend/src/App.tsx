@@ -41,6 +41,7 @@ const loaders = {
   verdict: () => import("./pages/Verdict"),
   reports: () => import("./pages/DmarcReports"),
   benchmark: () => import("./pages/Benchmark"),
+  stateOfEmail: () => import("./pages/StateOfEmail"),
   compare: () => import("./pages/Compare"),
   learn: () => import("./pages/Learn"),
   docs: () => import("./pages/Docs"),
@@ -54,6 +55,7 @@ const MessageCheck = lazyPage(loaders.message);
 const Verdict = lazyPage(loaders.verdict);
 const DmarcReports = lazyPage(loaders.reports);
 const Benchmark = lazyPage(loaders.benchmark);
+const StateOfEmail = lazyPage(loaders.stateOfEmail);
 const Compare = lazyPage(loaders.compare);
 const Learn = lazyPage(loaders.learn);
 const Docs = lazyPage(loaders.docs);
@@ -136,6 +138,7 @@ export default function App() {
                   <Route path="/message/verdict" element={<Verdict />} />
                   <Route path="/reports" element={<DmarcReports />} />
                   <Route path="/benchmark" element={<Benchmark />} />
+                  <Route path="/state-of-email-security" element={<StateOfEmail />} />
                   <Route path="/compare" element={<Compare />} />
                   <Route path="/learn" element={<Learn />} />
                   <Route path="/learn/:protocol" element={<Learn />} />

@@ -65,6 +65,7 @@ from email_checker.spf_analyzer import analyze_spf
 # Validators and errors
 from email_checker.validators import sanitize_selector, validate_domain, validate_domain_safe
 from functools import wraps
+from html import escape
 
 from flask import Flask, jsonify, redirect, request, send_from_directory
 
@@ -1303,6 +1304,15 @@ def too_large_handler(e):
 # ============================================
 
 
+PAGE_META = {
+    "state-of-email-security": (
+        "State of email security 2026 · MailGuard Pro",
+        "We checked the top 100,000 domains: 54.7% of those that receive email can still be impersonated, "
+        "and only 34% are fully protected with SPF, DKIM and DMARC.",
+    ),
+}
+
+
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 @limiter.exempt  # static assets; each page load fetches many chunks and fonts
@@ -1337,6 +1347,18 @@ def frontend(path):
         return "Not found", 404, {"Content-Type": "text/plain"}
 
     # Client-side routes (/results/x, /learn, ...) all load the SPA shell.
+    meta = PAGE_META.get(path.strip("/"))
+    if meta:
+        # Link previews (LinkedIn, X, Slack) read the HTML without running the app, so shareable
+        # pages get their own title and description here
+        title, description = (escape(m, quote=True) for m in meta)
+        html = (FRONTEND_DIST / "index.html").read_text(encoding="utf-8")
+        html = re.sub(r"<title>.*?</title>", f"<title>{title}</title>", html, count=1, flags=re.S)
+        for attr in ('name="description"', 'property="og:description"', 'name="twitter:description"'):
+            html = re.sub(rf'(<meta {attr} content=")[^"]*', lambda m: m.group(1) + description, html)
+        for attr in ('property="og:title"', 'name="twitter:title"'):
+            html = re.sub(rf'(<meta {attr} content=")[^"]*', lambda m: m.group(1) + title, html)
+        return html, 200, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"}
     response = send_from_directory(FRONTEND_DIST, "index.html")
     response.headers["Cache-Control"] = "no-cache"
     return response
