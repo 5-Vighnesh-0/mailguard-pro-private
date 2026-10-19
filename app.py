@@ -324,6 +324,7 @@ def _get_fix_advice(issue: dict) -> str:
         "too_many_void_lookups": "Remove include:/a/mx terms that point at names with no DNS records",
         "include_without_spf": "Remove the include (or fix the target); an include of a domain without SPF is a PermError",
         "include_invalid_spf": "Fix the included record (or remove the include); a syntax error there is a PermError for you too",
+        "psd_policy_only": "Publish your own _dmarc record (start with p=none and a rua= you read), then move to p=reject",
         "single_mx": "Add a second MX host at a higher preference value",
         "unauthorized_external_rua": "Ask the report provider to publish <yourdomain>._report._dmarc.<their domain> TXT \"v=DMARC1\"",
         "only_revoked_dkim": "Enter your active DKIM selector (s= in a sent message's DKIM-Signature) to verify it",

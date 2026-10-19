@@ -66,3 +66,11 @@ class TestGenerateRecords:
     def test_only_spf_and_dmarc_records_are_generated(self):
         bare = {"spf": {"exists": False, "analysis": {}}, "dmarc": {"exists": False, "analysis": {}}, "mx": {"exists": True, "analysis": {}}}
         assert {r["id"] for r in generate_records("example.com", bare)} == {"spf", "dmarc"}
+
+
+def test_public_suffix_policy_still_suggests_your_own_record():
+    from email_checker.generator import _dmarc_record
+    results = {"dmarc": {"exists": True, "raw_record": "v=DMARC1; p=reject; sp=none; psd=y",
+                         "analysis": {"inherited": True, "psd": True, "policy_domain": "gov", "policy": "none", "tags": {"p": "reject", "sp": "none"}}}}
+    rec = _dmarc_record("ny.gov", results)
+    assert rec["host"] == "_dmarc.ny.gov" and rec["status"] == "new" and rec["current"] is None

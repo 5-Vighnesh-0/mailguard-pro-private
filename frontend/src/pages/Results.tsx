@@ -1102,8 +1102,9 @@ function DmarcDetail({ report }: { report: ScanReport }) {
       {d.exists && a.inherited && (
         <p className="flex items-start gap-2 rounded-lg border border-sky/25 bg-sky/[0.07] px-3 py-2.5 text-[13px] text-sky-soft">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          No record at {report.domain}, so receivers apply the policy published by {a.policy_domain}
-          {a.tags?.sp ? " (its sp= subdomain policy)" : ""}.
+          {a.psd
+            ? `No DMARC record of your own. Only the .${a.policy_domain} registry's public-suffix policy covers ${report.domain}${a.tags?.sp ? " (its sp= policy)" : ""}, at receivers that support RFC 9091, and its reports go to the registry, not to you.`
+            : <>No record at {report.domain}, so receivers apply the policy published by {a.policy_domain}{a.tags?.sp ? " (its sp= subdomain policy)" : ""}.</>}
         </p>
       )}
       {d.exists && <RawRecord label={`_dmarc${a.inherited ? `.${a.policy_domain}` : ""} TXT record`} record={d.raw_record} />}

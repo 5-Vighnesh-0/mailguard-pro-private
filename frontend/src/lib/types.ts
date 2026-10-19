@@ -74,6 +74,7 @@ export interface DmarcAnalysis {
   ruf?: string[];
   policy_domain?: string;
   inherited?: boolean;
+  psd?: boolean; // policy comes from a public suffix (RFC 9091), not the owner
   tags?: Record<string, string>;
   error?: string;
 }
