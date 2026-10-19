@@ -337,3 +337,41 @@ export interface DmarcReportSummary {
   /** blocked: likely legitimate (misaligned) sources p=reject would block; spoofing_stopped: unauthenticated ones it is meant to stop */
   readiness: { ready: boolean; blocked: string[]; spoofing_stopped: string[]; summary: string };
 }
+
+/** A sending IP totalled over the verdict window (report_verdict.py) */
+export interface InboxSource {
+  source_ip: string;
+  count: number;
+  dmarc_pass: number;
+  fail: number;
+  receivers: string[];
+  sender: { name: string | null; host: string | null; how: "reverse DNS" | "DKIM" | null };
+  fix?: string;
+}
+
+export interface ReportInbox {
+  domain: string;
+  address: string;
+  created_at: number;
+  dmarc_record: string | null;
+  suggested_record: string;
+  receiving: boolean;
+  verdict: {
+    step: "wait" | "fix" | "quarantine" | "reject" | "done";
+    message: string;
+    as_of: number;
+    window_days: number;
+    covered_days: number;
+    reports: number;
+    receivers: string[];
+    total: number;
+    passed: number;
+    pass_rate: number | null;
+    legit_pass_rate: number | null;
+    policy: string | null;
+    timeline: { date: string; passed: number; failed: number }[];
+    yours_failing: InboxSource[];
+    spoofing: InboxSource[];
+    passing: InboxSource[];
+  };
+}

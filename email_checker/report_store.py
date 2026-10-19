@@ -20,7 +20,8 @@ from sqlalchemy.exc import IntegrityError
 
 from email_checker.db import connect
 from email_checker.dmarc_reports import ReportError, summarize_report
-from email_checker.monitor import EMAIL_RE
+from email_checker.mailer import send_mail
+from email_checker.monitor import EMAIL_RE, _base_url
 from email_checker.validators import validate_domain
 
 REPORTS_DOMAIN = os.getenv("REPORTS_DOMAIN", "mailguardpro.site")
@@ -41,7 +42,7 @@ def address(tag: str) -> str:
 
 
 def create_inbox(domain: str, email: str) -> dict:
-    """A new inbox for a domain. Returns its private token (shown once) and reporting address."""
+    """A new inbox for a domain. Returns its private token and reporting address; the API only emails the token."""
     domain = validate_domain(domain).lower()
     email = email.strip().lower()
     if len(email) > 254 or not EMAIL_RE.match(email):
@@ -58,6 +59,31 @@ def create_inbox(domain: str, email: str) -> dict:
     return {"id": inbox_id, "domain": domain, "token": token, "address": address(tag)}
 
 
+def sign_up(domain: str, email: str) -> None:
+    """Create an inbox and email its private link: only the address's owner can open the dashboard."""
+    inbox = create_inbox(domain, email)
+    send_mail(
+        email.strip().lower(),
+        f"Your DMARC report inbox for {inbox['domain']}",
+        f"Someone (hopefully you) asked MailGuard Pro to collect the DMARC reports for {inbox['domain']}.\n\n"
+        f"Open your report inbox here (keep this link private, it is the only way in):\n{_base_url()}/reports/inbox/{inbox['token']}\n\n"
+        f"It shows the reporting address to put in your DMARC record and what the reports say.\n"
+        "If this wasn't you, ignore this message. Nothing is collected until the domain's DMARC record points there.",
+        purpose="confirm",
+    )
+
+
+def confirm(inbox) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE report_inboxes SET confirmed = 1 WHERE id = ?", (inbox["id"],))
+
+
+def delete_inbox(inbox) -> None:
+    """Remove the inbox and every report in it."""
+    with connect() as conn:
+        conn.execute("DELETE FROM report_inboxes WHERE id = ?", (inbox["id"],))
+
+
 def inbox_for_token(token: str):
     if not token:
         return None
@@ -72,6 +98,20 @@ def inbox_for_address(addr: str):
         return None
     with connect() as conn:
         return conn.execute("SELECT * FROM report_inboxes WHERE tag = ?", (local,)).fetchone()
+
+
+def suggested_record(current: str | None, addr: str) -> str:
+    """The DMARC record to publish: the current one with our address added to rua=, or a starter one."""
+    if not current:
+        return f"v=DMARC1; p=none; rua=mailto:{addr}"
+    if addr.lower() in current.lower():
+        return current
+    tags = [t.strip() for t in current.strip().rstrip(";").split(";") if t.strip()]
+    for i, t in enumerate(tags):
+        if t.lower().startswith("rua="):
+            tags[i] = f"{t},mailto:{addr}"
+            return "; ".join(tags)
+    return "; ".join(tags + [f"rua=mailto:{addr}"])
 
 
 def store_report(inbox, data: bytes, filename: str) -> dict:
@@ -120,6 +160,11 @@ def reports_for(inbox_id: int, since: int = 0) -> list:
                 for s in conn.execute("SELECT * FROM dmarc_report_sources WHERE report_id = ? ORDER BY count DESC", (r["id"],)).fetchall()
             ]
     return reports
+
+
+def latest_end(inbox_id: int) -> int | None:
+    with connect() as conn:
+        return conn.execute("SELECT MAX(end_at) AS t FROM dmarc_reports WHERE inbox_id = ?", (inbox_id,)).fetchone()["t"]
 
 
 def prune(now: int | None = None) -> int:

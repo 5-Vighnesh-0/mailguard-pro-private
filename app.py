@@ -799,6 +799,90 @@ def api_monitor_delete(token):
         return _json_error(str(e), 404)
 
 
+# ============================================
+# Hosted DMARC reports: an inbox per domain, opened by an emailed private link
+# ============================================
+
+
+def _report_inbox(token):
+    from email_checker import report_store
+    inbox = report_store.inbox_for_token(token)
+    if inbox is None:
+        raise LookupError("This report inbox link is invalid or the inbox was deleted.")
+    return inbox
+
+
+@app.route("/api/report-inboxes", methods=["POST"])
+@limiter.limit("5 per minute; 20 per day")
+def api_report_inbox_create():
+    from email_checker import report_store
+    payload = request.get_json(silent=True) or {}
+    try:
+        domain = validate_domain_safe(str(payload.get("domain", "")))
+        report_store.sign_up(domain, str(payload.get("email", "")))
+    except (DomainValidationError, report_store.InboxError) as e:
+        return _json_error(str(e), 400)
+    return jsonify({"status": "pending", "message": "Check your inbox for the private link to your report inbox."}), 201
+
+
+@app.route("/api/report-inboxes/<token>", methods=["GET"])
+@limiter.limit("30 per minute")
+def api_report_inbox(token):
+    from email_checker import report_store
+    from email_checker.dmarc_analyzer import find_dmarc_records
+    from email_checker.report_verdict import verdict
+    try:
+        inbox = _report_inbox(token)
+    except LookupError as e:
+        return _json_error(str(e), 404)
+    if not inbox["confirmed"]:
+        report_store.confirm(inbox)  # opening the emailed link proves the address
+    addr = report_store.address(inbox["tag"])
+    try:
+        records, at = find_dmarc_records(inbox["domain"])
+        current = records[0] if records and at == inbox["domain"] else None
+    except Exception:
+        current = None  # DNS hiccup: still show the inbox
+    return jsonify({
+        "domain": inbox["domain"], "address": addr, "created_at": inbox["created_at"],
+        "dmarc_record": current, "suggested_record": report_store.suggested_record(current, addr),
+        "receiving": current is not None and addr.lower() in current.lower(),
+        "verdict": verdict(inbox["id"]),
+    })
+
+
+@app.route("/api/report-inboxes/<token>/reports", methods=["POST"])
+@limiter.limit("20 per minute; 300 per day")
+def api_report_inbox_upload(token):
+    from email_checker import report_store
+    from email_checker.dmarc_reports import ReportError
+    try:
+        inbox = _report_inbox(token)
+    except LookupError as e:
+        return _json_error(str(e), 404)
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return _json_error("Choose a DMARC aggregate report to upload.", 400)
+    if not upload.filename.lower().endswith((".xml", ".gz", ".zip")):
+        return _json_error("Upload a .xml, .xml.gz or .zip DMARC aggregate report.", 400)
+    try:
+        saved = report_store.store_report(inbox, upload.read(), upload.filename)
+    except ReportError as e:
+        return _json_error(str(e), 400)
+    return jsonify({"stored": saved["stored"], "duplicate": saved["duplicate"]}), 201 if saved["stored"] else 200
+
+
+@app.route("/api/report-inboxes/<token>", methods=["DELETE"])
+@limiter.limit("10 per minute")
+def api_report_inbox_delete(token):
+    from email_checker import report_store
+    try:
+        report_store.delete_inbox(_report_inbox(token))
+    except LookupError as e:
+        return _json_error(str(e), 404)
+    return jsonify({"status": "removed"})
+
+
 # Domain icons for the app's lists; misses are cached too so a site without one isn't refetched
 # ponytail: in-process/Redis cache of up to 300 icons (<=100 KB each); move to object storage if it grows
 logo_cache = SharedCache("logo", ttl=24 * 3600, capacity=300)

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { FileUp, Loader2, Lock, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
+import { FileUp, Inbox, Loader2, Lock, MailCheck, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import Turnstile from "../components/Turnstile";
@@ -26,6 +26,55 @@ const CLASS: Record<DmarcReportSource["classification"], { label: string; tone: 
 };
 
 const day = (unix: number | null) => (unix == null ? "?" : new Date(unix * 1000).toISOString().slice(0, 10));
+
+/** Sign up for a hosted inbox: the private link to it is emailed, never shown here */
+function InboxSignup() {
+  const [domain, setDomain] = useState("");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setDone((await api.reportInboxCreate(domain, email)).message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't create the inbox. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="mt-6 p-5 sm:p-8">
+      <h2 className="flex items-center gap-2 font-display text-[clamp(1.25rem,1rem+0.8vw,1.6rem)] font-bold tracking-[-0.02em] text-white">
+        <Inbox className="h-5 w-5 text-violet-soft" /> Collect your reports automatically
+      </h2>
+      <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-ink-muted">
+        Get a private reporting address for your domain. Point your DMARC record at it, and MailGuard combines every report into one view: who sends as you,
+        what passes, and when it's safe to move to quarantine, then reject. Unlike the upload above, these reports are stored (up to 180 days) so they can be combined.
+      </p>
+      {done ? (
+        <p role="status" className="mt-5 flex items-center gap-2 text-[14px] text-white"><MailCheck className="h-5 w-5 text-pass" /> {done}</p>
+      ) : (
+        <form onSubmit={submit} className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <label className="sr-only" htmlFor="inbox-domain">Domain</label>
+          <input id="inbox-domain" required value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="yourdomain.com" autoComplete="off"
+            className="h-11 flex-1 rounded-xl border border-white/10 bg-black/30 px-4 font-mono text-[14px] text-white placeholder:text-ink-dim focus:border-violet-soft/60 focus:outline-none" />
+          <label className="sr-only" htmlFor="inbox-email">Your email</label>
+          <input id="inbox-email" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@yourdomain.com" autoComplete="email"
+            className="h-11 flex-1 rounded-xl border border-white/10 bg-black/30 px-4 text-[14px] text-white placeholder:text-ink-dim focus:border-violet-soft/60 focus:outline-none" />
+          <button className="btn btn-primary h-11 px-5 text-[14px]" disabled={busy}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Inbox className="h-4 w-4" />} Get my report inbox
+          </button>
+        </form>
+      )}
+      {error && <p role="alert" className="mt-3 text-[13px] text-fail-ink">{error}</p>}
+      <p className="mt-3 text-[12px] text-ink-dim">We email you a private link to the inbox. Only you get it.</p>
+    </Card>
+  );
+}
 
 export default function DmarcReports() {
   usePageTitle("DMARC reports");
@@ -145,6 +194,8 @@ export default function DmarcReports() {
           </p>
         </Card>
       </motion.div>
+
+      <InboxSignup />
 
       <AnimatePresence mode="wait">{report && <ReportView key={report.data.metadata.report_id ?? ""} data={report.data} sample={report.sample} />}</AnimatePresence>
     </div>

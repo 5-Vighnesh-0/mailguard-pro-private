@@ -19,7 +19,8 @@ NEXT_POLICY = {"none": "quarantine", "quarantine": "reject"}
 
 
 def verdict(inbox_id: int, now: int | None = None, days: int = WINDOW_DAYS, name=senders.identify_all) -> dict:
-    now = now or int(time.time())
+    # The window ends at the newest report, so uploaded older reports still give a verdict
+    now = now or report_store.latest_end(inbox_id) or int(time.time())
     reports = report_store.reports_for(inbox_id, since=now - days * 86400)
     by_ip: dict[str, dict] = {}
     for r in reports:
@@ -69,7 +70,18 @@ def verdict(inbox_id: int, now: int | None = None, days: int = WINDOW_DAYS, name
     else:
         step, message = "done", "Fully enforced (p=reject) and every sender you use passes. Keep watching for new services."
 
+    # Messages per day (by the day each report covers), oldest first, for the timeline chart
+    daily: dict[str, list] = {}
+    for r in reports:
+        day = time.strftime("%Y-%m-%d", time.gmtime(r["begin_at"]))
+        d = daily.setdefault(day, [0, 0])
+        d[0] += r["passed"]
+        d[1] += r["total"] - r["passed"]
+    timeline = [{"date": k, "passed": v[0], "failed": v[1]} for k, v in sorted(daily.items())]
+
     return {
+        "timeline": timeline,
+        "as_of": now,
         "window_days": days, "covered_days": covered_days, "reports": len(reports),
         "receivers": sorted({r["org_name"] for r in reports}),
         "total": total, "passed": passed,

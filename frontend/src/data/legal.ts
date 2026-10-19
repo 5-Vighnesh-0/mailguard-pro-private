@@ -43,7 +43,8 @@ export const PRIVACY: Section[] = [
     heading: "Message check",
     body: [
       "When you paste an email into Message check, it is sent to our server, analysed in memory and not stored.",
-      "DMARC reports you upload are read in memory to build the summary you see, and are never stored or logged.",
+      "DMARC reports you upload on the Reports page are read in memory to build the summary you see, and are never stored or logged.",
+      "Hosted DMARC report inboxes are different: if you create one, we keep your domain and email, and the reports sent to or uploaded into it (who sent mail as your domain: sending server addresses, message counts and SPF/DKIM/DMARC results) for up to 180 days, so they can be combined. Only the private link we email you opens it, and deleting the inbox deletes all of it at once.",
     ],
   },
   {

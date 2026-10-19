@@ -1,5 +1,5 @@
 import { TURNSTILE_FAILED, turnstileToken } from "./turnstile";
-import type { BenchmarkData, DmarcReportSummary, EmailVerdict, MonitorStatus, PropagationResult, ScanReport } from "./types";
+import type { BenchmarkData, DmarcReportSummary, EmailVerdict, MonitorStatus, PropagationResult, ReportInbox, ScanReport } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -63,6 +63,15 @@ export const api = {
     return request<DmarcReportSummary>("/api/dmarc-report", { method: "POST", headers: await botCheck(), body });
   },
   benchmark: () => request<BenchmarkData>("/api/benchmark"),
+  reportInboxCreate: (domain: string, email: string) =>
+    request<{ status: string; message: string }>("/api/report-inboxes", { method: "POST", body: JSON.stringify({ domain, email }) }),
+  reportInbox: (token: string) => request<ReportInbox>(`/api/report-inboxes/${encodeURIComponent(token)}`),
+  reportInboxUpload: (token: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<{ stored: boolean; duplicate: boolean }>(`/api/report-inboxes/${encodeURIComponent(token)}/reports`, { method: "POST", body });
+  },
+  reportInboxDelete: (token: string) => request<{ status: string }>(`/api/report-inboxes/${encodeURIComponent(token)}`, { method: "DELETE" }),
   monitorSubscribe: (domain: string, email: string) =>
     request<{ status: string; message: string }>("/api/monitor", { method: "POST", body: JSON.stringify({ domain, email }) }),
   monitorStatus: (token: string) => request<MonitorStatus>(`/api/monitor/${encodeURIComponent(token)}`),
