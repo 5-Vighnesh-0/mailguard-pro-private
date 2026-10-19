@@ -14,4 +14,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: curl -fsS -m 90 --retry 2 --retry-delay 10 https://mailguard-k8p0.onrender.com/api/health > /dev/null
+      - run: curl -fsS -m 90 --retry 2 --retry-delay 10 https://mailguardpro.site/api/health > /dev/null

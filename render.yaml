@@ -20,7 +20,7 @@ services:
         generateValue: true
       - key: DATABASE_URL # Neon connection string (postgresql://...?sslmode=require)
         sync: false
-      - key: PUBLIC_BASE_URL # this service's https address, e.g. https://mailguard-xxxx.onrender.com
+      - key: PUBLIC_BASE_URL # this service's https address, e.g. https://mailguardpro.site
         sync: false
       - key: TRUSTED_PROXY_COUNT # Render's load balancer sits in front; trust its X-Forwarded-For
         value: "1"
