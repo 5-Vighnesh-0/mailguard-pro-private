@@ -1,59 +1,81 @@
 # State of email security, October 2026
 
-*MailGuard scanned the 10,000 most popular domains on the web and checked how well each one stops attackers from sending email in its name.*
+*MailGuard scanned the 100,000 most popular domains on the web and checked how well each one stops attackers from sending email in its name, and how well it protects its mail on the way.*
 
 ## The short version
 
-- **4 in 10 domains that receive email can still be impersonated.** 41.5% have no DMARC policy that tells inboxes to block fake mail in their name. Of those, 17.8% have no DMARC record at all and 21.9% only watch (`p=none`).
-- **Fewer than half are fully protected.** Only 43.2% of mail domains have all three: a valid SPF record, a DKIM key we could verify, and DMARC enforced on all of their mail.
-- **About 1 in 20 SPF records is broken.** 4.9% of mail domains have an SPF record that fails under the standard (RFC 7208). A broken record counts for nothing, so their SPF gives no protection. Many of those domains don't know.
-- **Bigger sites do better, but not by much.** Among the top 1,000, about 28% of mail domains can still be impersonated. Below that, it's 43%.
-- **Soft is the norm.** More SPF records end in `~all` ("probably fake, deliver anyway") than in `-all` ("fake, reject"): 45.8% against 43.9%.
+- **More than half of the domains that receive email can be impersonated.** 54.7% of mail domains have no DMARC policy telling inboxes to block fake mail in their name. 24.4% have no DMARC record at all, and 28.3% only watch (`p=none`).
+- **Only a third are fully protected.** Just 34.0% of mail domains have all three: a valid SPF record, a DKIM key we could verify, and DMARC enforced on all their mail.
+- **Popularity buys protection.** In the top 1,000, about a quarter of mail domains can be impersonated (24–27%). From rank 10,000 to 100,000 it's 56%.
+- **About 1 in 20 SPF records is broken.** 5.4% of mail domains publish an SPF record that fails under the standard (RFC 7208), so their SPF counts for nothing. Most of them probably don't know.
+- **Encrypted delivery is almost never enforced.** Only 1.3% of mail domains require encrypted delivery with MTA-STS. Everyone else can be downgraded to plain text by an attacker on the network.
+- **Brand logos lead at the top.** 27% of the top 100 publish BIMI, so inboxes can show their logo. Across all mail domains it's 6.7%.
 
 ## What was measured
 
 | | |
 |---|---|
-| Domains | Tranco top 10,000 (a research list of the most visited sites), downloaded 15 October 2026 |
-| Scanned | 15–16 October 2026, with MailGuard's own checks (`scripts/bulk_scan.py`) |
-| Answered | 9,981 (18 couldn't be reached in DNS; 1 wasn't a valid name) |
-| Receive mail | 7,324 have a real mail server (MX). These are the "mail domains" below. |
+| Domains | Tranco top 100,000 (a research list of the most visited sites), downloaded 15 October 2026 |
+| Scanned | 17–19 October 2026, with MailGuard's own checks (`scripts/bulk_scan.py`), from one home connection through a local recursive resolver |
+| Answered | 99,630 (341 couldn't be reached in DNS; 29 weren't valid names) |
+| Receive mail | 72,720 have a real mail server (MX). These are the "mail domains" below. |
+| Incomplete | 534 domains still had a DNS error on at least one check after a second, slower pass. They're counted as scanned, which can only make their numbers look slightly worse. |
 
-The other 2,657 answered domains don't receive email. Most are CDNs, APIs and tracking hosts such as akamai.net, so a missing record there matters less. Even so, a domain that sends no mail should publish `v=spf1 -all` and DMARC `p=reject`, so that nobody can send mail in its name either. Most don't.
+The other 26,910 answered domains don't receive email. Most are CDNs, APIs, tracking and parked domains such as akamai.net. A domain that sends no mail should still lock itself down with `v=spf1 -all` and DMARC `p=reject`, so nobody can send mail in its name. Only 9.1% of them do.
 
 ## The numbers
 
-| | All answered (9,981) | Mail domains (7,324) |
+| | All answered (99,630) | Mail domains (72,720) |
 |---|---|---|
-| No SPF record | 24.4% | 7.8% |
-| SPF broken (PermError) | 3.7% | 4.9% |
-| SPF over the 10-lookup limit | 1.8% | 2.5% |
-| SPF ends in `-all` (reject) | 38.8% | 43.9% |
-| SPF ends in `~all` (soft fail) | 34.7% | 45.8% |
-| No DMARC record | 32.2% | 17.8% |
-| DMARC `p=none` (watching only) | 17.2% | 21.9% |
-| DMARC `p=quarantine` | 19.0% | 25.2% |
-| DMARC `p=reject` | 31.7% | 35.0% |
-| DMARC enforced on all mail | 49.3% | 58.5% |
-| DMARC asks for reports | 58.5% | 71.5% |
-| DKIM key found and verified | 49.6% | 66.5% |
-| DKIM key shorter than 2048 bits | 10.7% | 14.3% |
-| Only one mail server (MX) | 28.9% | 39.4% |
-| **Fully protected** | **32.0%** | **43.2%** |
-| **Can be impersonated** (no enforced DMARC) | **50.7%** | **41.5%** |
+| No SPF record | 28.8% | 8.7% |
+| SPF broken (PermError) | 4.0% | 5.4% |
+| SPF over the 10-lookup limit | 2.0% | 2.7% |
+| SPF ends in `-all` (reject) | 32.4% | 39.6% |
+| SPF ends in `~all` (soft fail) | 36.8% | 49.1% |
+| No DMARC record | 40.3% | 24.4% |
+| DMARC `p=none` (watching only) | 21.5% | 28.3% |
+| DMARC `p=quarantine` | 16.9% | 22.5% |
+| DMARC `p=reject` | 21.3% | 24.8% |
+| DMARC enforced on all mail | 36.7% | 45.3% |
+| DMARC asks for reports | 47.2% | 60.1% |
+| DKIM key found and verified | 46.9% | 63.4% |
+| DKIM key shorter than 2048 bits | 11.1% | 14.9% |
+| Only one mail server (MX) | 31.8% | 43.5% |
+| **Fully protected** | **25.1%** | **34.0%** |
+| **Can be impersonated** (no enforced DMARC) | **63.3%** | **54.7%** |
 
 "Enforced" means `p=quarantine` or `p=reject` on 100% of mail. "Fully protected" means a valid SPF record, a verified DKIM key and enforced DMARC.
 
 ### By popularity (mail domains)
 
-| | Top 100 (69) | 101–1,000 (625) | 1,001–10,000 (6,630) |
-|---|---|---|---|
-| DMARC `p=reject` | 55.1% | 49.8% | 33.5% |
-| Can be impersonated | 29.0% | 27.5% | 42.9% |
-| Fully protected | 49.3% | 54.6% | 42.1% |
-| SPF broken | 0.0% | 4.5% | 5.0% |
+| | Top 100 (67) | 101–1,000 (620) | 1,001–10,000 (6,614) | 10,001–100,000 (65,419) |
+|---|---|---|---|---|
+| DMARC `p=reject` | 58.2% | 50.2% | 33.5% | 23.6% |
+| Can be impersonated | 23.9% | 26.6% | 42.7% | 56.3% |
+| Fully protected | 52.2% | 55.5% | 41.0% | 33.1% |
+| No DMARC record | 10.4% | 10.6% | 18.0% | 25.2% |
+| SPF broken | 0.0% | 4.5% | 4.6% | 5.5% |
+| MTA-STS enforced | 6.0% | 2.3% | 1.9% | 1.2% |
+| BIMI published | 26.9% | 23.5% | 11.8% | 6.0% |
 
-The top 100 look worse than they are on "fully protected", because their DKIM is harder to find (see below). On DMARC, the part that actually stops fake mail, they lead clearly.
+The top 100 look a little worse than the next 900 on "fully protected" only because their DKIM is harder to find (see below). On DMARC, the part that actually stops fake mail, the top of the list leads clearly, and protection falls steadily from there.
+
+### Encryption and branding
+
+These four don't decide whether a fake email gets through, so MailGuard doesn't score them, but they show how far a domain has gone beyond the basics.
+
+| | Mail domains | Top 100 |
+|---|---|---|
+| **MTA-STS** published (asks senders to use encrypted delivery) | 2.8% | 11.9% |
+| MTA-STS enforced (`mode=enforce`) | 1.3% | 6.0% |
+| **TLS-RPT** (asks for reports when encrypted delivery fails) | 3.4% | 14.9% |
+| **DNSSEC** signed and validating (DNS answers can't be forged) | 9.7% | 6.0% |
+| **BIMI** published (brand logo in the inbox) | 6.7% | 26.9% |
+| BIMI with a mark-certificate link | 3.9% | 17.9% |
+
+- **MTA-STS is mostly switched on half-way.** 771 mail domains run it in `testing` mode, which only reports problems, against about 950 that enforce it. Another 267 publish the DNS record, but their policy file can't be fetched or isn't valid, so senders treat MTA-STS as absent. Cloudflare is one of them.
+- **DNSSEC is the one place the biggest sites lag.** Large providers often run their own DNS, where signing is hard to retrofit.
+- **BIMI is a branding feature with a security entry fee.** Gmail and Apple Mail only show the logo when DMARC is enforced, which pushes brands to finish their DMARC rollout. The "mark certificate" figure counts domains that publish a certificate link; we didn't check that the certificates are valid.
 
 ### Grades
 
@@ -61,11 +83,11 @@ MailGuard grades each domain A–F from its SPF, DKIM, DMARC and MX results:
 
 | Grade | Mail domains |
 |---|---|
-| A | 34.8% |
-| B | 15.1% |
-| C | 5.0% |
-| D | 25.3% |
-| F | 19.4% |
+| A | 25.5% |
+| B | 13.8% |
+| C | 3.7% |
+| D | 30.6% |
+| F | 26.2% |
 
 ### Who sends their mail
 
@@ -73,37 +95,51 @@ This comes from the SPF includes and MX records of the mail domains. A domain ca
 
 | Sender | Mail domains |
 |---|---|
-| Google Workspace | 36.1% |
-| Microsoft 365 | 22.5% |
-| Amazon SES | 12.3% |
-| Zendesk | 10.5% |
-| Mailchimp | 8.7% |
-| SendGrid | 7.1% |
-| HubSpot | 4.5% |
-| Mailgun | 4.2% |
+| Google Workspace | 31.2% |
+| Microsoft 365 | 25.2% |
+| Amazon SES | 10.1% |
+| Mailchimp | 7.9% |
+| Zendesk | 6.9% |
+| SendGrid | 6.2% |
+| HubSpot | 4.4% |
+| Mailgun | 4.3% |
 
 ## Common mistakes we found
 
-- **SPF over 10 lookups.** SPF allows at most 10 DNS lookups. Each `include:` of another sender adds more, and 2.5% of mail domains went over. The fix is to drop senders that are no longer used, or replace an include with the sender's IP ranges.
-- **Includes that point nowhere.** 123 domains include a domain that has no SPF record, often a sender they stopped using. Under the standard, that breaks their whole SPF record.
-- **Two SPF records.** 58 domains publish two. The standard says that's an error, so neither one counts.
-- **Typos inside a provider's record.** Yandex's shared record `_spf-ipv4-x.yandex.ru` uses `ipv4:` where it should say `ip4:`. Every domain that includes it inherits the error. (MailGuard missed this at first; the cross-check below found it.)
-- **Glued-together records.** Some domains put another value in the same TXT record as SPF, such as a Google or Apple site-verification code, with no space before it. fanfiction.net's record ends in `-allgoogle-site-verification=…`. The record is then broken: the domain loses its `-all` and gets a PermError instead.
-- **Records that include themselves.** A few domains (rule34.gg, amarujala.com) include their own name in their SPF record. Evaluating that never ends, so it is a PermError.
-- **Government domains with no DMARC of their own.** Many inherit one from the level above. The US `.gov`, UK `gov.uk` and India `gov.in`/`nic.in` zones publish a DMARC record for every domain under them (RFC 9091). Those records say `sp=none`, though, so an existing domain such as ny.gov only gets monitoring, not blocking.
-- **Watching forever.** `p=none` is meant as a first step while you check your reports. 21.9% of mail domains are stuck there, and they get no protection from it.
-- **Typos in DMARC itself.** Two domains published `p=100` and `p=nonr`. Receivers ignore a policy they can't read.
-- **1024-bit DKIM keys.** 14.3% of verified keys are shorter than the 2048 bits now recommended.
+Counts are across all 99,630 answered domains.
+
+- **SPF over 10 lookups.** SPF allows at most 10 DNS lookups. Each `include:` of another sender adds more, and 2,018 domains went over. The fix is to drop senders that are no longer used, or replace an include with the sender's IP ranges.
+- **Includes that point nowhere.** 921 domains include a domain that has no SPF record, often a sender they stopped using. Under the standard, that breaks their whole SPF record.
+- **Two SPF records.** 801 domains publish two. The standard says that's an error, so neither one counts.
+- **Broken records inside an include.** 186 domains include a record that is itself invalid. Yandex's shared record `_spf-ipv4-x.yandex.ru` uses `ipv4:` where it should say `ip4:`, and every domain that includes it inherits the error. Some domains even include their own name (rule34.gg, amarujala.com), which never ends and is also a PermError.
+- **Glued-together records.** 247 SPF records contain a term that isn't valid SPF. A common cause is another value pasted into the same TXT record with no space, such as a site-verification code: fanfiction.net's record ends in `-allgoogle-site-verification=…`. The domain loses its `-all` and gets a PermError instead.
+- **Bad IP ranges.** 93 records have an empty or malformed `ip4:`/`ip6:` value.
+- **Watching forever.** `p=none` is meant as a first step while you read your reports. 28.3% of mail domains are stuck there, and it stops nothing.
+- **Two DMARC records.** 307 domains publish two, so receivers apply neither.
+- **Typos in DMARC itself.** 18 domains publish a policy no receiver can read, including `quarentine`, `quarantaine`, `rnone`, `p=100` and `nonr`. A policy that can't be read is ignored.
+- **Government domains with no DMARC of their own.** Many inherit one from the level above. The US `.gov`, UK `gov.uk` and India `gov.in`/`nic.in` zones publish a DMARC record for every domain under them (RFC 9091). Those records say `sp=none`, so an existing domain such as ny.gov only gets monitoring, not blocking. (This scan counted those domains as "no DMARC"; MailGuard has since been updated to show the inherited policy. It affects 42 mail domains, too few to change any figure above.)
+- **1024-bit DKIM keys.** 14.9% of verified keys are shorter than the 2048 bits now recommended.
+
+## Top 10,000 vs top 100,000
+
+The first version of this report covered the top 10,000 only (scanned 15–16 October, before the SPF fixes described below). Widening to 100,000 makes every number worse, because the extra 90,000 domains are less protected:
+
+| Mail domains | Top 10,000 | Top 100,000 |
+|---|---|---|
+| Can be impersonated | 41.5% | 54.7% |
+| Fully protected | 43.2% | 34.0% |
+| No DMARC record | 17.8% | 24.4% |
+| SPF broken | 4.9% | 5.4% |
 
 ## How far to trust these numbers
 
-**DKIM is undercounted.** DKIM keys live under names (called selectors) that each domain chooses, and DNS can't list them. MailGuard guesses the common selectors and the ones each mail provider uses. For a further 16.9% of mail domains we could see that DKIM keys exist but couldn't guess their names. Senders such as Amazon SES and Mimecast use random names. So "DKIM verified" (66.5%) is a lower bound. Counting those domains, about 83% of mail domains publish DKIM keys.
+**DKIM is undercounted.** DKIM keys live under names (called selectors) that each domain chooses, and DNS can't list them. MailGuard guesses the common selectors and the ones each mail provider uses. For a further 18.9% of mail domains we could see that DKIM keys exist but couldn't guess their names. Senders such as Amazon SES and Mimecast use random names. So "DKIM verified" (63.4%) is a lower bound. Counting those domains, about 82% of mail domains publish DKIM keys.
 
-**Broken SPF is slightly undercounted.** The 10,000 scan ran before four fixes that came out of the cross-check below. On a sample of 400 domains the scan called valid, the fixed MailGuard finds 1 broken, so the true "SPF broken" figure is about a quarter of a percentage point higher. The 1 million scan uses the fixed version. A few DNS lookups also failed during the scan. A failed lookup is a temporary error, not a broken record, so MailGuard doesn't count it as broken.
+**SPF.** The 100,000 scan used the fixed SPF checks from the cross-check below. The top-10,000 figures in the comparison table above came from the earlier version, which a 400-domain sample suggests undercounts broken SPF by about a quarter of a percentage point.
 
 ### Cross-check against an independent tool
 
-We compared MailGuard's result for every one of the 9,981 answered domains with checkdmarc, a widely used open-source checker. For DKIM, which checkdmarc doesn't check, we compared with a direct probe of the domain's `_domainkey` name instead. Whenever the two disagreed, MailGuard re-scanned the domain live, so a DNS failure on scan day isn't counted as a disagreement.
+We compared MailGuard's result for every one of the 9,981 answered domains in the top 10,000 with checkdmarc, a widely used open-source checker. For DKIM, which checkdmarc doesn't check, we compared with a direct probe of the domain's `_domainkey` name instead. Whenever the two disagreed, MailGuard re-scanned the domain live, so a DNS failure on scan day isn't counted as a disagreement.
 
 | Fact | Agree on scan day | Agree after re-check |
 |---|---|---|
@@ -140,12 +176,18 @@ A domain can appear in more than one row. The "about" figures are rounded becaus
 ## Reproduce it
 
 ```bash
-venv/bin/python scripts/bulk_scan.py data/top-10k.csv data/scan-10k.jsonl
+DNS_RESOLVERS=127.0.0.2 DNSSEC_VALIDATORS=127.0.0.2 DNS_MAX_INFLIGHT=16 venv/bin/python scripts/bulk_scan.py data/tranco/top-1m.csv data/scan-100k.jsonl --limit 100000 --workers 12
 ```
 
 ```bash
-venv/bin/python scripts/scan_stats.py data/scan-10k.jsonl data/top-10k.csv
+DNS_RESOLVERS=127.0.0.2 DNSSEC_VALIDATORS=127.0.0.2 venv/bin/python scripts/bulk_scan.py data/tranco/top-1m.csv data/scan-100k.jsonl --limit 100000 --workers 4 --retry-failed
 ```
+
+```bash
+venv/bin/python scripts/scan_stats.py data/scan-100k.jsonl data/tranco/top-1m.csv
+```
+
+The first command expects a local recursive resolver (unbound) at 127.0.0.2; see `scripts/bulk_scan.py`.
 
 ```bash
 venv/bin/python scripts/compare_sample.py data/scan-10k.jsonl data/compare-all.json --n 10000 --recheck

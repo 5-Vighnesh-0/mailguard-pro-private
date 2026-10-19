@@ -82,10 +82,12 @@ def main(scan, ranks_csv):
     print(table({"All answered": ok, "Mail domains": mail}))
 
     print("\n## Mail domains by popularity (Tranco rank)\n")
-    tiers = {"Top 100": [], "101–1,000": [], "1,001–10,000": []}
+    bounds = [(100, "Top 100"), (1000, "101–1,000"), (10_000, "1,001–10,000"), (100_000, "10,001–100,000"), (10**6, "100,001–1,000,000")]
+    tiers = {}
     for r in mail:
         n = rank.get(r["domain"], 10**9)
-        tiers["Top 100" if n <= 100 else "101–1,000" if n <= 1000 else "1,001–10,000"].append(r)
+        tiers.setdefault(next((name for top, name in bounds if n <= top), "Unranked"), []).append(r)
+    tiers = {name: tiers[name] for _, name in bounds + [(0, "Unranked")] if name in tiers}  # keep rank order
     print(table(tiers))
 
     print("\n## Grades\n\n| Grade | All answered | Mail domains |\n|---|---|---|")
