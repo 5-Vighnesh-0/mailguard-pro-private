@@ -158,8 +158,10 @@ function Nav() {
   return (
     <>
       <header
-        className={`sticky top-0 z-50 print:hidden transition-[background-color,border-color,backdrop-filter] duration-300 ${
-          scrolled || menuOpen ? "border-b border-white/[0.06] bg-void/70 backdrop-blur-xl" : "border-b border-transparent"
+        // Nearly opaque instead of backdrop-blur: a blur re-renders whatever moves under the bar every
+        // frame (the Home story's photos and beams), which made scrolling lag; at 90% dark it looks the same
+        className={`sticky top-0 z-50 print:hidden transition-[background-color,border-color] duration-300 ${
+          scrolled || menuOpen ? "border-b border-white/[0.06] bg-void/90" : "border-b border-transparent"
         }`}
       >
         <div

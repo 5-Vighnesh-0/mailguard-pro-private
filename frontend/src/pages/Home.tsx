@@ -23,7 +23,10 @@ import { usePageTitle } from "../lib/usePageTitle";
 
 const H2 = "font-display text-[clamp(1.5rem,1rem+1.6vw,2.6rem)] font-bold leading-[1.02] tracking-[-0.025em] text-white text-balance";
 const BODY = "text-[13.5px] leading-relaxed text-ink-muted lg:text-[15px]";
-const PANEL = "glass-overlay rounded-3xl p-5 lg:p-7";
+// The story's panels sit over photos and beams that move every frame, where a backdrop blur
+// re-renders on every frame and made scrolling lag; a near-opaque panel looks the same and costs nothing
+const STORY_GLASS = "glass-overlay bg-[rgb(15_15_22/0.92)] [backdrop-filter:none] [-webkit-backdrop-filter:none]";
+const PANEL = `${STORY_GLASS} rounded-3xl p-5 lg:p-7`;
 const PHONE_Q = "(max-width: 1023px)";
 
 /* The passport's path through the story: x/y are % of the stage, s its scale (sized large so its pages are readable). */
@@ -211,7 +214,7 @@ function DnsNode({ c, dns, domain, big }: { c: MotionValue<number>; dns: Pt; dom
   const asks = [`TXT ${domain}`, `TXT _dmarc.${domain}`, `TXT <selector>._domainkey`, `MX ${domain}`];
   return (
     <motion.div className="absolute left-0 top-0" style={{ x: dns[0], y: dns[1], opacity: o }}>
-      <div className={`glass-overlay -translate-x-1/2 rounded-2xl px-4 py-3 ${big ? "translate-y-[45%]" : "translate-y-[-128%]"}`} style={{ scale: big ? 2.2 : 1, transformOrigin: big ? "50% 0%" : "50% 100%" }}>
+      <div className={`${STORY_GLASS} -translate-x-1/2 rounded-2xl px-4 py-3 ${big ? "translate-y-[45%]" : "translate-y-[-128%]"}`} style={{ scale: big ? 2.2 : 1, transformOrigin: big ? "50% 0%" : "50% 100%" }}>
         <div className="flex items-center gap-2">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet/25"><Server className="h-4 w-4 text-violet-soft" /></span>
           <span className="font-display text-[15px] font-semibold text-white">DNS</span>
