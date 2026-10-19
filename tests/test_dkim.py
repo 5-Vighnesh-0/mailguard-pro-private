@@ -65,3 +65,19 @@ def test_random_selector_sender_is_explained_next_to_revoked_keys(monkeypatch):
     r = dkim_analyzer.analyze_dkim("example.com")
     issue = next(i for i in r["issues"] if i["type"] == "only_revoked_dkim")
     assert "Amazon SES" in issue["description"] and r["analysis"]["providers"] == ["Amazon SES"]
+
+
+def test_cloudflare_email_routing_and_resend_keys_are_found(monkeypatch):
+    # mailguardpro.site itself: Cloudflare Email Routing receives, Resend sends (from send.<domain>)
+    key = f"v=DKIM1; k=rsa; p={K2048}"
+    monkeypatch.setattr(dkim_analyzer, "safe_dns_query", fake_dns(
+        spf="v=spf1 include:_spf.mx.cloudflare.net ~all", mx="17 route1.mx.cloudflare.net.", keys={"cf2024-1": key, "resend": key}))
+    r = dkim_analyzer.analyze_dkim("example.com")
+    assert r["analysis"]["providers"] == ["Cloudflare Email Routing"] and "cf2024-1" in r["analysis"]["selectors_found"]
+
+
+def test_resend_key_is_found_without_a_provider_hint(monkeypatch):
+    # Resend's SPF lives on send.<domain>, so nothing at the domain names it; the selector is probed anyway
+    monkeypatch.setattr(dkim_analyzer, "safe_dns_query", fake_dns(spf="v=spf1 -all", keys={"resend": f"v=DKIM1; k=rsa; p={K2048}"}))
+    r = dkim_analyzer.analyze_dkim("example.com")
+    assert r["exists"] and r["analysis"]["selectors_found"] == ["resend"]

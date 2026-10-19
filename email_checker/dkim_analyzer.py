@@ -26,6 +26,7 @@ KNOWN_PROVIDER_SELECTORS = [
     "protonmail", "protonmail2", "protonmail3",
     "zendesk1", "zendesk2", "zoho", "zmail",
     "mxvault", "sendinblue", "mail", "email",
+    "resend",  # Resend: its SPF sits on send.<domain>, so the domain's own SPF never names it
 ]
 
 # Common selectors used by major providers
@@ -71,6 +72,7 @@ PROVIDERS = [
     ("Fastmail", ("messagingengine.com",), ["fm1", "fm2", "fm3"]),
     ("Proton", ("protonmail.ch",), ["protonmail", "protonmail2", "protonmail3"]),
     ("Yahoo", ("yahoodns.net", "_spf.mail.yahoo.com"), ["s1024", "s2048"]),
+    ("Cloudflare Email Routing", ("_spf.mx.cloudflare.net", "mx.cloudflare.net"), ["cf2024-1"]),
     ("Amazon SES", ("amazonses.com",), None),
     ("Postmark", ("mtasv.net",), None),
     ("Mimecast", ("mimecast.com",), None),
