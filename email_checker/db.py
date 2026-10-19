@@ -162,6 +162,49 @@ Table(
     Index("result_feedback_at", "created_at"),
 )
 
+# Hosted DMARC reports (report_store.py). Each inbox has its own reporting address, so only someone
+# who can edit the domain's DMARC record can send reports into it: that is the proof of ownership.
+Table(
+    "report_inboxes", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("domain", Text, nullable=False),
+    Column("email", Text, nullable=False),  # where the private dashboard link goes
+    Column("token_hash", Text, nullable=False, unique=True),  # the dashboard link's token, hashed
+    Column("tag", Text, nullable=False, unique=True),  # local part of its reporting address
+    Column("confirmed", Integer, nullable=False, server_default="0"),
+    Column("created_at", BigInteger, nullable=False),
+)
+
+Table(
+    "dmarc_reports", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("inbox_id", Integer, ForeignKey("report_inboxes.id", ondelete="CASCADE"), nullable=False),
+    Column("org_name", Text, nullable=False),  # the receiver that sent it: google.com, Outlook.com ...
+    Column("report_id", Text, nullable=False),
+    Column("begin_at", BigInteger, nullable=False),
+    Column("end_at", BigInteger, nullable=False),
+    Column("policy", Text),  # p= the receiver saw
+    Column("total", Integer, nullable=False),
+    Column("passed", Integer, nullable=False),
+    Column("received_at", BigInteger, nullable=False),
+    UniqueConstraint("inbox_id", "org_name", "report_id", name="dmarc_reports_once"),  # resends are ignored
+    Index("dmarc_reports_inbox_end", "inbox_id", "end_at"),
+)
+
+Table(
+    "dmarc_report_sources", metadata,  # one row per sending IP in a report
+    Column("id", Integer, primary_key=True),
+    Column("report_id", Integer, ForeignKey("dmarc_reports.id", ondelete="CASCADE"), nullable=False),
+    Column("source_ip", Text, nullable=False),
+    Column("count", Integer, nullable=False),
+    Column("dmarc_pass", Integer, nullable=False),
+    Column("spf_aligned_pass", Integer, nullable=False),
+    Column("dkim_aligned_pass", Integer, nullable=False),
+    Column("classification", Text, nullable=False),  # pass | misaligned | unauthenticated
+    Column("detail", Text, nullable=False),  # JSON: header_from, envelope_from, auth_results
+    Index("dmarc_report_sources_report", "report_id"),
+)
+
 Table(
     "mail_log", metadata,  # every outbound email, for per-recipient and daily budgets (audit M2)
     Column("id", Integer, primary_key=True),
