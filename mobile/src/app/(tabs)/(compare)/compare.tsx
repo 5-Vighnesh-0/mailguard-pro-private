@@ -92,7 +92,7 @@ function CompareSignedIn() {
             scrollEventThrottle={16}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: !isWeb })}
           >
-            <StageHero image={STAGE.compare} word="Compare" scrollY={scrollY} focusY={0.32} eyebrow="Vendor risk · Side by side" lead="Put vendors, competitors or your own brands side by side, check by check." />
+            <StageHero image={STAGE.compare} word="Compare" scrollY={scrollY} focusY={0.1} eyebrow="Vendor risk · Side by side" lead="Put vendors, competitors or your own brands side by side, check by check." />
 
             <View style={[s.inputRow, inputError && { borderColor: color.fail }]}>
               <Icon ios="plus.circle" material="add_circle" size={18} color={color.inkDim} />

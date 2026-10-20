@@ -41,7 +41,7 @@ export default function History() {
               image={STAGE.history}
               word="History"
               scrollY={scrollY}
-              focusY={0.32}
+              focusY={0.08}
               eyebrow={list?.length ? `${list.length} domain${list.length === 1 ? "" : "s"} on record` : "Watching public DNS"}
               lead={user ? "Your scans from every device. Tap one for a fresh report." : "Domains you’ve scanned on this device. Tap one for a fresh report."}
             />
