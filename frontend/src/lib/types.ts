@@ -206,6 +206,8 @@ export interface ScanReport {
   rollout_plan: RolloutPhase[];
   severity_counts: Record<Severity, number>;
   generated_records: GeneratedRecord[];
+  /** Who hosts the zone's DNS (from its nameservers); absent in reports cached before it existed */
+  dns_host?: { zone: string; nameservers: string[]; host: { id: string; name: string; dns_url: string } | null };
   resolver: ResolverInfo;
   dkim_selectors: string[];
 }

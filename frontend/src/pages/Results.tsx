@@ -1524,7 +1524,7 @@ export default function Results() {
               return (
                 <SectionItem key={id} id="records" onMove={move}>
                   <Tilt max={2}>
-                    <SuggestedRecords records={data.generated_records ?? []} domain={data.domain} />
+                    <SuggestedRecords records={data.generated_records ?? []} domain={data.domain} dnsHost={data.dns_host} />
                   </Tilt>
                 </SectionItem>
               );

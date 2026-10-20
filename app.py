@@ -53,7 +53,7 @@ from email_checker.domain_limiter import domain_limiter
 from email_checker.domains import registrable_domain
 from email_checker.errors import DNSLookupError, DomainValidationError
 from email_checker.generator import generate_records
-from email_checker import accounts, history, logos, monitor, oauth, turnstile, usage
+from email_checker import accounts, dns_host, history, logos, monitor, oauth, turnstile, usage
 from email_checker import metrics
 from email_checker.mx_analyzer import analyze_mx
 # Rate limiting
@@ -373,6 +373,7 @@ def _assess(domain: str, selectors: list = None) -> dict:
         raise DNSLookupError(f"DNS lookups for {domain} didn't answer. Please try again in a minute.")
 
     report = build_report(domain, results, analysis_time)
+    report["dns_host"] = dns_host.detect(domain)  # where the fixes get published: provider-specific steps
     try:
         history.record(report)
     except Exception as e:  # history is a nice-to-have; never fail the scan over it

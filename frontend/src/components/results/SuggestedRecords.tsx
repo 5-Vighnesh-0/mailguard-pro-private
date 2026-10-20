@@ -1,7 +1,9 @@
 import { motion } from "motion/react";
-import { Sparkles } from "lucide-react";
+import { CheckCircle2, ExternalLink, Loader2, MapPin, RefreshCw, Sparkles, XCircle } from "lucide-react";
 import { useState } from "react";
-import type { GeneratedRecord } from "../../lib/types";
+import { guideFor, nameFieldValue } from "../../data/dnsHosts";
+import { api, ApiError } from "../../lib/api";
+import type { GeneratedRecord, ScanReport } from "../../lib/types";
 import { Badge, Card, CopyButton, Reveal, SplitReveal, pillSpring } from "../ui";
 
 /** How the record looks in a BIND zone file (long TXT split into quoted strings). */
@@ -10,9 +12,81 @@ function zoneLine(r: GeneratedRecord, domain: string) {
   return `${host} 3600 IN TXT ${r.strings.map((s) => `"${s.replace(/"/g, '\\"')}"`).join(" ")}`;
 }
 
-export default function SuggestedRecords({ records, domain }: { records: GeneratedRecord[]; domain: string }) {
+/** Providers reformat TXT values (spacing, case, a trailing ;), so compare a canonical form */
+const canon = (v: string) => v.replace(/^"|"$/g, "").replace(/\s+/g, "").replace(/;$/, "").toLowerCase();
+
+/** "Fixed ✓": ask the domain's own DNS server whether the suggested record is now published */
+function CheckLive({ record, domain }: { record: GeneratedRecord; domain: string }) {
+  const [state, setState] = useState<{ busy: boolean; live?: boolean; seenBy?: number; of?: number; current?: string; error?: string }>({ busy: false });
+  if (record.id !== "spf" && record.id !== "dmarc") return null;
+  // An inherited DMARC record lives at the policy domain, not the scanned one
+  const target = record.id === "dmarc" ? record.host.replace(/^_dmarc\./, "") : domain;
+  const check = async () => {
+    setState({ busy: true });
+    try {
+      const r = await api.propagation(target, record.id);
+      const want = canon(record.value);
+      const live = r.authoritative.answers.some((a) => canon(a) === want);
+      const seen = r.resolvers.filter((x) => x.answers.some((a) => canon(a) === want)).length;
+      setState({ busy: false, live, seenBy: seen, of: r.resolvers.length, current: r.authoritative.answers[0] });
+    } catch (e) {
+      setState({ busy: false, error: e instanceof ApiError ? e.message : "Check failed. Try again in a moment." });
+    }
+  };
+  return (
+    <div className="mt-3 border-t border-white/[0.06] pt-3">
+      <button type="button" onClick={check} disabled={state.busy} className="btn btn-secondary h-8 px-3 text-[12px]">
+        {state.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Check if it's live
+      </button>
+      <p role="status" className="mt-2 text-[12.5px] leading-relaxed">
+        {state.error && <span className="text-fail-ink">{state.error}</span>}
+        {state.live === true && (
+          <span className="flex items-start gap-1.5 text-pass">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> Fixed: your DNS server publishes it. {state.seenBy} of {state.of} public resolvers see it already; the rest update within the record's TTL. Rescan to update your score.
+          </span>
+        )}
+        {state.live === false && (
+          <span className="flex items-start gap-1.5 text-ink-muted">
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-warn-ink" />
+            <span>Not live yet. {state.current ? <>Your DNS server still answers <code className="break-all font-mono text-[11.5px]">{state.current.length > 120 ? `${state.current.slice(0, 120)}…` : state.current}</code>.</> : "Your DNS server has no such record yet."} Some hosts take a few minutes; check again.</span>
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** "Your DNS is at Cloudflare": the host's own steps for publishing, and a link to its DNS page */
+function HostGuide({ dnsHost }: { dnsHost: NonNullable<ScanReport["dns_host"]> }) {
+  const host = dnsHost.host;
+  const guide = guideFor(host?.id);
+  return (
+    <Card className="mb-4 rounded-2xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-[14px] text-white">
+          <MapPin className="h-4 w-4 text-violet-soft" />
+          {host ? <>DNS for <span className="font-mono">{dnsHost.zone}</span> is hosted at <strong>{host.name}</strong></> : <>Where to publish these records</>}
+        </p>
+        {host && (
+          <a href={host.dns_url} target="_blank" rel="noreferrer" className="btn btn-secondary h-9 px-3 text-[12.5px]">
+            Open {host.name} <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        )}
+      </div>
+      <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-relaxed text-ink-muted marker:text-ink-dim">
+        {guide.steps.map((s) => <li key={s}>{s}</li>)}
+      </ol>
+      {!host && dnsHost.nameservers.length > 0 && (
+        <p className="mt-3 break-all font-mono text-[11.5px] text-ink-dim">Nameservers: {dnsHost.nameservers.join(", ")}</p>
+      )}
+    </Card>
+  );
+}
+
+export default function SuggestedRecords({ records, domain, dnsHost }: { records: GeneratedRecord[]; domain: string; dnsHost?: ScanReport["dns_host"] }) {
   const [format, setFormat] = useState<"value" | "zone">("value");
   if (!records.length) return null;
+  const guide = guideFor(dnsHost?.host?.id);
 
   return (
     <section className="mt-14">
@@ -43,6 +117,8 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
         </div>
       </Reveal>
 
+      {dnsHost && <HostGuide dnsHost={dnsHost} />}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {records.map((r, i) => {
           const text = format === "value" ? r.value : zoneLine(r, domain);
@@ -62,6 +138,12 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
                   <span className="label-tech text-ink-dim">{r.type} host</span>
                   <code className="min-w-0 break-all font-mono text-sky-soft">{r.host}</code>
                 </div>
+                {dnsHost && (
+                  <div className="mt-1.5 flex items-center gap-2 text-[12px]">
+                    <span className="label-tech text-ink-dim">{guide.nameField} box</span>
+                    <code className="min-w-0 break-all font-mono text-white">{nameFieldValue(r.host, domain, dnsHost.zone, guide)}</code>
+                  </div>
+                )}
                 <div className="relative mt-3">
                   <pre className="code-shell scrollbar-thin max-h-56 overflow-auto whitespace-pre-wrap break-all p-3 pr-10 font-mono text-[12px] leading-5 text-pass" data-lenis-prevent>
                     {text}
@@ -82,6 +164,7 @@ export default function SuggestedRecords({ records, domain }: { records: Generat
                     </li>
                   ))}
                 </ul>
+                <CheckLive record={r} domain={domain} />
               </Card>
             </Reveal>
           );
