@@ -5,12 +5,23 @@ import { ErrorBoundary as RouterErrorBoundary, Stack, type ErrorBoundaryProps } 
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { Walkthrough } from "../components/Walkthrough";
 import { restoreSession } from "../lib/account";
 import { listenForErrors, reportError } from "../lib/reportError";
 import { loadWalkthrough, useWalkthrough } from "../lib/onboarding";
 import { color } from "../lib/theme";
+
+// Dev-only, web-only noise from libraries (Reanimated, Gesture Handler, Screens, Expo Router) passing the
+// native-only collapsable={false} to HTML elements. Harmless; dropped so real errors stay visible.
+// (LogBox.ignoreLogs is a no-op on web, where Expo's overlay shows console.error directly.)
+if (__DEV__ && Platform.OS === "web") {
+  const error = console.error;
+  console.error = (...args: unknown[]) => {
+    if (typeof args[0] === "string" && args[0].includes("non-boolean attribute") && args.includes("collapsable")) return;
+    error(...args);
+  };
+}
 
 // Keep the splash up until the data font is ready, so records never flash in a fallback face
 SplashScreen.preventAutoHideAsync().catch(() => {});

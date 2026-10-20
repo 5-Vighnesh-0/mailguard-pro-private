@@ -16,7 +16,9 @@ export const ShareCard = forwardRef<View, { report: ScanReport }>(function Share
   const out = forgeryOutcome(report);
   const gaps = pointsToGain(report).length;
   return (
-    <View ref={ref} collapsable={false} style={s.card}>
+    // collapsable={false} keeps Android from flattening the view before view-shot captures it; web would
+    // print it as an HTML attribute (React warns), so leave it out there
+    <View ref={ref} collapsable={isWeb ? undefined : false} style={s.card}>
       <View pointerEvents="none" style={[s.glow, gradient(`radial-gradient(circle 190px at 50% 50%, rgba(${LIGHT[out.tone]},0.38) 0%, rgba(${LIGHT[out.tone]},0.10) 55%, rgba(${LIGHT[out.tone]},0) 100%)`)]} />
       <Text style={s.brand}>MailGuard</Text>
       <Image source={SHIELD} style={s.shield} resizeMode="contain" />
