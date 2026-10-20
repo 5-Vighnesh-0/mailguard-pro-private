@@ -1,6 +1,7 @@
 name: Monitor watched domains
 
-# Re-checks every watched domain and emails owners about changes. Render's free plan
+# Re-checks every watched domain and emails owners about changes, and sends report inboxes
+# their weekly DMARC summary. Render's free plan
 # has no cron jobs, so this runs on GitHub Actions against the same Neon database.
 # Needs repository secrets: DATABASE_URL, PUBLIC_BASE_URL, RESEND_API_KEY, SMTP_FROM
 # (Settings -> Secrets and variables -> Actions).
@@ -41,3 +42,13 @@ jobs:
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           DNS_RESOLVERS: system
         run: flask --app wsgi monitor-run
+
+      - name: Weekly DMARC summaries for report inboxes
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}
+          MAIL_BACKEND: resend
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          DNS_RESOLVERS: system
+        run: flask --app wsgi report-digest  # once per inbox per ISO week, so the first run each Monday sends

@@ -194,6 +194,9 @@ def receive_email(recipient: str, raw: bytes) -> dict:
             r = store_report(inbox, data, name)
             stored += r["stored"]
             duplicates += r["duplicate"]
+            if r["stored"]:
+                from email_checker.report_alerts import after_report  # imported here: report_alerts imports this module
+                after_report(inbox, r["summary"])
         except ReportError:
             rejected += 1  # not a report, or about another domain: drop it, the sender can't fix it anyway
     return {"inbox": True, "stored": stored, "duplicates": duplicates, "rejected": rejected}

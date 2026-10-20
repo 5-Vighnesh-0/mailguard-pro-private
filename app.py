@@ -870,6 +870,9 @@ def api_report_inbox_upload(token):
         saved = report_store.store_report(inbox, upload.read(), upload.filename)
     except ReportError as e:
         return _json_error(str(e), 400)
+    if saved["stored"]:
+        from email_checker.report_alerts import after_report
+        after_report(inbox, saved["summary"])
     return jsonify({"stored": saved["stored"], "duplicate": saved["duplicate"]}), 201 if saved["stored"] else 200
 
 
@@ -1195,6 +1198,14 @@ def ready():
         checks["open_files"] = "ok" if fds[0] < 0.8 * fds[1] else f"fail: {fds[0]}/{fds[1]} in use"
     ok = all(v == "ok" for v in checks.values())
     return jsonify({"status": "ready" if ok else "degraded", "checks": checks}), 200 if ok else 503
+
+
+@app.cli.command("report-digest")
+def report_digest_command():
+    """Weekly DMARC summary email for every report inbox with reports this week. Run from cron."""
+    from email_checker.report_alerts import weekly_digests
+    sent = weekly_digests()
+    print(f"{len(sent)} weekly digest(s) sent")
 
 
 @app.cli.command("monitor-backup")

@@ -192,6 +192,14 @@ Table(
 )
 
 Table(
+    "inbox_notices", metadata,  # what a report inbox's owner was already emailed about (report_alerts.py)
+    Column("inbox_id", Integer, ForeignKey("report_inboxes.id", ondelete="CASCADE"), primary_key=True),
+    Column("kind", Text, primary_key=True),  # sender (a new failing source) | digest (the weekly summary)
+    Column("key", Text, primary_key=True),  # the source IP, or the ISO week like 2026-W43
+    Column("at", BigInteger, nullable=False),
+)
+
+Table(
     "dmarc_report_sources", metadata,  # one row per sending IP in a report
     Column("id", Integer, primary_key=True),
     Column("report_id", Integer, ForeignKey("dmarc_reports.id", ondelete="CASCADE"), nullable=False),
