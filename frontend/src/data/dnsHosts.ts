@@ -1,3 +1,4 @@
+// Copied to mobile/src/lib/dnsHosts.ts for the app: keep the two in step.
 /**
  * Where to click to publish a record, per DNS host (detected server-side from the zone's nameservers,
  * email_checker/dns_host.py). Steps are written for adding one TXT record; the record card supplies

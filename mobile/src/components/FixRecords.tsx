@@ -2,11 +2,13 @@ import * as Clipboard from "expo-clipboard";
 import { track } from "../lib/usage";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Share, StyleSheet, Text, View } from "react-native";
+import { Linking, Share, StyleSheet, Text, View } from "react-native";
+import { api, ApiError } from "../lib/api";
+import { guideFor, nameFieldValue } from "../lib/dnsHosts";
 import { color, font, isWeb, radius } from "../lib/theme";
 import type { GeneratedRecord, Recommendation, ScanReport } from "../lib/types";
 import { Icon } from "./Icon";
-import { PrimaryButton, Tap } from "./ui";
+import { PrimaryButton, SecondaryButton, Tap } from "./ui";
 
 /** Everything a developer needs, as one message they can paste from. */
 function handoffText(report: ScanReport) {
@@ -82,9 +84,69 @@ function Row({ label, value, first }: { label: string; value: string; first?: bo
   );
 }
 
-function RecordCard({ record }: { record: GeneratedRecord }) {
+type DnsHost = ScanReport["dns_host"];
+
+/** Providers reformat TXT values (spacing, case, a trailing ;), so compare a canonical form */
+const canon = (v: string) => v.replace(/^"|"$/g, "").replace(/\s+/g, "").replace(/;$/, "").toLowerCase();
+
+/** "Fixed ✓": ask the domain's own DNS server whether the suggested record is now published */
+function CheckLive({ record, domain }: { record: GeneratedRecord; domain: string }) {
+  const [state, setState] = useState<{ busy: boolean; text?: string; ok?: boolean }>({ busy: false });
+  if (record.id !== "spf" && record.id !== "dmarc") return null;
+  const target = record.id === "dmarc" ? record.host.replace(/^_dmarc\./, "") : domain;
+  const check = async () => {
+    setState({ busy: true });
+    try {
+      const r = await api.propagation(target, record.id);
+      const want = canon(record.value);
+      const live = r.authoritative.answers.some((a) => canon(a) === want);
+      const seen = r.resolvers.filter((x) => x.answers.some((a) => canon(a) === want)).length;
+      const now = r.authoritative.answers[0];
+      setState({
+        busy: false,
+        ok: live,
+        text: live
+          ? `Fixed: your DNS server publishes it. ${seen} of ${r.resolvers.length} public resolvers see it already. Rescan to update your score.`
+          : `Not live yet. ${now ? `Your DNS server still answers: ${now.length > 110 ? `${now.slice(0, 110)}…` : now}` : "Your DNS server has no such record yet."} Some hosts take a few minutes.`,
+      });
+    } catch (e) {
+      setState({ busy: false, ok: false, text: e instanceof ApiError ? e.message : "Check failed. Try again in a moment." });
+    }
+  };
+  return (
+    <View style={{ marginTop: 10 }}>
+      <SecondaryButton label={state.busy ? "Checking…" : "Check if it's live"} onPress={state.busy ? () => {} : check} />
+      {!!state.text && (
+        <Text accessibilityLiveRegion="polite" style={[s.noteText, { marginTop: 8, color: state.ok ? color.pass : color.inkMuted }]}>
+          {state.text}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** "Your DNS is at Cloudflare": the host's own steps and a link to its DNS page */
+function HostGuide({ dnsHost }: { dnsHost: NonNullable<DnsHost> }) {
+  const host = dnsHost.host;
+  const guide = guideFor(host?.id);
+  return (
+    <View style={s.card}>
+      <Text style={s.title}>{host ? `Your DNS is at ${host.name}` : "Where to publish these"}</Text>
+      {guide.steps.map((step, i) => (
+        <View key={i} style={[s.note, { marginTop: 8 }]}>
+          <Text style={[s.noteText, { flex: 0, width: 16, color: color.inkDim }]}>{i + 1}.</Text>
+          <Text style={s.noteText}>{step}</Text>
+        </View>
+      ))}
+      {host && <SecondaryButton label={`Open ${host.name}`} onPress={() => Linking.openURL(host.dns_url).catch(() => {})} style={{ marginTop: 12 }} />}
+    </View>
+  );
+}
+
+function RecordCard({ record, domain, dnsHost }: { record: GeneratedRecord; domain: string; dnsHost: DnsHost }) {
   const r = record;
   const isNew = r.status === "new";
+  const guide = guideFor(dnsHost?.host?.id);
   return (
     <View style={s.card}>
       <View style={s.cardHead}>
@@ -95,6 +157,7 @@ function RecordCard({ record }: { record: GeneratedRecord }) {
       </View>
       <View style={s.rows}>
         <Row first label="Host" value={r.host} />
+        {dnsHost && <Row label={`${guide.nameField} box`} value={nameFieldValue(r.host, domain, dnsHost.zone, guide)} />}
         <Row label="TXT value" value={r.value} />
       </View>
       {!!r.current && (
@@ -109,6 +172,7 @@ function RecordCard({ record }: { record: GeneratedRecord }) {
           <Text style={s.noteText}>{n}</Text>
         </View>
       ))}
+      <CheckLive record={r} domain={domain} />
     </View>
   );
 }
@@ -120,8 +184,9 @@ export function FixRecords({ report }: { report: ScanReport }) {
   return (
     <View>
       <Text style={s.lead}>Paste these into your DNS provider, or send them to whoever manages it. Values are generated from your current records.</Text>
+      {records.length > 0 && report.dns_host && <HostGuide dnsHost={report.dns_host} />}
       {records.map((r) => (
-        <RecordCard key={r.id} record={r} />
+        <RecordCard key={r.id} record={r} domain={report.domain} dnsHost={report.dns_host} />
       ))}
       {other.length > 0 && (
         <View style={s.card}>

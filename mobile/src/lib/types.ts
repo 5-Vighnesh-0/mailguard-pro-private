@@ -5,6 +5,7 @@ export type {
   ComponentKey,
   EmailVerdict,
   GeneratedRecord,
+  PropagationResult,
   Recommendation,
   ScanReport,
   Severity,

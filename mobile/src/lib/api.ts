@@ -1,4 +1,4 @@
-import type { EmailVerdict, HistoryPoint, ScanReport } from "./types";
+import type { EmailVerdict, HistoryPoint, PropagationResult, ScanReport } from "./types";
 
 // Set EXPO_PUBLIC_API_URL (mobile/.env) to the deployed backend, e.g.
 // https://mailguard.example.com. On an Android emulator the host machine is
@@ -60,6 +60,8 @@ type Session = { token: string; user: Account };
 const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
 export const api = {
+  propagation: (domain: string, record: string) =>
+    request<PropagationResult>(`/api/propagation?${new URLSearchParams({ domain, record })}`, {}, 20000),
   signUp: (email: string, password: string) => request<Session>("/api/auth/signup", { method: "POST", body: JSON.stringify({ email, password }) }),
   signIn: (email: string, password: string) => request<Session>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   providers: () => request<{ providers: string[] }>("/api/auth/providers", {}, 8000),
