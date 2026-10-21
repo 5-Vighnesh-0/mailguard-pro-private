@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
 async function mockApi(page: Page) {
-  await page.route("**/api/**", async (route) => {
+  // scans only: the page also posts usage counts, which carry no domain
+  await page.route("**/api/scan", async (route) => {
     const { domain } = route.request().postDataJSON();
     // third domain reuses the stripe scan under another name
     const body = domain === "third.com" ? fixture("scan-stripe.com.json").replaceAll("stripe.com", "third.com") : fixture(`scan-${domain}.json`);
