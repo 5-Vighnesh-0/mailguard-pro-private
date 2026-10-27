@@ -20,8 +20,8 @@
       "issue_types": [
         "softfail_all"
       ],
-      "cold_ms": 3253.3,
-      "warm_ms": 142.2
+      "cold_ms": 820.9,
+      "warm_ms": 2206.3
     },
     {
       "domain": "facebook.com",
@@ -45,8 +45,8 @@
         "single_mx",
         "unauthorized_external_rua"
       ],
-      "cold_ms": 301.9,
-      "warm_ms": 34.7
+      "cold_ms": 495.7,
+      "warm_ms": 139.4
     },
     {
       "domain": "youtube.com",
@@ -66,8 +66,8 @@
       "high": 0,
       "med": 0,
       "issue_types": [],
-      "cold_ms": 193.1,
-      "warm_ms": 170.1
+      "cold_ms": 680.0,
+      "warm_ms": 538.4
     },
     {
       "domain": "twitter.com",
@@ -89,8 +89,8 @@
       "issue_types": [
         "no_dkim_record"
       ],
-      "cold_ms": 1840.7,
-      "warm_ms": 83.3
+      "cold_ms": 728.3,
+      "warm_ms": 374.6
     },
     {
       "domain": "instagram.com",
@@ -113,8 +113,8 @@
         "unauthorized_external_rua",
         "weak_key"
       ],
-      "cold_ms": 752.1,
-      "warm_ms": 83.5
+      "cold_ms": 896.3,
+      "warm_ms": 375.6
     },
     {
       "domain": "linkedin.com",
@@ -126,7 +126,7 @@
       "dmarc_policy": "reject",
       "spf_lookups": 2,
       "spf_all": null,
-      "mx_count": 4,
+      "mx_count": 7,
       "blacklisted": 0,
       "presence_baseline": 3,
       "n_issues": 2,
@@ -137,8 +137,8 @@
         "softfail_all",
         "weak_key"
       ],
-      "cold_ms": 1052.6,
-      "warm_ms": 134.7
+      "cold_ms": 1032.9,
+      "warm_ms": 679.6
     },
     {
       "domain": "apple.com",
@@ -162,8 +162,8 @@
         "weak_key",
         "weak_policy"
       ],
-      "cold_ms": 594.3,
-      "warm_ms": 77.3
+      "cold_ms": 1271.6,
+      "warm_ms": 381.6
     },
     {
       "domain": "microsoft.com",
@@ -185,8 +185,8 @@
       "issue_types": [
         "weak_key"
       ],
-      "cold_ms": 807.1,
-      "warm_ms": 138.2
+      "cold_ms": 906.3,
+      "warm_ms": 511.6
     },
     {
       "domain": "amazon.com",
@@ -210,8 +210,8 @@
         "single_mx",
         "weak_policy"
       ],
-      "cold_ms": 388.7,
-      "warm_ms": 29.3
+      "cold_ms": 663.9,
+      "warm_ms": 234.0
     },
     {
       "domain": "netflix.com",
@@ -231,8 +231,8 @@
       "high": 0,
       "med": 0,
       "issue_types": [],
-      "cold_ms": 763.3,
-      "warm_ms": 76.2
+      "cold_ms": 824.7,
+      "warm_ms": 333.3
     },
     {
       "domain": "github.com",
@@ -255,8 +255,8 @@
         "softfail_all",
         "weak_policy"
       ],
-      "cold_ms": 586.2,
-      "warm_ms": 116.8
+      "cold_ms": 704.5,
+      "warm_ms": 1075.8
     },
     {
       "domain": "wikipedia.org",
@@ -279,8 +279,8 @@
         "dkim_selector_unknown",
         "softfail_all"
       ],
-      "cold_ms": 480.6,
-      "warm_ms": 60.6
+      "cold_ms": 545.3,
+      "warm_ms": 242.1
     },
     {
       "domain": "paypal.com",
@@ -302,8 +302,8 @@
       "issue_types": [
         "softfail_all"
       ],
-      "cold_ms": 803.1,
-      "warm_ms": 55.8
+      "cold_ms": 541.4,
+      "warm_ms": 199.5
     },
     {
       "domain": "dropbox.com",
@@ -325,8 +325,8 @@
       "issue_types": [
         "softfail_all"
       ],
-      "cold_ms": 963.4,
-      "warm_ms": 58.1
+      "cold_ms": 594.3,
+      "warm_ms": 235.2
     },
     {
       "domain": "adobe.com",
@@ -346,8 +346,8 @@
       "high": 0,
       "med": 0,
       "issue_types": [],
-      "cold_ms": 1516.4,
-      "warm_ms": 247.2
+      "cold_ms": 1385.7,
+      "warm_ms": 849.0
     },
     {
       "domain": "salesforce.com",
@@ -369,8 +369,8 @@
       "issue_types": [
         "softfail_all"
       ],
-      "cold_ms": 527.1,
-      "warm_ms": 66.5
+      "cold_ms": 558.5,
+      "warm_ms": 304.4
     },
     {
       "domain": "shopify.com",
@@ -392,8 +392,8 @@
       "issue_types": [
         "softfail_all"
       ],
-      "cold_ms": 387.1,
-      "warm_ms": 79.6
+      "cold_ms": 496.4,
+      "warm_ms": 369.2
     },
     {
       "domain": "zoom.us",
@@ -415,8 +415,8 @@
       "issue_types": [
         "softfail_all"
       ],
-      "cold_ms": 353.4,
-      "warm_ms": 50.9
+      "cold_ms": 412.0,
+      "warm_ms": 181.4
     },
     {
       "domain": "slack.com",
@@ -436,8 +436,8 @@
       "high": 0,
       "med": 0,
       "issue_types": [],
-      "cold_ms": 263.6,
-      "warm_ms": 83.9
+      "cold_ms": 563.3,
+      "warm_ms": 350.6
     },
     {
       "domain": "discord.com",
@@ -457,8 +457,8 @@
       "high": 0,
       "med": 0,
       "issue_types": [],
-      "cold_ms": 218.6,
-      "warm_ms": 80.2
+      "cold_ms": 481.8,
+      "warm_ms": 300.4
     }
   ],
   "summary": {
@@ -476,9 +476,9 @@
     "presence_pass": 16,
     "presence_pass_with_issues": 11,
     "total_issues": 25,
-    "cold_mean_ms": 802.3,
-    "cold_p95_ms": 3253.3,
-    "warm_mean_ms": 93.5,
-    "speedup": 8.6
+    "cold_mean_ms": 730.2,
+    "cold_p95_ms": 1385.7,
+    "warm_mean_ms": 494.1,
+    "speedup": 1.5
   }
 }

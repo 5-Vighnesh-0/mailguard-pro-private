@@ -401,7 +401,12 @@ python eval_reference.py          # -> eval_reference.json
 
 # Labeled misconfiguration set: MailGuard vs checkdmarc (offline, synthetic DNS zone)
 python eval_labeled.py            # -> eval_labeled.json
+
+# Holdout: faults not used for tuning, frozen before its first run (same zone and rule)
+python eval_holdout.py            # -> eval_holdout.json
 ```
+
+One consistent run of all of these, with denominators: [docs/evaluation-snapshot.md](docs/evaluation-snapshot.md).
 
 `eval.py` reproduces bit-for-bit. The live-DNS scripts drift as the scanned
 domains change their records; the committed `.json` files are the recorded runs.
