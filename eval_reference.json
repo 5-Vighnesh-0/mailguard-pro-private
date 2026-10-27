@@ -1,5 +1,5 @@
 {
-  "generated_at": 1791488703,
+  "generated_at": 1793130902,
   "n": 20,
   "mismatches": 0,
   "agreement_pct": {
@@ -195,7 +195,7 @@
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "reject",
-        "mx_count": 4,
+        "mx_count": 7,
         "dkim": true
       },
       "reference": {
@@ -205,7 +205,7 @@
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "reject",
-        "mx_count": 4,
+        "mx_count": 7,
         "dkim": true
       },
       "diff": {},
