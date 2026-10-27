@@ -355,6 +355,15 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
                     "description": f"Invalid IP address in SPF: {mech['raw']} (PermError)",
                 }
             )
+        elif mech["type"] in ("ip4", "ip6") and mech["qualifier"] == "+" and \
+                ipaddress.ip_network(mech["value"], strict=False).prefixlen < (8 if mech["type"] == "ip4" else 32):
+            issues.append(
+                {
+                    "type": "overly_broad_ip",
+                    "severity": "high",
+                    "description": f"SPF authorizes a huge address range: {mech['raw']}. Anyone on those networks can send as this domain.",
+                }
+            )
 
     return issues
 

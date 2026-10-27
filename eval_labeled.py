@@ -18,6 +18,9 @@ import base64
 import json
 import sys
 
+import re
+
+import dns.exception
 import dns.message
 import dns.name
 import dns.rdataclass
@@ -32,6 +35,7 @@ from checkdmarc import utils as cd_utils
 from email_checker.cache import dns_cache
 from email_checker.dkim_analyzer import analyze_dkim
 from email_checker.dmarc_analyzer import analyze_dmarc
+from email_checker.errors import MailGuardError
 from email_checker.mx_analyzer import analyze_mx
 from email_checker.spf_analyzer import analyze_spf
 
@@ -130,6 +134,24 @@ CASES = [
     ("mx_single_host", "weakness", "mx", lambda z, d: z[d].update(MX=[f"10 mx1.{d}."])),
 ]
 
+# The MailGuard issue each injected fault should raise: "detected" only says the tool flagged the
+# record; "exact" says it named the injected fault. checkdmarc reports free text, so it gets "detected" only.
+EXPECT = {
+    "spf_missing": "no_spf_record", "spf_duplicate_records": "multiple_spf_records", "spf_over_10_lookups": "too_many_lookups",
+    "spf_include_without_spf": "include_without_spf", "spf_void_lookups": "too_many_void_lookups", "spf_invalid_ip": "invalid_ip",
+    "spf_unknown_mechanism": "unknown_mechanism", "spf_plus_all": "permissive_all", "spf_no_all": "no_all_mechanism",
+    "spf_neutral_all": "neutral_all", "spf_ptr_mechanism": "deprecated_ptr",
+    "dmarc_missing": "no_dmarc_record", "dmarc_duplicate_records": "multiple_dmarc_records", "dmarc_invalid_policy": "invalid_policy",
+    "dmarc_missing_policy_tag": "missing_policy", "dmarc_bad_version": "no_dmarc_record", "dmarc_invalid_pct": "invalid_pct",
+    "dmarc_invalid_rua_uri": "invalid_rua", "dmarc_invalid_sp": "invalid_subdomain_policy",
+    "dmarc_unauthorized_external_rua": "unauthorized_external_rua", "dmarc_p_none": "monitoring_only",
+    "dmarc_partial_pct": "partial_enforcement", "dmarc_no_reporting": "no_reporting", "dmarc_weak_subdomain_policy": "weak_subdomain_policy",
+    "dkim_missing": "no_dkim_record", "dkim_revoked_only": "only_revoked_dkim", "dkim_invalid_key": "invalid_key",
+    "dkim_bad_version": "invalid_dkim_version", "dkim_512_bit_key": "weak_key_critical", "dkim_1024_bit_key": "weak_key",
+    "dkim_testing_mode": "testing_mode", "dkim_sha1_only": "weak_hash",
+    "mx_missing": "no_mx_record", "mx_target_unresolvable": "unreachable_mx", "mx_single_host": "single_mx",
+}
+
 CLEAN = [
     ("clean_baseline", lambda z, d: None),
     ("clean_google_selector", lambda z, d: (drop(z, f"selector1._domainkey.{d}"), set_txt(z, f"google._domainkey.{d}", f"v=DKIM1; k=rsa; p={K2048}"))),
@@ -162,6 +184,10 @@ def fake_resolve(self, qname, rdtype="A", rdclass="IN", tcp=False, source=None, 
         records = []
     else:
         records = ZONE[name].get(rtype, [])
+    if records == "TIMEOUT":  # a lookup that never answers
+        raise dns.exception.Timeout()
+    if records == "SERVFAIL":
+        raise dns.resolver.NoNameservers()
     response = dns.message.make_response(dns.message.make_query(qn, rtype))
     if records:
         # Through find_rrset so dnspython's section index sees the records
@@ -175,7 +201,10 @@ def fake_resolve(self, qname, rdtype="A", rdclass="IN", tcp=False, source=None, 
 
 
 def mailguard(record: str, d: str) -> list:
-    result = {"spf": analyze_spf, "dkim": analyze_dkim, "dmarc": analyze_dmarc, "mx": analyze_mx}[record](d)
+    try:
+        result = {"spf": analyze_spf, "dkim": analyze_dkim, "dmarc": analyze_dmarc, "mx": analyze_mx}[record](d)
+    except MailGuardError as e:  # the app shows this check as "timed out / couldn't check", like a raised checkdmarc error
+        return [f"lookup_error: {type(e).__name__}"]
     return [f'{i["type"]}' for i in result.get("issues", []) if i.get("severity") not in ("low", "info")]
 
 
@@ -193,18 +222,21 @@ def checkdmarc_findings(record: str, d: str):
     return out
 
 
-def run():
+MISSING_RE = re.compile(r"does not (have|exist)|not found|no \w+ record|missing", re.I)
+
+
+def run(cases=None, clean=None, expect=None):
     real_resolve = dns.resolver.Resolver.resolve
     dns.resolver.Resolver.resolve = fake_resolve
     try:
-        return _run()
+        return _run(CASES if cases is None else cases, CLEAN if clean is None else clean, EXPECT if expect is None else expect)
     finally:
         dns.resolver.Resolver.resolve = real_resolve
 
 
-def _run():
+def _run(fault_cases, clean_cases, expect):
     rows = []
-    cases = [(lab, cat, rec, fn) for lab, cat, rec, fn in CASES] + [(lab, "clean", None, fn) for lab, fn in CLEAN]
+    cases = [(lab, cat, rec, fn) for lab, cat, rec, fn in fault_cases] + [(lab, "clean", None, fn) for lab, fn in clean_cases]
     for n, (label, category, record, mutate) in enumerate(cases):
         d = f"case{n:02d}.mglab.test"
         ZONE.clear()
@@ -212,16 +244,24 @@ def _run():
         mutate(ZONE, d)
         dns_cache.clear()
         cd_utils.DNS_CACHE.clear()
-        records = [record] if record else ["spf", "dkim", "dmarc", "mx"]
+        recs = record if isinstance(record, tuple) else (record,)  # a compound fault breaks several records
+        records = list(recs) if record else ["spf", "dkim", "dmarc", "mx"]
         mg = {r: mailguard(r, d) for r in records}
         cd = {r: checkdmarc_findings(r, d) for r in records}
         row = {"domain": d, "label": label, "category": category, "record": record, "mailguard": mg, "checkdmarc": cd}
         if category == "clean":
             row["mailguard_fp"] = any(mg.values())
             row["checkdmarc_fp"] = any(v for v in cd.values() if v is not None)
+        elif category == "inconclusive":
+            # The record can't be judged (lookup failed, or keys under a selector nobody can guess):
+            # the right answer is "couldn't tell", wrong is telling the owner the record is missing.
+            row["mailguard_claimed_missing"] = any(re.fullmatch(r"no_\w+_record", t) for r in recs for t in mg[r])
+            row["checkdmarc_claimed_missing"] = None if any(cd[r] is None for r in recs) else any(
+                MISSING_RE.search(t) for r in recs for t in cd[r])
         else:
-            row["mailguard_detected"] = bool(mg[record])
-            row["checkdmarc_detected"] = None if cd[record] is None else bool(cd[record])
+            row["mailguard_detected"] = all(mg[r] for r in recs)
+            row["mailguard_exact"] = (expect[label] in mg[record]) if label in expect else None
+            row["checkdmarc_detected"] = None if any(cd[r] is None for r in recs) else all(bool(cd[r]) for r in recs)
         rows.append(row)
     return rows
 
@@ -232,20 +272,36 @@ def summarize(rows):
         return {"detected": sum(vals), "of": len(vals), "pct": round(100 * sum(vals) / len(vals), 1) if vals else None}
 
     out = {}
-    for cat in ("error", "weakness"):
+    cats = sorted({r["category"] for r in rows} - {"clean", "inconclusive"})
+    for cat in cats:
         sub = [r for r in rows if r["category"] == cat]
         out[cat] = {"cases": len(sub), "mailguard": rate(sub, "mailguard_detected"), "checkdmarc": rate(sub, "checkdmarc_detected"),
                     "checkdmarc_not_covered": sum(r["checkdmarc_detected"] is None for r in sub)}
-    faults = [r for r in rows if r["category"] != "clean"]
+    faults = [r for r in rows if r["category"] not in ("clean", "inconclusive")]
     out["all_faults"] = {"cases": len(faults), "mailguard": rate(faults, "mailguard_detected"), "checkdmarc": rate(faults, "checkdmarc_detected")}
+    # Same denominator for both tools: only the cases checkdmarc can check. Cases outside its scope
+    # (it has no DKIM check) are reported on their own, not counted for or against either tool.
+    shared = [r for r in faults if r["checkdmarc_detected"] is not None]
+    outside = [r for r in faults if r["checkdmarc_detected"] is None]
+    out["same_denominator"] = {
+        "cases": len(shared),
+        "mailguard": rate(shared, "mailguard_detected"),
+        "mailguard_exact_fault": rate(shared, "mailguard_exact"),
+        "checkdmarc": rate(shared, "checkdmarc_detected"),
+        "by_category": {cat: {"cases": len(sub), "mailguard": rate(sub, "mailguard_detected"), "checkdmarc": rate(sub, "checkdmarc_detected")}
+                        for cat in cats for sub in [[r for r in shared if r["category"] == cat]]},
+    }
+    out["outside_checkdmarc_scope"] = {"cases": len(outside), "records": sorted({str(r["record"]) for r in outside}),
+                                       "mailguard": rate(outside, "mailguard_detected"), "mailguard_exact_fault": rate(outside, "mailguard_exact")}
+    out["mailguard_exact_fault_all"] = rate(faults, "mailguard_exact")
     clean = [r for r in rows if r["category"] == "clean"]
     out["clean"] = {"cases": len(clean), "mailguard_false_positives": sum(r["mailguard_fp"] for r in clean),
                     "checkdmarc_false_positives": sum(r["checkdmarc_fp"] for r in clean)}
-    out["head_to_head"] = {
-        "both": sum(1 for r in faults if r["mailguard_detected"] and r["checkdmarc_detected"]),
-        "mailguard_only": sum(1 for r in faults if r["mailguard_detected"] and not r["checkdmarc_detected"]),
-        "checkdmarc_only": sum(1 for r in faults if not r["mailguard_detected"] and r["checkdmarc_detected"]),
-        "neither": sum(1 for r in faults if not r["mailguard_detected"] and not r["checkdmarc_detected"]),
+    out["head_to_head"] = {  # shared cases only
+        "both": sum(1 for r in shared if r["mailguard_detected"] and r["checkdmarc_detected"]),
+        "mailguard_only": sum(1 for r in shared if r["mailguard_detected"] and not r["checkdmarc_detected"]),
+        "checkdmarc_only": sum(1 for r in shared if not r["mailguard_detected"] and r["checkdmarc_detected"]),
+        "neither": sum(1 for r in shared if not r["mailguard_detected"] and not r["checkdmarc_detected"]),
     }
     return out
 

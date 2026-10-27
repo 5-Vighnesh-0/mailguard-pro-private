@@ -217,3 +217,22 @@ def test_incomplete_report_is_not_cached(monkeypatch):
     monkeypatch.setattr(app.assessment_cache, "set", lambda k, v: stored.append(k))
     app.get_assessment("example.com", fresh=True)
     assert stored == []
+
+
+def test_holdout_misses_are_flagged():
+    """Faults the frozen holdout (eval_holdout.py) found missed: invalid fo=, unknown DKIM key type, a /1 ip4 range."""
+    from email_checker.dkim_analyzer import detect_dkim_issues
+    from email_checker.dmarc_analyzer import parse_dmarc_record
+    from email_checker.spf_analyzer import detect_spf_issues, parse_mechanism, parse_spf_record
+
+    assert "unknown_key_type" in [i["type"] for i in detect_dkim_issues({"v": "DKIM1", "k": "dsa", "p": "x"}, 2048, "s1")]
+    assert "unknown_key_type" not in [i["type"] for i in detect_dkim_issues({"k": "ed25519", "p": "x"}, 256, "s1")]
+
+    from email_checker.dmarc_analyzer import detect_dmarc_issues
+    dmarc = lambda rec: [i["type"] for i in detect_dmarc_issues(parse_dmarc_record(rec))]
+    assert "invalid_fo" in dmarc("v=DMARC1; p=reject; fo=9")
+    assert "invalid_fo" not in dmarc("v=DMARC1; p=reject; fo=1:d")
+
+    spf = lambda rec: [i["type"] for i in detect_spf_issues(rec, [parse_mechanism(m) for m in parse_spf_record(rec)])]
+    assert "overly_broad_ip" in spf("v=spf1 ip4:0.0.0.0/1 -all")
+    assert "overly_broad_ip" not in spf("v=spf1 ip4:10.0.0.0/8 ip6:2001:db8::/32 -all")

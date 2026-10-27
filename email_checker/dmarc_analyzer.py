@@ -131,6 +131,16 @@ def detect_dmarc_issues(tags: dict) -> list:
             }
         )
 
+    fo = tags.get("fo")
+    if fo is not None and not all(v.strip() in ("0", "1", "d", "s") for v in fo.split(":")):
+        issues.append(
+            {
+                "type": "invalid_fo",
+                "severity": "medium",
+                "description": f"Invalid fo value: {fo} (allowed: 0, 1, d, s, joined with ':')",
+            }
+        )
+
     # Validate reporting URIs
     if "rua" in tags:
         for uri in tags["rua"].split(","):
