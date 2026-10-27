@@ -101,3 +101,10 @@ an invalid DMARC `fo=` value (`invalid_fo`), a DKIM key type other than rsa or e
 
 Because the fixes were made after seeing the holdout, 15/15 is now a development score
 like 35/35. Any future accuracy claim needs a new holdout.
+
+On the same day the live-DNS evals were also re-run on `app` (`eval_dns.json`, `eval_lat.json`,
+`eval_reference.json` in this branch): concurrent cold mean 465 ms (p95 1119 ms), warm 255 ms;
+17/20 domains pass presence-only, because `app` finds twitter.com's 1024-bit key under the
+`google` selector even though `_domainkey.twitter.com` answers NXDOMAIN. The `_domainkey`
+reference probe still says "absent", so DKIM agreement is 19/20 there: the reference is the
+one that is wrong. The course report quotes the `main` numbers, since that is the code graders run.

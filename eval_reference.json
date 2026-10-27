@@ -1,7 +1,7 @@
 {
-  "generated_at": 1791488703,
+  "generated_at": 1793130886,
   "n": 20,
-  "mismatches": 0,
+  "mismatches": 1,
   "agreement_pct": {
     "spf": 100.0,
     "spf_valid": 100.0,
@@ -10,7 +10,7 @@
     "dmarc": 100.0,
     "dmarc_policy": 100.0,
     "mx_count": 100.0,
-    "dkim": 100.0
+    "dkim": 95.0
   },
   "rows": [
     {
@@ -114,11 +114,11 @@
     },
     {
       "domain": "twitter.com",
-      "score": 75,
-      "grade": "C",
+      "score": 96,
+      "grade": "A",
       "components": {
         "spf": 100.0,
-        "dkim": 0.0,
+        "dkim": 83.3,
         "dmarc": 100.0,
         "mx": 100.0
       },
@@ -130,7 +130,7 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 5,
-        "dkim": false
+        "dkim": true
       },
       "reference": {
         "spf": true,
@@ -142,7 +142,12 @@
         "mx_count": 5,
         "dkim": false
       },
-      "diff": {},
+      "diff": {
+        "dkim": {
+          "ours": true,
+          "reference": false
+        }
+      },
       "skipped": {}
     },
     {
@@ -195,7 +200,7 @@
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "reject",
-        "mx_count": 4,
+        "mx_count": 7,
         "dkim": true
       },
       "reference": {
@@ -205,7 +210,7 @@
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "reject",
-        "mx_count": 4,
+        "mx_count": 7,
         "dkim": true
       },
       "diff": {},
