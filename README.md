@@ -12,6 +12,7 @@ public DNS that any mail server on the internet can already see.
 
 - [What it checks](#what-it-checks)
 - [How the score works](#how-the-score-works)
+- [Architecture](#architecture)
 - [Accuracy](#accuracy)
 - [Project layout](#project-layout)
 - [Getting started](#getting-started)
@@ -81,6 +82,22 @@ other checks) and the report is marked **Partial score**. Partial reports are
 not cached, so a rescan retries them. DKIM keys that exist under a selector
 nobody can guess are handled the same way and shown as **Unverified**. If DNS
 doesn't answer at all, the API returns `503` instead of a grade.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[User<br/>web browser] --> B[Web app<br/>React]
+  B --> C[Flask API]
+  C --> D[Scan engine<br/>SPF · DKIM · DMARC · MX · Blocklists<br/>run in parallel]
+  D --> E[(Public DNS)]
+  D --> F[Scoring<br/>0–100 + grade]
+  F --> G[Report<br/>issues + fixes]
+  G --> B
+  C --> H[(Database<br/>history + monitoring)]
+```
+
+The detailed diagram, layer by layer, is in [docs/architecture.md](docs/architecture.md).
 
 ## Accuracy
 
