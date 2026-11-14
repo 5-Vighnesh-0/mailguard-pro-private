@@ -421,6 +421,15 @@ python eval_labeled.py            # -> eval_labeled.json
 
 # Holdout: faults not used for tuning, frozen before its first run (same zone and rule)
 python eval_holdout.py            # -> eval_holdout.json
+
+# Rollout gate: report-based "ready for p=reject?" vs DNS-only and pass-rate advice (offline)
+python eval_rollout.py            # -> eval_rollout.json
+
+# 300 real domains vs checkdmarc (live DNS; frozen sample in data/realworld-sample.txt)
+python eval_realworld.py          # -> eval_realworld.json
+
+# Load: scans in flight at once, p50/p95 and throughput (live DNS)
+python eval_load.py               # -> eval_load.json
 ```
 
 One consistent run of all of these, with denominators: [docs/evaluation-snapshot.md](docs/evaluation-snapshot.md).

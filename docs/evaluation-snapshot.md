@@ -89,3 +89,72 @@ works: SPF, DMARC and MX take 0–3 ms when warm. The difference is the blacklis
 (DNSBL) lookups, which are deliberately not cached and took 260–530 ms per domain from
 this network today. The warm figure is therefore dominated by DNSBL latency, which
 depends on the network the scan runs from. With n=12, p95 is the single slowest domain.
+
+## 5. Added after the Presentation 3 feedback (2026-11-13)
+
+### Rollout gate (`eval_rollout.py`): is it safe to move to p=reject?
+
+There are 10 DMARC-report scenarios, each with a known answer, frozen before the first run. "Safe" means
+every legitimate sender passes DMARC. An empty report is not evidence.
+
+| Advisor | Correct | Said "ready" but would block real mail | Said "wait" when already safe |
+|---|---|---|---|
+| DNS-only advice (records valid, so go to reject) | 6/10 | 4 | 0 |
+| Pass rate ≥ 95% | 8/10 | 0 | 2 |
+| **MailGuard report gate** | **9/10** | **1** | 0 |
+
+- **MailGuard's one miss:** a legitimate internal server with no SPF or DKIM at all. Reports can't tell
+  it apart from spoofing, so MailGuard calls it spoofing. Its summary still warns: "Unauthenticated
+  sources should be ones you don't recognise."
+- **Pass-rate rule:** wrongly says "wait" whenever spoofing volume is high.
+- **Caveat:** the scenarios are self-written.
+
+### Real domains (`eval_realworld.py`): 300 domains, live DNS
+
+The sample is frozen in `data/realworld-sample.txt`:
+- 150 Tranco top-10k domains that either tool had flagged for invalid SPF in an earlier 9,981-domain comparison
+- 150 random others
+
+Real domains have no labels, so the table counts agreement between the two tools.
+
+| | Both flag | MailGuard only | checkdmarc only | Neither |
+|---|---|---|---|---|
+| Invalid SPF (259 compared) | 86 | 4 | 11 | 158 |
+| Missing DMARC (299 compared) | 71 | 0 | 1 | 227 |
+
+Of checkdmarc's 11:
+- **6 are the holdout weakness seen in real life:** 5 nested includes of a domain with no SPF record, and 1 empty `ip4:`.
+- **1 is probably a checkdmarc error:** an uppercase `v=SPF1`, which RFC 7208 treats as case-insensitive.
+- **1 is a lookup-count difference:** 11 vs 10.
+- **2 are checkdmarc finding no SPF record.**
+
+On the other side, 3 of MailGuard's 4 are "include target has no SPF", which checkdmarc didn't flag.
+Each reason is listed in `eval_realworld.json`.
+
+### Load (`eval_load.py`): 20 benchmark domains, scan engine, cache cleared per level
+
+| Scans in flight | Scans/s | p50 | p95 | Incomplete |
+|---|---|---|---|---|
+| 1 | 1.1 | 545 ms | 2595 ms | 0 |
+| 5 | 7.8 | 330 ms | 1707 ms | 0 |
+| 10 | 9.2 | 653 ms | 916 ms | 0 |
+| 20 | 14.4 | 756 ms | 1237 ms | 0 |
+
+This measures the engine, not HTTP; the per-IP rate limit deliberately refuses a single client's burst.
+The operating system's own DNS cache warms across levels, so the higher levels are somewhat optimistic.
+
+### Holdout inconclusive cases
+
+There were 5 cases: DNS timeouts for SPF, DKIM and MX, a DMARC SERVFAIL, and keys under an unguessable DKIM selector.
+- **MailGuard:** reported "missing" in 0/5; it marked each one unknown.
+- **checkdmarc:** reported "missing" in 0/3. Two of the cases are DKIM, which it doesn't check.
+
+### Threat tests (`tests/test_api.py`, `tests/test_dmarc_reports.py`, `tests/test_mtasts.py`)
+
+- **SSRF:** these are all rejected before any DNS lookup:
+  - `127.0.0.1`, `127.1`, `2130706433`, `0177.0.0.1`, `0x7f000001`, `0x7f.0.0.1`
+  - `169.254.169.254`, `10.0.0.1`, `localhost`, `[::1]`, `::1`, `::ffff:127.0.0.1`
+  - a public-looking name that resolves to 10.x
+- **XXE and billion-laughs XML:** rejected.
+- **Rate limit:** the 21st scan in a minute from one address gets HTTP 429, and other addresses are unaffected.
+- **Suite:** 219 offline tests pass.

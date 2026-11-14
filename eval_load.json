@@ -1,0 +1,45 @@
+{
+  "generated_at": 1794631883,
+  "levels": [
+    {
+      "concurrency": 1,
+      "scans": 20,
+      "wall_s": 18.67,
+      "scans_per_s": 1.07,
+      "p50_ms": 545,
+      "p95_ms": 2595,
+      "max_ms": 3093,
+      "incomplete": 0
+    },
+    {
+      "concurrency": 5,
+      "scans": 20,
+      "wall_s": 2.58,
+      "scans_per_s": 7.75,
+      "p50_ms": 330,
+      "p95_ms": 1707,
+      "max_ms": 1707,
+      "incomplete": 0
+    },
+    {
+      "concurrency": 10,
+      "scans": 20,
+      "wall_s": 2.17,
+      "scans_per_s": 9.23,
+      "p50_ms": 653,
+      "p95_ms": 916,
+      "max_ms": 1480,
+      "incomplete": 0
+    },
+    {
+      "concurrency": 20,
+      "scans": 20,
+      "wall_s": 1.39,
+      "scans_per_s": 14.38,
+      "p50_ms": 756,
+      "p95_ms": 1237,
+      "max_ms": 1260,
+      "incomplete": 0
+    }
+  ]
+}
