@@ -428,6 +428,9 @@ python eval_rollout.py            # -> eval_rollout.json
 # 300 real domains vs checkdmarc (live DNS; frozen sample in data/realworld-sample.txt)
 python eval_realworld.py          # -> eval_realworld.json
 
+# False alarms: 40 more clean controls, plus the real-world rate (offline)
+python eval_clean.py             # -> eval_clean.json
+
 # Load: scans in flight at once, p50/p95 and throughput (live DNS)
 python eval_load.py               # -> eval_load.json
 ```

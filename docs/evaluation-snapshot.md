@@ -159,3 +159,22 @@ There were 5 cases: DNS timeouts for SPF, DKIM and MX, a DMARC SERVFAIL, and key
 - **XXE and billion-laughs XML:** rejected.
 - **Rate limit:** the 21st scan in a minute from one address gets HTTP 429, and other addresses are unaffected.
 - **Suite:** 219 offline tests pass.
+
+### More clean controls (`eval_clean.py`), added 2026-11-16
+
+There are 40 further clean domains, frozen before the first run. Each is valid but unusual: SPF macros and
+redirects, DMARC `np`/`ri`/`rf`/size limits, 3072-bit, 4096-bit and Ed25519 DKIM keys, IPv6 and provider MX hosts.
+
+| | MailGuard | checkdmarc |
+|---|---|---|
+| False positives, 40 new clean domains | **0/40** | 6/40 |
+| With the 10 holdout clean domains | **0/50 (95% bound ≤ 7.1%)** | 6/50 |
+
+Of checkdmarc's 6:
+- **5 are notices that RFC 9989 removed `pct`, `ri`, `rf` and the rua size limit.** These are fair deprecation warnings, not
+  false alarms, and MailGuard doesn't warn about them yet.
+- **1 is missing reverse DNS on IPv6 MX hosts,** a gap in our test zone.
+
+**Real world (from `eval_realworld.json`):**
+- Of the 162 domains whose SPF checkdmarc rated valid, MailGuard called 4 invalid: **2.5%, 95% bound ≤ 6.2%**.
+- 3 of those 4 are `include:` targets with no SPF record (a PermError under RFC 7208).

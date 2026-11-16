@@ -1272,6 +1272,28 @@ Missing DMARC (299) & 71 & 0 & 1  & 227 \\
 \end{tabular}
 \end{table}
 
+\subsection{False Alarms}
+
+Ten clean controls bound a false-positive rate only loosely: zero in ten still
+allows a true rate of up to about 31\%. We added 40 further clean domains,
+frozen before their first run (\code{eval\_clean.py}), each valid under the RFCs
+but unusual: SPF macros, \code{redirect=} chains, \code{exp=}, extra spaces and
+split strings, unrelated TXT records; DMARC with \code{np}, \code{ri},
+\code{rf}, a report size limit, an upper-case policy value and a trailing
+semicolon; 3072- and 4096-bit and Ed25519 DKIM keys and keys without a version
+tag; four MX hosts, hosts at a provider and IPv6 MX hosts. MailGuard Pro raised
+no finding on any of them, so with the ten holdout controls it is 0 of 50, a
+95\% upper bound of 7.1\%. \code{checkdmarc} warned on six: five are notices that
+\code{pct}, \code{ri}, \code{rf} and the report size limit were removed in
+RFC~9989, which are fair deprecation warnings rather than false alarms, and one
+is missing reverse DNS on the IPv6 MX hosts, a gap in our test zone. The same
+run shows that MailGuard Pro does not yet warn about tags RFC~9989 removed.
+
+On real domains, Testbed~F gives a second estimate: of the 162 domains whose SPF
+\code{checkdmarc} rated valid, MailGuard Pro called 4 invalid (2.5\%, 95\% upper
+bound 6.2\%), and three of those four are \code{include:} targets without an SPF
+record, which RFC~7208 treats as a permanent error.
+
 \subsection{Load}
 
 With 1, 5, 10 and 20 scans in flight the engine completed 1.1, 7.8, 9.2 and
@@ -1437,8 +1459,10 @@ failed lookups, but it is small (22 faults), was also written by the authors,
 and now that its misses are known it cannot be reused as a holdout; a further
 accuracy claim needs a new one. Testbed~F uses real domains but measures
 agreement with \code{checkdmarc}, not accuracy, and Testbed~E's scenarios were
-also written by the authors. Ten clean controls with no false positive still
-allow a true false-positive rate of up to about 31\% (two-sided 95\% bound).
+also written by the authors. False alarms are bounded more tightly than in
+Presentation~3: no false positive in 50 synthetic clean domains still allows a
+true rate of up to 7.1\% (two-sided 95\% bound), and the real-world estimate is
+measured against \code{checkdmarc} rather than ground truth.
 Several parts of the system are not evaluated at all: the monitoring and
 blocklist modules, the message check on modern mail, and the 0--100 score
 itself, which orders fixes but is not validated against any reference. The
@@ -1510,6 +1534,8 @@ python eval_holdout.py   # -> eval_holdout.json
 python eval_rollout.py   # -> eval_rollout.json
 # Testbed F: 300 real domains vs checkdmarc (needs DNS)
 python eval_realworld.py # -> eval_realworld.json
+# False alarms: 40 more clean controls + real-world rate (offline)
+python eval_clean.py     # -> eval_clean.json
 # Load: 1/5/10/20 scans in flight (needs DNS)
 python eval_load.py      # -> eval_load.json
 
