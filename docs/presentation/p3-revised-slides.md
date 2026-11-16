@@ -162,7 +162,7 @@ That accounts for all 22: 15 shared + 2 outside scope + 5 inconclusive.
 | Missing DMARC (299 compared) | 71 | 0 | 1 | 227 |
 
 - **Sample:** 150 Tranco top-10k domains that either tool had flagged for invalid SPF earlier, plus 150 random domains. The sample was frozen before the run.
-- **checkdmarc-only cases:** 6 are the holdout weakness in real life (5 nested includes of a domain with no SPF, 1 empty `ip4:`). 1 is likely a checkdmarc error (uppercase `v=SPF1`, which the RFC treats as case-insensitive). 1 is a lookup-count difference (11 vs 10), and 2 are checkdmarc finding no SPF record.
+- **checkdmarc-only cases (11):** 6 are the holdout weakness in real life (5 nested includes of a domain with no SPF, 1 empty `ip4:`); 1 is an include whose DNS failed (SERVFAIL); 1 is likely a checkdmarc error (uppercase `v=SPF1`, which the RFC treats as case-insensitive); 1 is a lookup-count difference (checkdmarc 11, MailGuard 10); 2 are checkdmarc finding no SPF record.
 - **Limit:** real domains have no ground truth, so this measures agreement, not accuracy.
 
 ---

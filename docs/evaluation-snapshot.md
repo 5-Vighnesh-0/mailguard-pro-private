@@ -125,7 +125,8 @@ Real domains have no labels, so the table counts agreement between the two tools
 Of checkdmarc's 11:
 - **6 are the holdout weakness seen in real life:** 5 nested includes of a domain with no SPF record, and 1 empty `ip4:`.
 - **1 is probably a checkdmarc error:** an uppercase `v=SPF1`, which RFC 7208 treats as case-insensitive.
-- **1 is a lookup-count difference:** 11 vs 10.
+- **1 is a lookup-count difference:** checkdmarc counted 11, MailGuard 10.
+- **1 is an include whose DNS server failed (SERVFAIL),** which checkdmarc counts as an error.
 - **2 are checkdmarc finding no SPF record.**
 
 On the other side, 3 of MailGuard's 4 are "include target has no SPF", which checkdmarc didn't flag.

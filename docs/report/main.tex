@@ -1252,7 +1252,8 @@ holdout weakness appearing in the wild (five \code{include:} targets with no
 SPF record, nested below the top level, and one empty \code{ip4:}); one is an
 upper-case \code{v=SPF1}, which RFC~7208 treats as case-insensitive, so
 \code{checkdmarc} is likely wrong there; one is a lookup count of 11 against our
-10; and in two \code{checkdmarc} found no SPF record. Three of the four flagged
+10; one is an \code{include:} whose DNS server answered SERVFAIL, which
+\code{checkdmarc} treats as an error; and in two \code{checkdmarc} found no SPF record. Three of the four flagged
 only by MailGuard Pro are \code{include:} targets without SPF that
 \code{checkdmarc} did not report. Missing DMARC agrees on 298 of 299.
 
