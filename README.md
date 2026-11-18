@@ -12,7 +12,6 @@ public DNS that any mail server on the internet can already see.
 
 - [What it checks](#what-it-checks)
 - [How the score works](#how-the-score-works)
-- [Architecture](#architecture)
 - [Accuracy](#accuracy)
 - [Project layout](#project-layout)
 - [Getting started](#getting-started)
@@ -83,22 +82,6 @@ not cached, so a rescan retries them. DKIM keys that exist under a selector
 nobody can guess are handled the same way and shown as **Unverified**. If DNS
 doesn't answer at all, the API returns `503` instead of a grade.
 
-## Architecture
-
-```mermaid
-flowchart LR
-  A[User<br/>web browser] --> B[Web app<br/>React]
-  B --> C[Flask API]
-  C --> D[Scan engine<br/>SPF · DKIM · DMARC · MX · Blocklists<br/>run in parallel]
-  D --> E[(Public DNS)]
-  D --> F[Scoring<br/>0–100 + grade]
-  F --> G[Report<br/>issues + fixes]
-  G --> B
-  C --> H[(Database<br/>history + monitoring)]
-```
-
-The detailed diagram, layer by layer, is in [docs/architecture.md](docs/architecture.md).
-
 ## Accuracy
 
 `eval_reference.py` scans the 20 benchmark domains with the real scan path and
@@ -136,7 +119,6 @@ email_checker/
   validators.py, domains.py, rate_limiter.py, domain_limiter.py, auth.py, metrics.py, mailer.py
 frontend/               React + Vite + Tailwind web app (built into frontend/dist)
 tests/                  pytest suite (offline by default)
-docs/                   project report (LaTeX) and design docs
 data/                   SpamAssassin corpus used by eval.py
 eval*.py, eval*.json    evaluation scripts and their recorded results
 ```
@@ -444,10 +426,6 @@ Message check on the SpamAssassin corpus: TPR 90.0%, FPR 1.2% (precision
 98.7%). The rules were tuned only on files 500 onwards of each folder and are
 measured on the untouched first 500. The corpus predates
 Authentication-Results headers, so this measures the content heuristics alone.
-
-The IEEE-format report is `docs/report/main.tex`. It is self-contained
-(TikZ/pgfplots figures, embedded bibliography) and compiles with pdfLaTeX on
-Overleaf.
 
 ## Mobile app
 
