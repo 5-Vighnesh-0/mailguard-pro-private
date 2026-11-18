@@ -136,14 +136,7 @@ You need three things installed first:
 Get Node from [nodejs.org](https://nodejs.org) (the LTS version) if yours is older.
 Run every command below **one line at a time**, from the folder named in each step.
 
-### 1. Download the project
-
-```bash
-git clone https://github.com/5-Vighnesh-0/mailguard-pro.git
-cd mailguard-pro
-```
-
-### 2. Set up Python (run in `mailguard-pro/`)
+### 1. Set up Python (run in `mailguard-pro/`)
 
 macOS / Linux:
 
@@ -167,7 +160,7 @@ If PowerShell refuses to run `Activate.ps1`, run
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again.
 The `.env` file works as-is for local use; see [Configuration](#configuration) to change settings.
 
-### 3. Build the website (run in `mailguard-pro/frontend/`)
+### 2. Build the website (run in `mailguard-pro/frontend/`)
 
 ```bash
 cd frontend
@@ -180,7 +173,7 @@ This creates `frontend/dist/`, which the server needs. It must finish **without
 errors**; if `npm ci` says "Unsupported engine", update Node (see the table above).
 The build folder is not stored in git, so every new copy of the project needs this step.
 
-### 4. Start the server (run in `mailguard-pro/`, with the venv active)
+### 3. Start the server (run in `mailguard-pro/`, with the venv active)
 
 macOS / Linux:
 
@@ -342,10 +335,6 @@ curl -s -H "X-API-Key: $KEY" -H "X-API-Secret: $SECRET" \
   http://127.0.0.1:5002/api/check/example.com
 ```
 
-Useful fields in a report: `overall.overall_score`, `overall.grade`,
-`overall.caps` / `overall.capped_by`, `overall.incomplete`,
-`overall.excluded`, `recommendations[]`, `results.<check>`.
-
 ## Monitoring
 
 Users can ask to be emailed when a domain's setup changes (SPF, DKIM selectors
@@ -373,10 +362,6 @@ cd frontend
 npm test                          # Vitest
 npm run typecheck
 ```
-
-Tests never touch your real database: `tests/conftest.py` points every test at
-a temporary SQLite file. CI (`.github/workflows/test.yml`) runs lint, the
-offline tests, the dependency audit and the frontend checks on every push and pull request.
 
 ## Evaluation
 
@@ -417,8 +402,6 @@ python eval_clean.py             # -> eval_clean.json
 python eval_load.py               # -> eval_load.json
 ```
 
-One consistent run of all of these, with denominators: [docs/evaluation-snapshot.md](docs/evaluation-snapshot.md).
-
 `eval.py` reproduces bit-for-bit. The live-DNS scripts drift as the scanned
 domains change their records; the committed `.json` files are the recorded runs.
 
@@ -426,12 +409,6 @@ Message check on the SpamAssassin corpus: TPR 90.0%, FPR 1.2% (precision
 98.7%). The rules were tuned only on files 500 onwards of each folder and are
 measured on the untouched first 500. The corpus predates
 Authentication-Results headers, so this measures the content heuristics alone.
-
-## Mobile app
-
-An iOS/Android app (React Native with Expo) that uses this same API is in
-development and not yet in this repository. The plan, store requirements and
-remaining steps are in [docs/database-and-mobile.md](docs/database-and-mobile.md).
 
 ## Security and ethics
 
