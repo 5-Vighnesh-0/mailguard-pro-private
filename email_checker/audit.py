@@ -1,12 +1,13 @@
 import logging
 import os
 
-os.makedirs("logs", exist_ok=True)
+LOG_DIR = os.getenv("LOG_DIR", "logs")  # serverless hosts allow writes only under /tmp
+os.makedirs(LOG_DIR, exist_ok=True)
 
 audit_logger = logging.getLogger("audit")
 audit_logger.setLevel(logging.INFO)
 
-handler = logging.FileHandler("logs/audit.log")
+handler = logging.FileHandler(os.path.join(LOG_DIR, "audit.log"))
 handler.setFormatter(
     logging.Formatter("%(asctime)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
 )

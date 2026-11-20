@@ -21,3 +21,4 @@ id_*
 
 # Installed packages (frontend/ and mobile/ have their own ignores)
 node_modules/
+public/
