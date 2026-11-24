@@ -1,0 +1,224 @@
+{
+  "counts": {
+    "both flag the fault": 4,
+    "ambiguous in the RFC": 1,
+    "MailGuard right": 14,
+    "transient DNS": 4
+  },
+  "fixed_after_adjudication": {
+    "nitrotype.com": "repeated include counted once instead of with its nested lookups (11 lookups, not 10)",
+    "headtopics.com": "redirect= counted although the record has ~all, which makes receivers ignore it (8 lookups, not 16)",
+    "thefuse.co.za": "no DMARC record of its own; RFC 9989 policy discovery reaches the public suffix (_dmarc.co.za, p=none)",
+    "web.nhk": "same as thefuse.co.za (_dmarc.nhk, p=reject)",
+    "can.az": "empty ip4: (found in the earlier comparison and by the holdout)"
+  },
+  "rows": [
+    {
+      "sample": "eval_realworld.json",
+      "domain": "about.com",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "both flag the fault",
+      "evidence": "_dmarc holds \"v=dmarc1\" in lower case with malformed rua/ruf: MailGuard reports the record with an invalid-version error, checkdmarc reports no record; both tell the owner it is broken"
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "alibabacorp.com",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "ambiguous in the RFC",
+      "evidence": "\"v=SPF1\" in upper case: RFC 7208 \u00a74.5 says the version must be \"exactly\" v=spf1, but its ABNF literals are case-insensitive (RFC 5234); MailGuard accepts it, checkdmarc rejects it"
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "aps.org",
+      "fact": "spf_valid",
+      "mailguard": false,
+      "checkdmarc": true,
+      "verdict": "MailGuard right",
+      "evidence": "include target spf7.apsmail.org publishes a record that starts with a literal quote, so it has no SPF record and the include is a PermError (RFC 7208 \u00a75.2); checkdmarc strips the quote"
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "bild.de",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "include target em6919.bild.de is a CNAME chain to _spf.email.mirakl.net, whose record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "blackmagicdesign.com",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "include target spf.intermedia.net: record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "elcorteingles.es",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "include target em9176.elcorteingles.es: record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "globaltimes.cn",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "transient DNS",
+      "evidence": "a valid record on recheck; the two runs saw different DNS answers"
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "happymail.co.jp",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "pointtown.com",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "include target spf.research-plus.net: record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "serverdata.net",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "include target spf.serverdata.net: record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "tbs.co.jp",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "ultradns.biz",
+      "fact": "spf_valid",
+      "mailguard": false,
+      "checkdmarc": true,
+      "verdict": "MailGuard right",
+      "evidence": "include:%{d}.79.spf-protect.agari.com expands to a name that does not exist (NXDOMAIN): a PermError for every sender; checkdmarc does not expand macros"
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "ultradns.net",
+      "fact": "spf_valid",
+      "mailguard": false,
+      "checkdmarc": true,
+      "verdict": "MailGuard right",
+      "evidence": "same macro include as ultradns.biz, also NXDOMAIN"
+    },
+    {
+      "sample": "eval_realworld.json",
+      "domain": "vivastreet.co.uk",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "transient DNS",
+      "evidence": "include target mail.mplaurora.co.uk answers SERVFAIL: a TempError under RFC 7208, not a PermError; checkdmarc calls it a PermError, MailGuard does not mark the record invalid"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "archive-digger.com",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "both flag the fault",
+      "evidence": "multiple DMARC records: MailGuard reports multiple_dmarc_records, checkdmarc reports no policy"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "china.com.cn",
+      "fact": "spf_valid",
+      "mailguard": false,
+      "checkdmarc": true,
+      "verdict": "transient DNS",
+      "evidence": "a valid record on recheck; MailGuard saw no answer during the run"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "grapee.jp",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "include target spf.csdsol.com: record published as several quoted strings, the first exactly \"v=spf1\"; joined (RFC 7208 \u00a73.3) it is a valid SPF record, but checkdmarc reports \"no SPF record\""
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "iau.ir",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "both flag the fault",
+      "evidence": "multiple DMARC records (as archive-digger.com)"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "modrinth.com",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "both flag the fault",
+      "evidence": "multiple DMARC records (as archive-digger.com)"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "shipt.com",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "a valid DMARC record plus an unrelated TXT record at _dmarc; receivers discard non-DMARC records (RFC 9989), so a policy exists; checkdmarc treats the extra record as an error and reports none"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "vodafone.pt",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "transient DNS",
+      "evidence": "a valid p=reject record that both tools read on recheck; checkdmarc saw no answer during the run"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "weather.com",
+      "fact": "dmarc",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "same as shipt.com: a valid DMARC record next to an unrelated TXT record"
+    },
+    {
+      "sample": "eval_realworld_random.json",
+      "domain": "westernunion.com",
+      "fact": "spf_valid",
+      "mailguard": true,
+      "checkdmarc": false,
+      "verdict": "MailGuard right",
+      "evidence": "two TXT records mention spf1, but one starts with a literal quote (\"\\\"v=spf1\"), so only one record is an SPF record (RFC 7208 \u00a74.5); checkdmarc counts two and reports a PermError"
+    }
+  ]
+}

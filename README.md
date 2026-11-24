@@ -395,6 +395,18 @@ python eval_rollout.py            # -> eval_rollout.json
 # 300 real domains vs checkdmarc (live DNS; frozen sample in data/realworld-sample.txt)
 python eval_realworld.py          # -> eval_realworld.json
 
+# 700 more real domains, drawn at random (live DNS)
+python eval_realworld.py data/realworld-random-700.txt eval_realworld_random.json
+
+# Hand-checked verdict for every real-domain disagreement (reads the two runs above)
+python eval_adjudicate.py         # -> eval_adjudicate.json
+
+# Rollout gate, second frozen set of 50 generated scenarios (offline)
+python eval_rollout_holdout.py    # -> eval_rollout_holdout.json
+
+# Score sensitivity to the weights and caps, 1,000 real domains (live DNS)
+python eval_sensitivity.py        # -> eval_sensitivity.json
+
 # False alarms: 40 more clean controls, plus the real-world rate (offline)
 python eval_clean.py             # -> eval_clean.json
 

@@ -5,7 +5,7 @@ dmarc_analyzer.py — Comprehensive DMARC analysis with URI validation.
 import logging
 
 from email_checker.dns_collecter import safe_dns_query
-from email_checker.domains import registrable_domain
+from email_checker.domains import is_public_suffix, registrable_domain
 
 logger = logging.getLogger(__name__)
 
@@ -230,7 +230,9 @@ def find_dmarc_records(domain: str) -> tuple:
     Receivers apply the organizational domain's policy to subdomains without
     their own record (RFC 7489 §6.6.3). The organizational domain comes from
     the Public Suffix List, so mail.example.co.uk falls back to
-    example.co.uk and never to the co.uk suffix.
+    example.co.uk. Only after that comes the public suffix itself: registries
+    such as .gov and gov.uk publish a policy for every domain under them
+    (RFC 9091, PSD DMARC).
     """
     records = _dmarc_records_at(domain)
     if records:
@@ -240,6 +242,11 @@ def find_dmarc_records(domain: str) -> tuple:
         records = _dmarc_records_at(org)
         if records:
             return records, org
+    suffix = org.partition(".")[2]  # the public suffix of a registrable domain is all but its first label
+    if suffix and org != suffix:
+        records = _dmarc_records_at(suffix)
+        if records:
+            return records, suffix
     return [], domain
 
 
@@ -288,6 +295,7 @@ def analyze_dmarc(domain: str) -> dict:
 
     dmarc_records, policy_domain = find_dmarc_records(domain)
     inherited = policy_domain != domain
+    psd = inherited and is_public_suffix(policy_domain)
 
     if not dmarc_records:
         result["issues"].append(
@@ -319,13 +327,23 @@ def analyze_dmarc(domain: str) -> dict:
     if inherited:
         # Subdomains get sp= when set, otherwise the parent's p=
         effective_policy = tags.get("sp", tags.get("p", "none")).lower()
-        result["issues"].append(
-            {
-                "type": "inherited_policy",
-                "severity": "low",
-                "description": f"No DMARC record at {domain}; the policy from {policy_domain} applies (p={effective_policy}).",
-            }
-        )
+        if psd:
+            result["issues"].append(
+                {
+                    "type": "psd_policy_only",
+                    "severity": "high" if effective_policy == "none" else "medium",
+                    "description": f"No DMARC record of your own: only the .{policy_domain} registry's public-suffix policy covers {domain} "
+                    f"(p={effective_policy}), and only at receivers that support RFC 9091. Its reports go to the registry, not to you.",
+                }
+            )
+        else:
+            result["issues"].append(
+                {
+                    "type": "inherited_policy",
+                    "severity": "low",
+                    "description": f"No DMARC record at {domain}; the policy from {policy_domain} applies (p={effective_policy}).",
+                }
+            )
 
     if len(dmarc_records) > 1:
         effective_policy = "none"  # RFC 7489 §6.6.3: receivers then apply no policy
@@ -334,19 +352,20 @@ def analyze_dmarc(domain: str) -> dict:
         "policy": effective_policy,
         "policy_domain": policy_domain,
         "inherited": inherited,
+        "psd": psd,
         "subdomain_policy": tags.get("sp", "").lower() if "sp" in tags else None,
         "percentage": (
             int(tags.get("pct", 100)) if tags.get("pct", "").isdigit() else 100
         ),
         "adkim": tags.get("adkim", "r").lower(),
         "aspf": tags.get("aspf", "r").lower(),
-        "has_reporting": "rua" in tags,
+        "has_reporting": "rua" in tags and not psd,  # a registry's rua reports never reach the owner
         "rua": tags.get("rua", "").split(",") if "rua" in tags else [],
         "ruf": tags.get("ruf", "").split(",") if "ruf" in tags else [],
         "tags": tags,
     }
 
-    external_issues, external = check_external_reporting(policy_domain, result["analysis"]["rua"])
+    external_issues, external = ([], []) if psd else check_external_reporting(policy_domain, result["analysis"]["rua"])
     result["analysis"]["external_reporting"] = external
     result["issues"].extend(external_issues)
 

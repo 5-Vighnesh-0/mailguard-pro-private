@@ -19,16 +19,15 @@
     },
     "development_clean_controls": 8,
     "real_world": {
-      "checkdmarc_rated_valid": 162,
-      "mailguard_called_invalid": 4,
+      "checkdmarc_rated_valid": 161,
+      "mailguard_called_invalid": 3,
       "domains": [
         "aps.org",
         "ultradns.biz",
-        "ultradns.net",
-        "tfkc.de"
+        "ultradns.net"
       ],
-      "rate_pct": 2.5,
-      "upper95_pct": 6.2
+      "rate_pct": 1.9,
+      "upper95_pct": 5.3
     }
   },
   "rows": [
