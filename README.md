@@ -148,7 +148,7 @@ python eval_sensitivity.py
 `docs/evaluation-snapshot.md` lists every number with its denominator. The committed `.json` files
 are the runs reported.
 
-## Expected output
+## Expected output 
 
 Offline scripts reproduce exactly. Live-DNS scripts drift as real domains change their records, so
 expect numbers close to these:
