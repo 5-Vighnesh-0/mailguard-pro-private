@@ -243,8 +243,8 @@ The adjudication found four MailGuard bugs, all now fixed with tests:
 | *MailGuard, the 17 scenarios with no hard case* | *17/17* | *0* | *0* |
 
 Every MailGuard error comes from the three hard profiles built in on purpose:
-- **7 unsafe "ready":** a legitimate sender failing on a few messages, under the 1% noise floor.
-- **4 unsafe "ready":** your own server with no authentication and no confirmed reverse DNS.
+- **10 unsafe "ready":** a legitimate sender failing on a few messages, under the 1% noise floor (6); your own
+  server with no authentication and no confirmed reverse DNS (3); both in the same scenario (1).
 - **6 needless "wait":** a spoofer that passes SPF for its own domain.
 
 ### Score sensitivity: 996 real domains (`eval_sensitivity.py`)
