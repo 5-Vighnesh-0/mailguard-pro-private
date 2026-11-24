@@ -14,8 +14,7 @@ false-positive rate of about 31%).
     venv/bin/python eval_clean.py        # -> eval_clean.json
 """
 import json
-
-from scipy.stats import beta
+import math
 
 from eval_holdout import ED25519
 from eval_labeled import CLEAN, K2048, rsa_pub, run, set_txt
@@ -96,8 +95,16 @@ EXTRA = [
 
 
 def upper95(fp: int, n: int) -> float:
-    """Two-sided 95% Clopper-Pearson upper bound on a rate with fp events in n trials."""
-    return 1.0 if fp >= n else float(beta.ppf(0.975, fp + 1, n - fp))
+    """Two-sided 95% Clopper-Pearson upper bound on a rate with fp events in n trials:
+    the rate p at which seeing fp or fewer has probability 2.5% (found by bisection)."""
+    if fp >= n:
+        return 1.0
+    lo, hi = fp / n, 1.0
+    for _ in range(60):
+        p = (lo + hi) / 2
+        cdf = sum(math.comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(fp + 1))
+        lo, hi = (p, hi) if cdf > 0.025 else (lo, p)
+    return lo
 
 
 def real_world():
