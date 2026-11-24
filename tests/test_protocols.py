@@ -88,3 +88,56 @@ class TestSpfVoidLookups:
         monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): [rec]}))
         r = spf_analyzer.analyze_spf("example.com")
         assert 255 < len(rec) <= 450 and r["score"] == 40
+
+    def test_unknown_mechanism_in_an_include_is_permerror(self, monkeypatch):
+        # Yandex's _spf-ipv4-x.yandex.ru really publishes "ipv4:" (checkdmarc caught it, we didn't)
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({
+            ("example.com", "TXT"): ["v=spf1 include:_spf.example.net -all"],
+            ("_spf.example.net", "TXT"): ["v=spf1 ipv4:192.0.2.0/24 ip4:198.51.100.0/24 ~all"],
+        }))
+        r = spf_analyzer.analyze_spf("example.com")
+        assert r["analysis"]["permerror"]
+        issue = next(i for i in r["issues"] if i["type"] == "include_invalid_spf")
+        assert "ipv4:192.0.2.0/24" in issue["description"]
+
+    def test_long_include_chain_is_counted_in_full(self, monkeypatch):
+        # appsflyer.com: spf -> spf1 -> ... -> spf5; a depth cap of 5 undercounted it (checkdmarc caught it)
+        table = {("example.com", "TXT"): ["v=spf1 include:s0.example.net -all"]}
+        for i in range(7):
+            table[(f"s{i}.example.net", "TXT")] = [f"v=spf1 include:s{i + 1}.example.net ~all"]
+        table[("s7.example.net", "TXT")] = ["v=spf1 ip4:192.0.2.1 ~all"]
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns(table))
+        r = spf_analyzer.analyze_spf("example.com")
+        assert r["analysis"]["lookup_count"] == 8 and not r["analysis"]["permerror"]
+
+    def test_glued_verification_token_is_permerror(self, monkeypatch):
+        # fanfiction.net / venturebeat.com: "-all" + "google-site-verification=..." with no space between
+        for rec in (["v=spf1 ip4:192.0.2.1 -allgoogle-site-verification=abc"], ["v=spf1 ip4:192.0.2.1 ~allapple-domain-verification=x"]):
+            monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): rec}))
+            r = spf_analyzer.analyze_spf("example.com")
+            assert r["analysis"]["permerror"] and any(i["type"] == "unknown_mechanism" for i in r["issues"])
+
+    def test_unknown_well_formed_modifier_is_ignored(self, monkeypatch):
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): ["v=spf1 ip4:192.0.2.1 foo.bar=baz -all"]}))
+        assert not spf_analyzer.analyze_spf("example.com")["analysis"]["permerror"]
+
+    def test_include_loop_is_permerror(self, monkeypatch):
+        # rule34.gg includes itself
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): ["v=spf1 ip4:192.0.2.1 include:example.com ~all"]}))
+        r = spf_analyzer.analyze_spf("example.com")
+        assert r["analysis"]["permerror"] and any("loop" in i["description"] for i in r["issues"])
+
+    def test_same_include_in_two_branches_is_not_a_loop(self, monkeypatch):
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({
+            ("example.com", "TXT"): ["v=spf1 include:a.example.net include:b.example.net -all"],
+            ("a.example.net", "TXT"): ["v=spf1 include:_spf.example.org ~all"],
+            ("b.example.net", "TXT"): ["v=spf1 include:_spf.example.org ~all"],
+            ("_spf.example.org", "TXT"): ["v=spf1 ip4:192.0.2.0/24 ~all"],
+        }))
+        assert not spf_analyzer.analyze_spf("example.com")["analysis"]["permerror"]
+
+    def test_bad_ip_values_are_permerror(self, monkeypatch):
+        # can.az publishes "ip4:" with nothing after it
+        for rec in ("v=spf1 ip4: ~all", "v=spf1 ip4:2001:db8::1 ~all", "v=spf1 ip4:192.0.2.0/28ip4:198.51.100.1 ~all"):
+            monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({("example.com", "TXT"): [rec]}))
+            assert spf_analyzer.analyze_spf("example.com")["analysis"]["permerror"], rec

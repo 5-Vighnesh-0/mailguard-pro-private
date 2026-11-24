@@ -178,3 +178,24 @@ Of checkdmarc's 6:
 **Real world (from `eval_realworld.json`):**
 - Of the 162 domains whose SPF checkdmarc rated valid, MailGuard called 4 invalid: **2.5%, 95% bound ≤ 6.2%**.
 - 3 of those 4 are `include:` targets with no SPF record (a PermError under RFC 7208).
+
+## 6. After fixing the misses (2026-11-24, Presentation 3 feedback)
+
+The professor asked us to match checkdmarc on the checks both tools perform, then re-run the holdout. Fixed in the
+group code (ported from the development branch, each with a unit test):
+- SPF: invalid terms inside *included* records, include loops, empty or malformed `ip4:`/`ip6:`, glued tokens, include
+  chains deeper than 5, and overly broad `ip4`/`ip6` ranges
+- DMARC: `fo=` validation; an advisory notice for tags RFC 9989 removed (`pct`, `ri`, `rf`)
+- DKIM: unknown key types (`k=dsa`)
+- Rollout gate: a failing source whose forward-confirmed reverse DNS is the report domain's own is "yours, unauthenticated"
+  and blocks readiness, instead of being counted as spoofing
+
+| | First run (frozen) | After fixes |
+|---|---|---|
+| Holdout, shared with checkdmarc | 10/15 (checkdmarc 12/15) | **15/15** (checkdmarc 12/15) |
+| Holdout, outside checkdmarc's scope | 1/2 | 2/2 |
+| Rollout gate, 10 scenarios | 9/10 | 10/10 |
+| False positives, 50 clean domains | 0/50 | 0/50 |
+
+The after-fix numbers are **not** fresh holdout scores: the fixes were made after seeing the misses. The frozen first-run
+results are kept in `eval_holdout_first_run.json` and `eval_rollout_first_run.json`.

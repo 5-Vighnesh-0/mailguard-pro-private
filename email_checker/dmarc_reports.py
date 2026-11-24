@@ -85,6 +85,11 @@ FIXES = {
         "Turn on DKIM signing with your domain in that service (custom DKIM) or give it a custom "
         "return-path on your domain so SPF aligns.",
     ),
+    "yours_unauthenticated": (
+        "Passes neither SPF nor DKIM, but its reverse DNS is confirmed to be one of your own hosts. "
+        "Likely a server of yours (an app, a printer, an old mail server) that sends without authentication.",
+        "Add it to SPF and sign its mail with DKIM before p=reject, or p=reject will block it.",
+    ),
     "unauthenticated": (
         "Passes neither SPF nor DKIM for any domain. Likely spoofing, or a server of yours with no authentication.",
         "If you don't recognise it, this is exactly what p=reject blocks. If it's yours, add it to SPF "
@@ -93,8 +98,31 @@ FIXES = {
 }
 
 
-def summarize_report(data: bytes, filename: str) -> dict:
-    """Summarize one aggregate report. `filename` is only used for messages; format is sniffed."""
+def own_host(ip: str, domain: str) -> bool:
+    """True when the IP's reverse DNS name is under `domain` and resolves back to the IP (forward-confirmed).
+    Anyone can point their own reverse DNS at your name, so an unconfirmed PTR proves nothing."""
+    import ipaddress
+
+    from email_checker.dns_collecter import safe_dns_query
+    domain = (domain or "").lower().rstrip(".")
+    try:
+        addr = ipaddress.ip_address(ip)
+        for name in (n.rstrip(".").lower() for n in safe_dns_query(addr.reverse_pointer, "PTR")):
+            if (name == domain or name.endswith("." + domain)) and any(
+                    ipaddress.ip_address(a) == addr for a in safe_dns_query(name, "A" if addr.version == 4 else "AAAA")):
+                return True
+    except Exception:  # bad IP or DNS failure: not shown to be ours
+        pass
+    return False
+
+
+MAX_OWNER_CHECKS = 20  # reverse-DNS lookups per report, for the busiest failing sources
+
+
+def summarize_report(data: bytes, filename: str, is_own=None) -> dict:
+    """Summarize one aggregate report. `filename` is only used for messages; format is sniffed.
+    `is_own(ip, domain)` (e.g. own_host) marks unauthenticated sources that are the domain's own
+    servers; without it, every source passing nothing counts as spoofing."""
     root = _parse(_decompress(data))
     meta, pol = root.find("report_metadata"), root.find("policy_published")
     sources: dict[str, dict] = {}
@@ -139,24 +167,31 @@ def summarize_report(data: bytes, filename: str) -> dict:
     total = sum(s["count"] for s in sources.values())
     passed = sum(s["dmarc_pass"] for s in sources.values())
     ordered = sorted(sources.values(), key=lambda s: -s["count"])
-    # p=reject is meant to stop unauthenticated senders, so only a misaligned source (likely a
-    # legitimate service of yours) blocks readiness; spoofers are listed as what enforcement stops
-    blocked, spoofing = [], []
+    # p=reject is meant to stop unauthenticated senders, so only a source that is likely yours (a
+    # misaligned service, or a host whose confirmed reverse DNS is yours) blocks readiness; spoofers
+    # are listed as what enforcement stops
+    report_domain = _text(pol, "domain")
+    blocked, spoofing, checks = [], [], 0
     for s in ordered:
         if not s["dmarc_fail"]:
             s.update(classification="pass", explanation="Passes DMARC: aligned SPF or DKIM.", fix=None)
             continue
-        cls = "misaligned" if s["source_ip"] in raw_pass_on_fail else "unauthenticated"
+        if s["source_ip"] in raw_pass_on_fail:
+            cls = "misaligned"
+        elif is_own and checks < MAX_OWNER_CHECKS and (checks := checks + 1) and is_own(s["source_ip"], report_domain):
+            cls = "yours_unauthenticated"
+        else:
+            cls = "unauthenticated"
         s.update(classification=cls, explanation=FIXES[cls][0], fix=FIXES[cls][1])
         if s["dmarc_fail"] >= total * TRIVIAL_SHARE:
-            (blocked if cls == "misaligned" else spoofing).append(s["source_ip"])
+            (spoofing if cls == "unauthenticated" else blocked).append(s["source_ip"])
 
     failing = sum(1 for s in ordered if s["dmarc_fail"])
     if not total:
         summary = "No messages in this report, so it shows nothing about readiness."
     elif blocked:
         summary = (f"Not ready in this report: {len(blocked)} likely legitimate source{'s' if len(blocked) != 1 else ''} "
-                   "would be blocked by p=reject. Set up the misaligned services first.")
+                   "would be blocked by p=reject. Set those senders up first.")
     else:
         summary = ("Ready for p=reject in this report: every likely legitimate source passes DMARC"
                    + (f", and p=reject would stop {len(spoofing)} unauthenticated source{'s' if len(spoofing) != 1 else ''}. "

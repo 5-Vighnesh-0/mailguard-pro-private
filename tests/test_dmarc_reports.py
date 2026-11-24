@@ -222,3 +222,23 @@ def test_many_records_from_one_source_stay_fast():
     t = time.time()
     summarize_report(gzip.compress(xml), "r.xml.gz")
     assert time.time() - t < 5
+
+
+def test_own_unauthenticated_server_blocks_readiness():
+    """A source passing nothing whose confirmed reverse DNS is the domain's own is not counted as spoofing."""
+    own = lambda ip, domain: ip == "203.0.113.66" and domain == "example.com"
+    r = summarize_report(NOT_READY, "report.xml", is_own=own)
+    assert _source(r, "203.0.113.66")["classification"] == "yours_unauthenticated"
+    assert "203.0.113.66" in r["readiness"]["blocked"] and not r["readiness"]["spoofing_stopped"]
+    ready = summarize_report(READY, "report.xml", is_own=lambda ip, domain: False)
+    assert ready["readiness"]["ready"]
+
+
+def test_own_host_requires_forward_confirmed_ptr(monkeypatch):
+    from email_checker import dmarc_reports
+    answers = {("66.113.0.203.in-addr.arpa", "PTR"): ["mail.example.com."], ("mail.example.com", "A"): ["203.0.113.66"],
+               ("67.113.0.203.in-addr.arpa", "PTR"): ["mail.example.com."]}
+    monkeypatch.setattr("email_checker.dns_collecter.safe_dns_query", lambda n, t, **k: answers.get((n, t), []))
+    assert dmarc_reports.own_host("203.0.113.66", "example.com")
+    assert not dmarc_reports.own_host("203.0.113.67", "example.com")  # PTR claims our name but the name doesn't point back
+    assert not dmarc_reports.own_host("203.0.113.66", "other.org")

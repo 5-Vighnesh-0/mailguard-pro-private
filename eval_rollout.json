@@ -21,11 +21,9 @@
       ]
     },
     "mailguard": {
-      "correct": 9,
+      "correct": 10,
       "of": 10,
-      "unsafe_ready": [
-        "forgotten_internal_server"
-      ],
+      "unsafe_ready": [],
       "needless_wait": []
     }
   },
@@ -58,7 +56,7 @@
         "pass_rate": false,
         "mailguard": false
       },
-      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set up the misaligned services first."
+      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set those senders up first."
     },
     {
       "scenario": "forwarding_dkim_carries_it",
@@ -96,9 +94,9 @@
       "said_ready": {
         "dns_only": true,
         "pass_rate": false,
-        "mailguard": true
+        "mailguard": false
       },
-      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC, and p=reject would stop 1 unauthenticated source. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set those senders up first."
     },
     {
       "scenario": "crm_misaligned_plus_spoofing",
@@ -108,7 +106,7 @@
         "pass_rate": false,
         "mailguard": false
       },
-      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set up the misaligned services first."
+      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set those senders up first."
     },
     {
       "scenario": "heavy_spoofing_low_pass_rate",
