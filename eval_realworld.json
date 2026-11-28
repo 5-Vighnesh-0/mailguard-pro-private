@@ -1,13 +1,13 @@
 {
-  "generated_at": 1794632049,
+  "generated_at": 1795534186,
   "summary": {
     "n": 300,
     "errors": 0,
     "invalid_spf": {
-      "compared": 259,
-      "both": 86,
-      "mailguard_only": 4,
-      "checkdmarc_only": 11,
+      "compared": 258,
+      "both": 87,
+      "mailguard_only": 3,
+      "checkdmarc_only": 10,
       "neither": 158
     },
     "missing_dmarc": {
@@ -50,17 +50,15 @@
         "mailguard_valid": true
       },
       {
-        "domain": "can.az",
-        "spf_issues": [
-          "softfail_all"
-        ],
-        "checkdmarc_spf_error": "ip4 must have a value",
-        "mailguard_valid": true
-      },
-      {
         "domain": "elcorteingles.es",
         "spf_issues": [],
         "checkdmarc_spf_error": "The include target em9176.elcorteingles.es has no SPF record, which RFC 7208 \u00a7 5.2 defines as a permanent error (permerror): An SPF record does not exist.",
+        "mailguard_valid": true
+      },
+      {
+        "domain": "globaltimes.cn",
+        "spf_issues": [],
+        "checkdmarc_spf_error": "An SPF record does not exist.",
         "mailguard_valid": true
       },
       {
@@ -69,14 +67,6 @@
           "softfail_all"
         ],
         "checkdmarc_spf_error": "An SPF record does not exist.",
-        "mailguard_valid": true
-      },
-      {
-        "domain": "nitrotype.com",
-        "spf_issues": [
-          "softfail_all"
-        ],
-        "checkdmarc_spf_error": "Parsing the SPF record requires 11/10 maximum DNS lookups (RFC 7208 \u00a7 4.6.4)",
         "mailguard_valid": true
       },
       {
@@ -122,14 +112,6 @@
         ],
         "checkdmarc_spf_error": "The include target mail.mplaurora.co.uk has no SPF record, which RFC 7208 \u00a7 5.2 defines as a permanent error (permerror): All nameservers failed to answer the query mail.mplaurora.co.uk. IN TXT: Server Do53:127.0.0.53@53 answered SERVFAIL",
         "mailguard_valid": true
-      },
-      {
-        "domain": "tfkc.de",
-        "spf_issues": [
-          "no_spf_record"
-        ],
-        "checkdmarc_spf_error": null,
-        "mailguard_valid": false
       }
     ]
   },
@@ -277,7 +259,12 @@
         "unknown_mechanism",
         "unknown_mechanism",
         "unknown_mechanism",
-        "unknown_mechanism"
+        "unknown_mechanism",
+        "invalid_ip",
+        "invalid_ip",
+        "invalid_ip",
+        "invalid_ip",
+        "invalid_ip"
       ],
       "checkdmarc_spf_error": null
     },
@@ -340,28 +327,28 @@
     {
       "domain": "allpanelexch9.game",
       "ours": {
-        "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 1,
-        "spf_all": "softfail",
+        "spf": false,
+        "spf_valid": false,
+        "spf_lookups": null,
+        "spf_all": null,
         "dmarc": false,
         "dmarc_policy": null,
-        "mx_count": 5,
+        "mx_count": null,
         "dkim": false
       },
       "reference": {
-        "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 1,
-        "spf_all": "softfail",
+        "spf": false,
+        "spf_valid": false,
+        "spf_lookups": null,
+        "spf_all": null,
         "dmarc": false,
         "dmarc_policy": null,
-        "mx_count": 5,
+        "mx_count": 0,
         "dkim": false
       },
       "timed_out": [],
       "spf_issues": [
-        "softfail_all"
+        "no_spf_record"
       ],
       "checkdmarc_spf_error": null
     },
@@ -369,27 +356,27 @@
       "domain": "ancestry.co.uk",
       "ours": {
         "spf": true,
-        "spf_valid": false,
-        "spf_lookups": 11,
-        "spf_all": "fail",
+        "spf_valid": true,
+        "spf_lookups": 1,
+        "spf_all": "softfail",
         "dmarc": true,
-        "dmarc_policy": "quarantine",
+        "dmarc_policy": "none",
         "mx_count": 2,
-        "dkim": false
+        "dkim": true
       },
       "reference": {
         "spf": true,
-        "spf_valid": false,
-        "spf_lookups": 11,
-        "spf_all": "fail",
+        "spf_valid": true,
+        "spf_lookups": 1,
+        "spf_all": "softfail",
         "dmarc": true,
-        "dmarc_policy": "quarantine",
+        "dmarc_policy": "none",
         "mx_count": 2,
-        "dkim": false
+        "dkim": true
       },
       "timed_out": [],
       "spf_issues": [
-        "too_many_lookups"
+        "softfail_all"
       ],
       "checkdmarc_spf_error": null
     },
@@ -842,7 +829,7 @@
       "domain": "can.az",
       "ours": {
         "spf": true,
-        "spf_valid": true,
+        "spf_valid": false,
         "spf_lookups": 2,
         "spf_all": "softfail",
         "dmarc": false,
@@ -862,35 +849,35 @@
       },
       "timed_out": [],
       "spf_issues": [
-        "softfail_all"
+        "softfail_all",
+        "invalid_ip"
       ],
-      "checkdmarc_spf_error": "ip4 must have a value"
+      "checkdmarc_spf_error": null
     },
     {
       "domain": "cargocollective.com",
       "ours": {
         "spf": true,
-        "spf_valid": false,
-        "spf_lookups": 1,
+        "spf_valid": true,
+        "spf_lookups": 3,
         "spf_all": "softfail",
-        "dmarc": false,
-        "dmarc_policy": null,
+        "dmarc": true,
+        "dmarc_policy": "none",
         "mx_count": 2,
         "dkim": false
       },
       "reference": {
-        "spf": false,
-        "spf_valid": false,
-        "spf_lookups": null,
-        "spf_all": null,
-        "dmarc": false,
+        "spf": true,
+        "spf_valid": true,
+        "spf_lookups": 3,
+        "spf_all": "softfail",
+        "dmarc": true,
         "dmarc_policy": null,
         "mx_count": 2,
         "dkim": false
       },
       "timed_out": [],
       "spf_issues": [
-        "multiple_spf_records",
         "softfail_all"
       ],
       "checkdmarc_spf_error": null
@@ -958,7 +945,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 14,
+        "spf_lookups": 7,
         "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "none",
@@ -968,8 +955,8 @@
       "reference": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 13,
-        "spf_all": "fail",
+        "spf_lookups": null,
+        "spf_all": null,
         "dmarc": true,
         "dmarc_policy": "none",
         "mx_count": 1,
@@ -977,7 +964,7 @@
       },
       "timed_out": [],
       "spf_issues": [
-        "too_many_lookups"
+        "include_without_spf"
       ],
       "checkdmarc_spf_error": null
     },
@@ -1043,8 +1030,8 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 4,
-        "spf_all": "softfail",
+        "spf_lookups": 13,
+        "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "none",
         "mx_count": 5,
@@ -1063,7 +1050,7 @@
       "timed_out": [],
       "spf_issues": [
         "multiple_spf_records",
-        "softfail_all"
+        "too_many_lookups"
       ],
       "checkdmarc_spf_error": null
     },
@@ -1072,8 +1059,8 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 1,
-        "spf_all": "neutral",
+        "spf_lookups": 0,
+        "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
@@ -1091,8 +1078,7 @@
       },
       "timed_out": [],
       "spf_issues": [
-        "multiple_spf_records",
-        "neutral_all"
+        "multiple_spf_records"
       ],
       "checkdmarc_spf_error": null
     },
@@ -1449,18 +1435,18 @@
         "dkim": false
       },
       "reference": {
-        "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 5,
-        "spf_all": "fail",
+        "spf": false,
+        "spf_valid": false,
+        "spf_lookups": null,
+        "spf_all": null,
         "dmarc": true,
         "dmarc_policy": "quarantine",
-        "mx_count": 2,
+        "mx_count": 0,
         "dkim": false
       },
       "timed_out": [],
       "spf_issues": [],
-      "checkdmarc_spf_error": null
+      "checkdmarc_spf_error": "An SPF record does not exist."
     },
     {
       "domain": "grafana.net",
@@ -1501,7 +1487,7 @@
         "dmarc": false,
         "dmarc_policy": null,
         "mx_count": null,
-        "dkim": false
+        "dkim": true
       },
       "reference": {
         "spf": true,
@@ -1554,7 +1540,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 9,
+        "spf_lookups": 8,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "none",
@@ -1920,7 +1906,7 @@
         "spf": true,
         "spf_valid": false,
         "spf_lookups": 5,
-        "spf_all": "fail",
+        "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
         "mx_count": 5,
@@ -1938,7 +1924,8 @@
       },
       "timed_out": [],
       "spf_issues": [
-        "multiple_spf_records"
+        "multiple_spf_records",
+        "softfail_all"
       ],
       "checkdmarc_spf_error": null
     },
@@ -1947,7 +1934,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 4,
+        "spf_lookups": 5,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -2032,7 +2019,7 @@
       "domain": "maharashtra.gov.in",
       "ours": {
         "spf": true,
-        "spf_valid": true,
+        "spf_valid": false,
         "spf_lookups": 4,
         "spf_all": "fail",
         "dmarc": true,
@@ -2041,17 +2028,19 @@
         "dkim": true
       },
       "reference": {
-        "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 4,
-        "spf_all": "fail",
+        "spf": false,
+        "spf_valid": false,
+        "spf_lookups": null,
+        "spf_all": null,
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 3,
         "dkim": true
       },
       "timed_out": [],
-      "spf_issues": [],
+      "spf_issues": [
+        "multiple_spf_records"
+      ],
       "checkdmarc_spf_error": null
     },
     {
@@ -2145,7 +2134,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 7,
+        "spf_lookups": 8,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "reject",
@@ -2345,7 +2334,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 3,
+        "spf_lookups": 4,
         "spf_all": "softfail",
         "dmarc": false,
         "dmarc_policy": null,
@@ -2365,7 +2354,6 @@
       "timed_out": [],
       "spf_issues": [
         "multiple_spf_records",
-        "include_without_spf",
         "softfail_all"
       ],
       "checkdmarc_spf_error": null
@@ -2460,7 +2448,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 1,
+        "spf_lookups": 3,
         "spf_all": "fail",
         "dmarc": false,
         "dmarc_policy": null,
@@ -2487,8 +2475,8 @@
       "domain": "nitrotype.com",
       "ours": {
         "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 10,
+        "spf_valid": false,
+        "spf_lookups": 11,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -2507,9 +2495,10 @@
       },
       "timed_out": [],
       "spf_issues": [
+        "too_many_lookups",
         "softfail_all"
       ],
-      "checkdmarc_spf_error": "Parsing the SPF record requires 11/10 maximum DNS lookups (RFC 7208 \u00a7 4.6.4)"
+      "checkdmarc_spf_error": null
     },
     {
       "domain": "nngroup.com",
@@ -2601,7 +2590,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 1,
+        "spf_lookups": 5,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "none",
@@ -2854,7 +2843,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 28,
+        "spf_lookups": 19,
         "spf_all": "softfail",
         "dmarc": false,
         "dmarc_policy": null,
@@ -2874,7 +2863,9 @@
       "timed_out": [],
       "spf_issues": [
         "include_without_spf",
+        "include_invalid_spf",
         "include_without_spf",
+        "include_invalid_spf",
         "too_many_lookups",
         "softfail_all"
       ],
@@ -2913,7 +2904,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 11,
+        "spf_lookups": 12,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -2999,7 +2990,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 6,
+        "spf_lookups": 8,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "reject",
@@ -3057,7 +3048,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 9,
+        "spf_lookups": 8,
         "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -3067,7 +3058,7 @@
       "reference": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 9,
+        "spf_lookups": 8,
         "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -3109,7 +3100,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 9,
+        "spf_lookups": 8,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -3119,7 +3110,7 @@
       "reference": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 9,
+        "spf_lookups": 8,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -3220,7 +3211,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 0,
+        "spf_lookups": 4,
         "spf_all": "fail",
         "dmarc": false,
         "dmarc_policy": null,
@@ -3547,7 +3538,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 2,
+        "spf_lookups": 1,
         "spf_all": "softfail",
         "dmarc": false,
         "dmarc_policy": null,
@@ -3630,8 +3621,8 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 3,
-        "spf_all": "softfail",
+        "spf_lookups": 1,
+        "spf_all": "neutral",
         "dmarc": true,
         "dmarc_policy": "none",
         "mx_count": 3,
@@ -3650,7 +3641,7 @@
       "timed_out": [],
       "spf_issues": [
         "multiple_spf_records",
-        "softfail_all"
+        "neutral_all"
       ],
       "checkdmarc_spf_error": null
     },
@@ -3733,6 +3724,7 @@
       "timed_out": [],
       "spf_issues": [
         "no_all_mechanism",
+        "unknown_mechanism",
         "unknown_mechanism"
       ],
       "checkdmarc_spf_error": null
@@ -3742,7 +3734,7 @@
       "ours": {
         "spf": true,
         "spf_valid": false,
-        "spf_lookups": 0,
+        "spf_lookups": 1,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -4892,7 +4884,7 @@
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 2,
-        "dkim": true
+        "dkim": false
       },
       "timed_out": [],
       "spf_issues": [
@@ -5853,7 +5845,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 6,
+        "spf_lookups": 3,
         "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "reject",
@@ -5863,7 +5855,7 @@
       "reference": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 6,
+        "spf_lookups": 3,
         "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "reject",
@@ -6041,7 +6033,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 6,
+        "spf_lookups": 7,
         "spf_all": "softfail",
         "dmarc": true,
         "dmarc_policy": "quarantine",
@@ -6680,7 +6672,7 @@
         "spf_lookups": 6,
         "spf_all": "fail",
         "dmarc": true,
-        "dmarc_policy": "quarantine",
+        "dmarc_policy": "reject",
         "mx_count": 2,
         "dkim": true
       },
@@ -6690,7 +6682,7 @@
         "spf_lookups": 6,
         "spf_all": "fail",
         "dmarc": true,
-        "dmarc_policy": "quarantine",
+        "dmarc_policy": "reject",
         "mx_count": 2,
         "dkim": true
       },
@@ -6985,8 +6977,8 @@
         "spf_all": null,
         "dmarc": false,
         "dmarc_policy": null,
-        "mx_count": null,
-        "dkim": false
+        "mx_count": 1,
+        "dkim": true
       },
       "reference": {
         "spf": false,
@@ -6995,8 +6987,8 @@
         "spf_all": null,
         "dmarc": false,
         "dmarc_policy": null,
-        "mx_count": 0,
-        "dkim": false
+        "mx_count": 1,
+        "dkim": true
       },
       "timed_out": [],
       "spf_issues": [
@@ -7007,28 +6999,28 @@
     {
       "domain": "qq.com",
       "ours": {
-        "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 8,
-        "spf_all": "softfail",
-        "dmarc": true,
-        "dmarc_policy": "quarantine",
-        "mx_count": 3,
-        "dkim": false
+        "spf": false,
+        "spf_valid": false,
+        "spf_lookups": null,
+        "spf_all": null,
+        "dmarc": false,
+        "dmarc_policy": null,
+        "mx_count": 1,
+        "dkim": true
       },
       "reference": {
-        "spf": true,
-        "spf_valid": true,
-        "spf_lookups": 8,
-        "spf_all": "softfail",
-        "dmarc": true,
-        "dmarc_policy": "quarantine",
-        "mx_count": 3,
-        "dkim": false
+        "spf": false,
+        "spf_valid": false,
+        "spf_lookups": null,
+        "spf_all": null,
+        "dmarc": false,
+        "dmarc_policy": null,
+        "mx_count": 1,
+        "dkim": true
       },
       "timed_out": [],
       "spf_issues": [
-        "softfail_all"
+        "no_spf_record"
       ],
       "checkdmarc_spf_error": null
     },
@@ -7143,29 +7135,27 @@
     {
       "domain": "rubika.ir",
       "ours": {
-        "spf": false,
-        "spf_valid": false,
-        "spf_lookups": null,
-        "spf_all": null,
+        "spf": true,
+        "spf_valid": true,
+        "spf_lookups": 2,
+        "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
         "dkim": false
       },
       "reference": {
-        "spf": false,
-        "spf_valid": false,
-        "spf_lookups": null,
-        "spf_all": null,
+        "spf": true,
+        "spf_valid": true,
+        "spf_lookups": 2,
+        "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "reject",
         "mx_count": 1,
         "dkim": false
       },
       "timed_out": [],
-      "spf_issues": [
-        "no_spf_record"
-      ],
+      "spf_issues": [],
       "checkdmarc_spf_error": null
     },
     {
@@ -7699,10 +7689,10 @@
     {
       "domain": "tfkc.de",
       "ours": {
-        "spf": false,
-        "spf_valid": false,
-        "spf_lookups": null,
-        "spf_all": null,
+        "spf": true,
+        "spf_valid": true,
+        "spf_lookups": 4,
+        "spf_all": "softfail",
         "dmarc": false,
         "dmarc_policy": null,
         "mx_count": null,
@@ -7720,7 +7710,7 @@
       },
       "timed_out": [],
       "spf_issues": [
-        "no_spf_record"
+        "softfail_all"
       ],
       "checkdmarc_spf_error": null
     },
@@ -8271,7 +8261,7 @@
       "ours": {
         "spf": true,
         "spf_valid": true,
-        "spf_lookups": 7,
+        "spf_lookups": 8,
         "spf_all": "fail",
         "dmarc": true,
         "dmarc_policy": "reject",

@@ -1,0 +1,839 @@
+{
+  "summary": {
+    "scenarios": 50,
+    "safe": 12,
+    "dns_only": {
+      "correct": 12,
+      "unsafe_ready": [
+        "gen00",
+        "gen01",
+        "gen03",
+        "gen04",
+        "gen05",
+        "gen07",
+        "gen08",
+        "gen09",
+        "gen10",
+        "gen11",
+        "gen12",
+        "gen14",
+        "gen16",
+        "gen17",
+        "gen19",
+        "gen20",
+        "gen22",
+        "gen23",
+        "gen24",
+        "gen25",
+        "gen26",
+        "gen29",
+        "gen30",
+        "gen31",
+        "gen32",
+        "gen35",
+        "gen36",
+        "gen37",
+        "gen38",
+        "gen39",
+        "gen40",
+        "gen41",
+        "gen42",
+        "gen43",
+        "gen44",
+        "gen46",
+        "gen47",
+        "gen_empty"
+      ],
+      "needless_wait": []
+    },
+    "pass_rate": {
+      "correct": 37,
+      "unsafe_ready": [
+        "gen17",
+        "gen23"
+      ],
+      "needless_wait": [
+        "gen02",
+        "gen06",
+        "gen13",
+        "gen18",
+        "gen21",
+        "gen27",
+        "gen28",
+        "gen33",
+        "gen34",
+        "gen45",
+        "gen48"
+      ]
+    },
+    "mailguard": {
+      "correct": 34,
+      "unsafe_ready": [
+        "gen01",
+        "gen17",
+        "gen19",
+        "gen23",
+        "gen25",
+        "gen29",
+        "gen36",
+        "gen37",
+        "gen38",
+        "gen43"
+      ],
+      "needless_wait": [
+        "gen02",
+        "gen06",
+        "gen21",
+        "gen33",
+        "gen45",
+        "gen48"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "scenario": "gen00",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen01",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen02",
+      "profiles": [
+        "own_aligned",
+        "esp_dkim_aligned",
+        "spoofer",
+        "spoofer_own_spf"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen03",
+      "profiles": [
+        "own_aligned",
+        "forwarder_dkim_survives",
+        "esp_dkim_aligned",
+        "esp_misaligned_few",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen04",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned",
+        "spoofer_own_spf",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen05",
+      "profiles": [
+        "own_aligned",
+        "forwarder_dkim_survives",
+        "own_unauth_noptr",
+        "spoofer",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen06",
+      "profiles": [
+        "own_aligned",
+        "spoofer_own_spf"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen07",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned",
+        "own_unauth_ptr",
+        "esp_misaligned_few",
+        "spoofer_own_spf",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen08",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "esp_misaligned",
+        "esp_spf_aligned",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen09",
+      "profiles": [
+        "own_aligned",
+        "esp_dkim_aligned",
+        "esp_misaligned",
+        "own_unauth_ptr",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen10",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen11",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned",
+        "forwarder_dkim_survives",
+        "esp_misaligned_few",
+        "spoofer",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen12",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen13",
+      "profiles": [
+        "own_aligned",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen14",
+      "profiles": [
+        "own_aligned",
+        "forwarder_dkim_survives",
+        "own_unauth_ptr",
+        "esp_misaligned",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen15",
+      "profiles": [
+        "own_aligned",
+        "forwarder_dkim_survives",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen16",
+      "profiles": [
+        "own_aligned",
+        "forwarder_dkim_survives",
+        "esp_misaligned_few",
+        "esp_misaligned",
+        "spoofer_own_spf",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen17",
+      "profiles": [
+        "own_aligned",
+        "esp_spf_aligned",
+        "esp_dkim_aligned",
+        "esp_misaligned_few"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen18",
+      "profiles": [
+        "own_aligned",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen19",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_noptr"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen20",
+      "profiles": [
+        "own_aligned",
+        "esp_spf_aligned",
+        "own_unauth_ptr"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen21",
+      "profiles": [
+        "own_aligned",
+        "esp_dkim_aligned",
+        "spoofer_own_spf"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen22",
+      "profiles": [
+        "own_aligned",
+        "esp_dkim_aligned",
+        "own_unauth_ptr",
+        "forwarder_dkim_survives",
+        "spoofer",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen23",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen24",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_noptr",
+        "own_unauth_ptr",
+        "esp_spf_aligned",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen25",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen26",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "own_unauth_noptr",
+        "esp_spf_aligned",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen27",
+      "profiles": [
+        "own_aligned",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen28",
+      "profiles": [
+        "own_aligned",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen29",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_noptr",
+        "forwarder_dkim_survives",
+        "esp_misaligned_few"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen30",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few",
+        "esp_spf_aligned",
+        "esp_misaligned"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen31",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "forwarder_dkim_survives",
+        "esp_dkim_aligned",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen32",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen33",
+      "profiles": [
+        "own_aligned",
+        "spoofer_own_spf",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen34",
+      "profiles": [
+        "own_aligned",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen35",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few",
+        "forwarder_dkim_survives",
+        "esp_misaligned",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen36",
+      "profiles": [
+        "own_aligned",
+        "esp_spf_aligned",
+        "esp_dkim_aligned",
+        "esp_misaligned_few",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen37",
+      "profiles": [
+        "own_aligned",
+        "esp_spf_aligned",
+        "own_unauth_noptr",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen38",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few",
+        "esp_dkim_aligned",
+        "forwarder_dkim_survives",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen39",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_noptr",
+        "spoofer",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen40",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned",
+        "own_unauth_ptr",
+        "esp_spf_aligned",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen41",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_noptr",
+        "esp_dkim_aligned",
+        "forwarder_dkim_survives",
+        "spoofer_own_spf"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen42",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen43",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_noptr",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      }
+    },
+    {
+      "scenario": "gen44",
+      "profiles": [
+        "own_aligned",
+        "own_unauth_ptr",
+        "spoofer",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen45",
+      "profiles": [
+        "own_aligned",
+        "spoofer_own_spf"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen46",
+      "profiles": [
+        "own_aligned",
+        "esp_dkim_aligned",
+        "own_unauth_ptr",
+        "spoofer"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen47",
+      "profiles": [
+        "own_aligned",
+        "esp_misaligned_few",
+        "own_unauth_ptr",
+        "esp_misaligned"
+      ],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen48",
+      "profiles": [
+        "own_aligned",
+        "spoofer",
+        "spoofer_own_spf"
+      ],
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    },
+    {
+      "scenario": "gen_empty",
+      "profiles": [],
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      }
+    }
+  ]
+}

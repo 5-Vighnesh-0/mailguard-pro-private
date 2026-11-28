@@ -153,6 +153,22 @@ class TestDmarcInheritance:
         assert r["analysis"]["policy"] == "reject"  # sp= applies to subdomains
         assert not any(i["type"] == "no_dmarc_record" for i in r["issues"])
 
+    def test_public_suffix_policy_applies_when_nothing_else(self, monkeypatch):
+        # ny.gov: no record of its own; CISA's _dmarc.gov (RFC 9091) has sp=none, so existing domains only get monitoring
+        psd = "v=DMARC1; p=reject; sp=none; np=reject; rua=mailto:dotgov_dmarc@cisa.dhs.gov; psd=y"
+        monkeypatch.setattr(dmarc_analyzer, "safe_dns_query", fake_dns({("_dmarc.gov", "TXT"): [psd]}))
+        r = dmarc_analyzer.analyze_dmarc("ny.gov")
+        a = r["analysis"]
+        assert r["exists"] and a["psd"] and a["policy_domain"] == "gov" and a["policy"] == "none"
+        assert not a["has_reporting"] and a["external_reporting"] == []  # the reports go to the registry, not the owner
+        assert any(i["type"] == "psd_policy_only" for i in r["issues"])
+
+    def test_public_suffix_is_not_used_when_org_has_a_record(self, monkeypatch):
+        monkeypatch.setattr(dmarc_analyzer, "safe_dns_query", fake_dns({
+            ("_dmarc.ny.gov", "TXT"): ["v=DMARC1; p=reject"], ("_dmarc.gov", "TXT"): ["v=DMARC1; p=none; psd=y"]}))
+        r = dmarc_analyzer.analyze_dmarc("mail.ny.gov")
+        assert r["analysis"]["policy_domain"] == "ny.gov" and not r["analysis"]["psd"]
+
     def test_own_record_wins(self, monkeypatch):
         monkeypatch.setattr(
             dmarc_analyzer,

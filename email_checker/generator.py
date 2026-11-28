@@ -134,9 +134,9 @@ def _dmarc_record(domain: str, results: dict) -> dict | None:
     host = f"_dmarc.{a.get('policy_domain', domain)}" if a.get("inherited") else f"_dmarc.{domain}"
     base = {"id": "dmarc", "title": "DMARC", "host": host, "type": "TXT", "current": dmarc.get("raw_record") or None}
 
-    if not dmarc.get("exists"):
+    if not dmarc.get("exists") or a.get("psd"):  # a registry's public-suffix policy is no substitute for your own record
         value = f"v=DMARC1; p=none; rua=mailto:dmarc-reports@{domain}; fo=1"
-        return {**base, "host": f"_dmarc.{domain}", "status": "new", "value": value, "strings": [value], "notes": ["Starts in monitoring mode. Create the dmarc-reports mailbox (or use a DMARC report service) and review reports for 2–4 weeks before tightening."]}
+        return {**base, "host": f"_dmarc.{domain}", "current": None, "status": "new", "value": value, "strings": [value], "notes": ["Starts in monitoring mode. Create the dmarc-reports mailbox (or use a DMARC report service) and review reports for 2–4 weeks before tightening."]}
 
     tags = dict(a.get("tags", {}))
     policy = a.get("policy", "none")

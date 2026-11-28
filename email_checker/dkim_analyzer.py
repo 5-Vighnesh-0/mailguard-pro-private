@@ -176,6 +176,15 @@ def detect_dkim_issues(tags: dict, key_length: int, selector: str) -> list:
     key_type = tags.get("k", "rsa")
     strength = key_strength(key_length, key_type)
 
+    if key_type.lower() not in ("rsa", "ed25519"):  # the only key types receivers implement (RFC 6376, RFC 8463)
+        issues.append(
+            {
+                "type": "unknown_key_type",
+                "severity": "high",
+                "description": f"DKIM selector {selector} has key type k={key_type}: receivers can't verify signatures with it.",
+            }
+        )
+
     if not tags.get("p"):
         issues.append(
             {

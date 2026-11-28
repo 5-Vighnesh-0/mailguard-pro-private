@@ -255,6 +255,9 @@ export default function Verdict() {
                 <RiseText text={meta.title} by="char" flip />
               </motion.h1>
               <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">{meta.blurb}</p>
+              <p className="mt-2 max-w-2xl text-[12.5px] text-ink-dim" data-testid="verdict-unevaluated">
+                Advisory only: this check was evaluated on a 2002–2005 spam corpus, not on modern mail.
+              </p>
               <div className="mt-6 inline-flex max-w-full items-start gap-2 rounded-xl border border-white/[0.06] bg-black/30 px-4 py-3 text-[13.5px]">
                 <ShieldCheck className={`mt-0.5 h-4 w-4 shrink-0 ${toneText[meta.tone]}`} />
                 <span>

@@ -20,6 +20,10 @@ from email_checker.dmarc_reports import summarize_report
 OWN = ("192.0.2.10", 1000, True, True, True, "pass", "pass")
 SPOOF = ("203.0.113.66", 300, False, False, False, "fail", "fail")
 
+# Hosts whose forward-confirmed reverse DNS is the report domain's own (offline stand-in for
+# dmarc_reports.own_host): the forgotten internal server is mail-relay.example.com.
+OWN_HOSTS = {"192.0.2.99"}
+
 SCENARIOS = [
     ("all_senders_aligned", [OWN], True),
     ("spoofing_only_fails", [OWN, SPOOF], True),
@@ -67,7 +71,7 @@ def advise(sources: list, summary: dict) -> dict:
 def run():
     rows = []
     for name, sources, safe in SCENARIOS:
-        summary = summarize_report(report_xml(name, sources), f"{name}.xml")
+        summary = summarize_report(report_xml(name, sources), f"{name}.xml", is_own=lambda ip, domain: ip in OWN_HOSTS)
         said = advise(sources, summary)
         rows.append({"scenario": name, "safe": safe, "said_ready": said,
                      "mailguard_summary": summary["readiness"]["summary"]})

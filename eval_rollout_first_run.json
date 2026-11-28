@@ -1,0 +1,134 @@
+{
+  "summary": {
+    "dns_only": {
+      "correct": 6,
+      "of": 10,
+      "unsafe_ready": [
+        "esp_not_aligned",
+        "empty_report",
+        "forgotten_internal_server",
+        "crm_misaligned_plus_spoofing"
+      ],
+      "needless_wait": []
+    },
+    "pass_rate": {
+      "correct": 8,
+      "of": 10,
+      "unsafe_ready": [],
+      "needless_wait": [
+        "spoofing_only_fails",
+        "heavy_spoofing_low_pass_rate"
+      ]
+    },
+    "mailguard": {
+      "correct": 9,
+      "of": 10,
+      "unsafe_ready": [
+        "forgotten_internal_server"
+      ],
+      "needless_wait": []
+    }
+  },
+  "rows": [
+    {
+      "scenario": "all_senders_aligned",
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    },
+    {
+      "scenario": "spoofing_only_fails",
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC, and p=reject would stop 1 unauthenticated source. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    },
+    {
+      "scenario": "esp_not_aligned",
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      },
+      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set up the misaligned services first."
+    },
+    {
+      "scenario": "forwarding_dkim_carries_it",
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    },
+    {
+      "scenario": "spf_only_sender",
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    },
+    {
+      "scenario": "empty_report",
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      },
+      "mailguard_summary": "No messages in this report, so it shows nothing about readiness."
+    },
+    {
+      "scenario": "forgotten_internal_server",
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC, and p=reject would stop 1 unauthenticated source. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    },
+    {
+      "scenario": "crm_misaligned_plus_spoofing",
+      "safe": false,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": false
+      },
+      "mailguard_summary": "Not ready in this report: 1 likely legitimate source would be blocked by p=reject. Set up the misaligned services first."
+    },
+    {
+      "scenario": "heavy_spoofing_low_pass_rate",
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": false,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC, and p=reject would stop 1 unauthenticated source. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    },
+    {
+      "scenario": "esp_dkim_aligned_spf_not",
+      "safe": true,
+      "said_ready": {
+        "dns_only": true,
+        "pass_rate": true,
+        "mailguard": true
+      },
+      "mailguard_summary": "Ready for p=reject in this report: every likely legitimate source passes DMARC. Unauthenticated sources should be ones you don't recognise. One report covers one provider and one period, so confirm across several before enforcing."
+    }
+  ]
+}

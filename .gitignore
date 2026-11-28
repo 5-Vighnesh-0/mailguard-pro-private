@@ -21,3 +21,9 @@ id_*
 
 # Installed packages (frontend/ and mobile/ have their own ignores)
 node_modules/
+public/
+
+# SpamAssassin corpus: fetched by download_data.py, not committed
+data/spam_2/
+data/easy_ham_2/
+data/*.tar.bz2

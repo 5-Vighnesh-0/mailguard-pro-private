@@ -18,9 +18,9 @@
     "error": {
       "cases": 12,
       "mailguard": {
-        "detected": 7,
+        "detected": 12,
         "of": 12,
-        "pct": 58.3
+        "pct": 100.0
       },
       "checkdmarc": {
         "detected": 11,
@@ -32,9 +32,9 @@
     "weakness": {
       "cases": 2,
       "mailguard": {
-        "detected": 1,
+        "detected": 2,
         "of": 2,
-        "pct": 50.0
+        "pct": 100.0
       },
       "checkdmarc": {
         "detected": 1,
@@ -46,9 +46,9 @@
     "all_faults": {
       "cases": 17,
       "mailguard": {
-        "detected": 11,
+        "detected": 17,
         "of": 17,
-        "pct": 64.7
+        "pct": 100.0
       },
       "checkdmarc": {
         "detected": 12,
@@ -59,9 +59,9 @@
     "same_denominator": {
       "cases": 15,
       "mailguard": {
-        "detected": 10,
+        "detected": 15,
         "of": 15,
-        "pct": 66.7
+        "pct": 100.0
       },
       "mailguard_exact_fault": {
         "detected": 0,
@@ -90,9 +90,9 @@
         "error": {
           "cases": 11,
           "mailguard": {
-            "detected": 7,
+            "detected": 11,
             "of": 11,
-            "pct": 63.6
+            "pct": 100.0
           },
           "checkdmarc": {
             "detected": 11,
@@ -103,9 +103,9 @@
         "weakness": {
           "cases": 2,
           "mailguard": {
-            "detected": 1,
+            "detected": 2,
             "of": 2,
-            "pct": 50.0
+            "pct": 100.0
           },
           "checkdmarc": {
             "detected": 1,
@@ -122,9 +122,9 @@
         "dkim"
       ],
       "mailguard": {
-        "detected": 1,
+        "detected": 2,
         "of": 2,
-        "pct": 50.0
+        "pct": 100.0
       },
       "mailguard_exact_fault": {
         "detected": 0,
@@ -143,10 +143,10 @@
       "checkdmarc_false_positives": 0
     },
     "head_to_head": {
-      "both": 8,
-      "mailguard_only": 2,
-      "checkdmarc_only": 4,
-      "neither": 1
+      "both": 12,
+      "mailguard_only": 3,
+      "checkdmarc_only": 0,
+      "neither": 0
     },
     "inconclusive": {
       "cases": 5,
@@ -162,14 +162,16 @@
       "category": "error",
       "record": "spf",
       "mailguard": {
-        "spf": []
+        "spf": [
+          "include_invalid_spf"
+        ]
       },
       "checkdmarc": {
         "spf": [
           "error: i0.case00.mglab.test: foo is not a valid SPF mechanism or modifier"
         ]
       },
-      "mailguard_detected": false,
+      "mailguard_detected": true,
       "mailguard_exact": null,
       "checkdmarc_detected": true
     },
@@ -198,14 +200,16 @@
       "category": "error",
       "record": "spf",
       "mailguard": {
-        "spf": []
+        "spf": [
+          "include_invalid_spf"
+        ]
       },
       "checkdmarc": {
         "spf": [
           "error: Include loop: case02.mglab.test -> a.case02.mglab.test -> case02.mglab.test"
         ]
       },
-      "mailguard_detected": false,
+      "mailguard_detected": true,
       "mailguard_exact": null,
       "checkdmarc_detected": true
     },
@@ -215,14 +219,16 @@
       "category": "error",
       "record": "spf",
       "mailguard": {
-        "spf": []
+        "spf": [
+          "invalid_ip"
+        ]
       },
       "checkdmarc": {
         "spf": [
           "error: ip4 must have a value"
         ]
       },
-      "mailguard_detected": false,
+      "mailguard_detected": true,
       "mailguard_exact": null,
       "checkdmarc_detected": true
     },
@@ -251,12 +257,14 @@
       "category": "weakness",
       "record": "spf",
       "mailguard": {
-        "spf": []
+        "spf": [
+          "overly_broad_ip"
+        ]
       },
       "checkdmarc": {
         "spf": []
       },
-      "mailguard_detected": false,
+      "mailguard_detected": true,
       "mailguard_exact": null,
       "checkdmarc_detected": false
     },
@@ -344,14 +352,16 @@
       "category": "error",
       "record": "dmarc",
       "mailguard": {
-        "dmarc": []
+        "dmarc": [
+          "invalid_fo"
+        ]
       },
       "checkdmarc": {
         "dmarc": [
           "error: 9 is not a valid option for the DMARC fo tag."
         ]
       },
-      "mailguard_detected": false,
+      "mailguard_detected": true,
       "mailguard_exact": null,
       "checkdmarc_detected": true
     },
@@ -381,12 +391,14 @@
       "category": "error",
       "record": "dkim",
       "mailguard": {
-        "dkim": []
+        "dkim": [
+          "unknown_key_type"
+        ]
       },
       "checkdmarc": {
         "dkim": null
       },
-      "mailguard_detected": false,
+      "mailguard_detected": true,
       "mailguard_exact": null,
       "checkdmarc_detected": null
     },

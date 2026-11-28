@@ -6,7 +6,8 @@ faults are well represented, and 150 random others. Real domains have no ground-
 so this reports where the two tools agree and disagree, and checkdmarc's own reason for every
 SPF disagreement, so each one can be checked by hand.
 
-    venv/bin/python eval_realworld.py    # -> eval_realworld.json
+    venv/bin/python eval_realworld.py                       # 300-domain sample -> eval_realworld.json
+    venv/bin/python eval_realworld.py data/realworld-random-700.txt eval_realworld_random.json
 """
 import os
 import tempfile
@@ -52,7 +53,9 @@ def table(rows, fact, bad):
 
 
 if __name__ == "__main__":
-    domains = [line.strip() for line in open("data/realworld-sample.txt") if line.strip() and not line.startswith("#")]
+    import sys
+    sample, out = (sys.argv[1:3] + ["data/realworld-sample.txt", "eval_realworld.json"][len(sys.argv[1:3]):])
+    domains = [line.strip() for line in open(sample) if line.strip() and not line.startswith("#")]
     with ThreadPoolExecutor(8) as pool:  # gentle on public resolvers from one address
         rows = list(pool.map(check, domains))
     summary = {
@@ -64,4 +67,4 @@ if __name__ == "__main__":
                               for r in rows if "error" not in r and r["ours"]["spf_valid"] != r["reference"]["spf_valid"]],
     }
     print(json.dumps({k: v for k, v in summary.items() if k != "spf_disagreements"}, indent=2))
-    json.dump({"generated_at": int(time.time()), "summary": summary, "rows": rows}, open("eval_realworld.json", "w"), indent=2)
+    json.dump({"generated_at": int(time.time()), "summary": summary, "rows": rows}, open(out, "w"), indent=2)

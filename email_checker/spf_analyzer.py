@@ -31,6 +31,24 @@ MODIFIERS = {"redirect", "exp"}
 KNOWN_MECHANISMS = {"all", "include", "a", "mx", "ptr", "ip4", "ip6", "exists"}
 
 
+def is_unknown_term(mech: dict) -> bool:
+    """A PermError term: not a known mechanism, and not a well-formed modifier (letter first, no
+    qualifier: RFC 7208 §6, §12), e.g. "-allgoogle-site-verification=..." from a missing space."""
+    if mech["type"] in KNOWN_MECHANISMS | MODIFIERS:
+        return False
+    return not re.match(r"^[A-Za-z][A-Za-z0-9._-]*=", mech["raw"])
+
+
+def is_invalid_ip(mech: dict) -> bool:
+    """ip4:/ip6: with a missing or malformed network, or the wrong IP version: a syntax error (PermError)."""
+    if mech["type"] not in ("ip4", "ip6"):
+        return False
+    try:
+        return ipaddress.ip_network(mech["value"], strict=False).version != int(mech["type"][-1])
+    except ValueError:
+        return True
+
+
 def parse_mechanism(mechanism: str) -> dict:
     """Parse a single SPF mechanism or modifier (redirect=, exp=)."""
     original = mechanism
@@ -132,22 +150,25 @@ def build_lookup_tree(
     mechanisms: list,
     domain: str,
     depth: int = 0,
-    visited_domains: set = None,
+    visited_domains: dict = None,
     via: str = "root",
     record: str = None,
     sender_domain: str = None,
+    ancestors: tuple = (),
 ) -> dict:
     """
     Follow include: and redirect= recursively, recording what each branch
     costs against the RFC 7208 §4.6.4 limit of 10 DNS lookups.
     """
     if visited_domains is None:
-        visited_domains = set()
+        visited_domains = {}  # target -> lookups its record costs, nested includes included
     if sender_domain is None:
         sender_domain = domain
 
     node = _node(domain, via, record)
-    if depth > 5:  # Prevent infinite recursion
+    # redirect= is ignored when the record has an "all" mechanism (RFC 7208 §6.1), so it costs nothing
+    has_all = any(m["type"] == "all" for m in mechanisms)
+    if depth > MAX_DNS_LOOKUPS:  # deeper chains are over the lookup limit anyway (loops are caught by visited_domains)
         node["error"] = "Nested too deeply"
         return node
 
@@ -157,6 +178,9 @@ def build_lookup_tree(
         if mech_type in ("ip4", "ip6"):
             node["ips"].append(f"{mech_type}:{mech['value']}")
 
+        elif mech_type == "redirect" and has_all:
+            continue
+
         elif mech_type in ("include", "redirect"):
             raw_target = mech.get("value", "")
             target = expand_macros(raw_target, domain, sender_domain) if raw_target else raw_target
@@ -165,16 +189,28 @@ def build_lookup_tree(
                 child["error"] = "Missing domain"
             elif target is None:
                 child["note"] = "Depends on the sending IP or address (SPF macro), so it can't be evaluated from DNS alone"
+            elif target.lower() in ancestors + (domain.lower(),):
+                # Including a domain that is already being evaluated never ends (RFC 7208 §4.6.4)
+                child["error"] = "Include loop back to an including domain (PermError)"
             elif target in visited_domains:
-                child["error"] = "Already included elsewhere (counted once more)"
+                # Receivers evaluate a repeated include again, nested lookups and all (RFC 7208 §4.6.4)
+                child["error"] = "Already included elsewhere (counted again)"
+                child["cost"] = visited_domains[target]
             else:
-                visited_domains.add(target)
+                visited_domains[target] = 0
                 try:
                     txt = safe_dns_query(target, "TXT")
                     records = [r for r in txt if parse_spf_record(r)]
                     if records:
                         sub = [parse_mechanism(m) for m in parse_spf_record(records[0])]
-                        child = build_lookup_tree(sub, target, depth + 1, visited_domains, mech_type, records[0], sender_domain)
+                        child = build_lookup_tree(sub, target, depth + 1, visited_domains, mech_type, records[0], sender_domain,
+                                                  ancestors + (domain.lower(),))
+                        # A syntax error in an included record is a PermError for every domain that
+                        # includes it (RFC 7208 §4.6), e.g. Yandex's "ipv4:" for ip4:
+                        visited_domains[target] = child["cost"]
+                        bad = [m["raw"] for m in sub if is_unknown_term(m) or is_invalid_ip(m)]
+                        if bad:
+                            child["error"] = f"Invalid term {bad[0]!r} in its SPF record (PermError)"
                     else:
                         child["error"] = "No SPF record at this domain (PermError)"
                         if not txt:
@@ -205,7 +241,7 @@ def build_lookup_tree(
 
 
 def count_dns_lookups(
-    mechanisms: list, domain: str, depth: int = 0, visited_domains: set = None
+    mechanisms: list, domain: str, depth: int = 0, visited_domains: dict = None
 ) -> int:
     """Recursively count DNS lookups per RFC 7208 (total of the lookup tree)."""
     return build_lookup_tree(mechanisms, domain, depth, visited_domains)["cost"]
@@ -308,7 +344,7 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
     # Check 4b: Unknown mechanisms are a PermError (RFC 7208 §5); unknown
     # modifiers (name=value) must be ignored
     for mech in mechanisms:
-        if mech["type"] not in KNOWN_MECHANISMS | MODIFIERS and "=" not in mech["type"]:
+        if is_unknown_term(mech):
             issues.append(
                 {
                     "type": "unknown_mechanism",
@@ -319,18 +355,23 @@ def detect_spf_issues(record: str, mechanisms: list) -> list:
 
     # Check 5: Validate IP addresses
     for mech in mechanisms:
-        if mech["type"] in ("ip4", "ip6") and mech["value"]:
-            try:
-                # Check if it's valid CIDR notation
-                ipaddress.ip_network(mech["value"], strict=False)
-            except ValueError:
-                issues.append(
-                    {
-                        "type": "invalid_ip",
-                        "severity": "high",
-                        "description": f"Invalid IP address in SPF: {mech['value']}",
-                    }
-                )
+        if is_invalid_ip(mech):
+            issues.append(
+                {
+                    "type": "invalid_ip",
+                    "severity": "high",
+                    "description": f"Invalid IP address in SPF: {mech['raw']} (PermError)",
+                }
+            )
+        elif mech["type"] in ("ip4", "ip6") and mech["qualifier"] == "+" and \
+                ipaddress.ip_network(mech["value"], strict=False).prefixlen < (8 if mech["type"] == "ip4" else 32):
+            issues.append(
+                {
+                    "type": "overly_broad_ip",
+                    "severity": "high",
+                    "description": f"SPF authorizes a huge address range: {mech['raw']}. Anyone on those networks can send as this domain.",
+                }
+            )
 
     return issues
 
@@ -380,11 +421,14 @@ def analyze_spf(domain: str) -> dict:
     lookup_count = lookup_tree["cost"]
 
     for broken in _tree_errors(lookup_tree, []):
+        missing = broken["error"].startswith("No SPF record")
         result["issues"].append(
             {
-                "type": "include_without_spf",
+                "type": "include_without_spf" if missing else "include_invalid_spf",
                 "severity": "high",
-                "description": f"{broken['via']} target {broken['domain']} has no SPF record, so evaluation ends in PermError.",
+                "description": f"{broken['via']} target {broken['domain']} "
+                + ("has no SPF record" if missing else f"is invalid: {broken['error'].removesuffix(' (PermError)')}")
+                + ", so evaluation ends in PermError.",
             }
         )
 
@@ -422,7 +466,7 @@ def analyze_spf(domain: str) -> dict:
         )
     permerror = (
         lookup_count > MAX_DNS_LOOKUPS or void_lookups > MAX_VOID_LOOKUPS or len(spf_records) > 1
-        or any(i["type"] in ("include_without_spf", "unknown_mechanism") for i in result["issues"])
+        or any(i["type"] in ("include_without_spf", "include_invalid_spf", "unknown_mechanism", "invalid_ip") for i in result["issues"])
     )
 
     result["analysis"] = {

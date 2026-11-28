@@ -1,30 +1,219 @@
-# MailGuard Pro — Email Authentication Analyzer
+# MailGuard Pro: DMARC Posture Assessment and Rollout Advisor
 
-MailGuard Pro checks how well a domain is protected against email spoofing.
-Enter a domain and it reads the domain's public DNS records, evaluates them the
-way a receiving mail server would, and returns a 0–100 score, a letter grade,
-and a prioritized list of fixes with the exact DNS records to publish.
+**Team:** Kennedy Robinson, Ashrita Koshy, Vighnesh Nair · **Track:** Industry-Focused Application ·
+CS/ECE 5584 Network Security, Virginia Tech, Fall 2026
 
-It needs no login, no mailbox access and no credentials: everything comes from
-public DNS that any mail server on the internet can already see.
+**Live demo:** https://mailguard-pro-1ueg.onrender.com (free hosting; the first visit after an idle
+period can take 30–50 s to wake up) · **Backup:** https://mailguard-pro-psi.vercel.app · No login
+needed.
 
-## Contents
+**Final version for grading:** tag `v1.0-final` (commit hash in the Canvas submission).
 
-- [What it checks](#what-it-checks)
-- [How the score works](#how-the-score-works)
-- [Accuracy](#accuracy)
-- [Project layout](#project-layout)
-- [Getting started](#getting-started)
-- [Configuration](#configuration)
-- [Running in production](#running-in-production)
-- [Database](#database)
-- [Web app](#web-app)
-- [API](#api)
-- [Monitoring](#monitoring)
-- [Testing](#testing)
-- [Evaluation](#evaluation)
-- [Mobile app](#mobile-app)
-- [Security and ethics](#security-and-ethics)
+## Overview
+
+MailGuard Pro checks how well a domain is protected against email spoofing. It reads the domain's
+public SPF, DKIM, DMARC and MX records, evaluates them the way a receiving mail server would
+(RFC 7208, 6376, 9989, 5321), and returns a 0–100 advisory score, prioritized fixes with the exact
+DNS records to publish, and a DMARC rollout plan that only recommends `p=reject` once the domain's
+DMARC aggregate reports show every legitimate sender passing.
+
+The evaluation scripts in this repository produce every table and number in the final report
+(see [Reproducing results](#reproducing-results)). They compare MailGuard with the open-source
+checker `checkdmarc` on labeled, held-out and 1,000 real domains, and test the rollout gate, the
+score's sensitivity and the latency.
+
+## Repository structure
+
+```
+app.py                     Flask app: API routes, scan orchestration (concurrent, 20 s deadline)
+wsgi.py, gunicorn.conf.py  Production entry point
+email_checker/
+  spf_analyzer.py          SPF: recursive include tree, 10-lookup limit, PermErrors
+  dkim_analyzer.py         DKIM: selector discovery, key type and strength
+  dmarc_analyzer.py        DMARC: policy, alignment, reporting, RFC 9989 public-suffix lookup
+  mx_analyzer.py, blacklist_analyzer.py, ...   other checks
+  scoring.py               weights, grade caps, "unknown is not missing"
+  advisor.py, generator.py rollout plan and suggested DNS records
+  dmarc_reports.py         aggregate-report parser and the p=reject readiness gate
+  email_analyzer.py        pasted-message check
+  dns_collecter.py, resolvers.py, cache.py      DNS layer with caching and failover
+  validators.py, rate_limiter.py, ...           input validation, SSRF and abuse protection
+frontend/                  React + Vite + Tailwind website (built into frontend/dist)
+tests/                     pytest suite (offline; DNS mocked)
+eval*.py                   evaluation scripts, one per report result
+eval*.json                 the recorded output of each script (the numbers in the report)
+data/                      frozen real-domain samples; the email corpus is downloaded here
+download_data.py           fetches the SpamAssassin corpus used by eval.py
+docs/evaluation-snapshot.md   every evaluation number with its denominator
+Dockerfile, render.yaml, vercel.json   deployment
+```
+
+## Requirements
+
+| | |
+|---|---|
+| OS | Tested on Ubuntu 26.04 (Linux) and on GitHub Actions `ubuntu-latest`; macOS and Windows work for the app (see Setup) |
+| Python | 3.11 or newer (CI uses 3.11, the demo 3.12, development 3.14) |
+| Node.js | 20.19+ or 22.12+, only to build the website |
+| GPU | Not needed |
+| Network | Live-DNS scripts and the app need internet access to public DNS; the offline scripts and tests do not |
+| Disk / RAM | ~300 MB (Python packages + website build), under 1 GB RAM |
+
+Approximate runtime on a home connection: setup 3–5 min; test suite ~10 s; offline evaluations
+under 1 min each; live-DNS evaluations 1–6 min each; all of them together about 25 min.
+
+## Setup
+
+Run from the repository root (`mailguard-pro/`), one line at a time.
+
+```bash
+python3 -m venv venv
+source venv/bin/activate              # Windows PowerShell: venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt   # app + test + evaluation dependencies (all pinned)
+cp .env.example .env                  # Windows: copy .env.example .env
+cd frontend && npm ci && npm run build && cd ..
+```
+
+`.env` works as-is for local use; nothing secret is required. See [Configuration](#configuration).
+
+## Data / Testbed
+
+| Data | Where it comes from | Setup |
+|---|---|---|
+| SpamAssassin public corpus (`spam_2`, `easy_ham_2`) for the message check | [spamassassin.apache.org/old/publiccorpus](https://spamassassin.apache.org/old/publiccorpus/) | `python download_data.py` (≈3 MB; checks SHA-256, extracts to `data/`) |
+| 300 and 700 real domains | Tranco top 10,000 list, frozen samples in `data/realworld-sample.txt` and `data/realworld-random-700.txt` | none (committed) |
+| 20 benchmark domains | `email_checker/real_world_benchmark.py` | none |
+| Labeled, holdout and clean test domains | generated in code: a synthetic DNS zone answers every query offline (`eval_labeled.py`) | none |
+| DMARC report scenarios | generated in code from fixed seeds (`eval_rollout.py`, `eval_rollout_holdout.py`) | none |
+
+No virtual machines or special network setup: the live-DNS scripts only make ordinary DNS queries
+for public records.
+
+## How to run
+
+**1. The app** (after Setup):
+
+```bash
+python app.py        # then open http://127.0.0.1:5002 ; Ctrl+C stops it
+```
+
+Scan a domain (e.g. `github.com`), or open **Reports → Load sample (not ready)** to see the
+rollout gate.
+
+**2. The tests:**
+
+```bash
+pytest               # 234 offline tests
+ruff check .         # lint
+```
+
+**3. The evaluations**, in this order (each writes the `.json` named in the table below):
+
+```bash
+python download_data.py
+python eval.py
+python eval_labeled.py
+python eval_holdout.py
+python eval_clean.py
+python eval_rollout.py
+python eval_rollout_holdout.py
+python eval_dns.py
+python eval_reference.py
+python eval_lat.py
+python eval_load.py
+python eval_realworld.py
+python eval_realworld.py data/realworld-random-700.txt eval_realworld_random.json
+python eval_adjudicate.py          # needs the two eval_realworld runs
+python eval_sensitivity.py
+```
+
+## Reproducing results
+
+| Report result | Command | Output file |
+|---|---|---|
+| Message check vs baselines, SpamAssassin held-out split | `python eval.py` | `eval_results.json` |
+| Development set: 35 faults + 8 clean, MailGuard vs checkdmarc | `python eval_labeled.py` | `eval_labeled.json` |
+| Holdout: 22 cases + 10 clean (first run kept in `eval_holdout_first_run.json`) | `python eval_holdout.py` | `eval_holdout.json` |
+| False alarms: 40 more clean domains, real-world rate | `python eval_clean.py` | `eval_clean.json` |
+| Rollout gate, 10 scenarios (first run in `eval_rollout_first_run.json`) | `python eval_rollout.py` | `eval_rollout.json` |
+| Rollout gate, 50 frozen generated scenarios | `python eval_rollout_holdout.py` | `eval_rollout_holdout.json` |
+| 20 domains vs a presence-only baseline (posture, defects, grades) | `python eval_dns.py` | `eval_dns.json` |
+| Agreement with checkdmarc on 8 facts, 20 domains | `python eval_reference.py` | `eval_reference.json` |
+| Latency, cold vs warm cache | `python eval_lat.py` (and `eval_dns.py`) | `eval_lat.json` |
+| Load test, 1–20 concurrent scans | `python eval_load.py` | `eval_load.json` |
+| Real domains: 300 sample + 700 random vs checkdmarc | `python eval_realworld.py` (twice, see above) | `eval_realworld.json`, `eval_realworld_random.json` |
+| Hand-checked verdict for every real-domain disagreement | `python eval_adjudicate.py` | `eval_adjudicate.json` |
+| Score sensitivity to weights and caps, 1,000 domains | `python eval_sensitivity.py` | `eval_sensitivity.json` |
+
+`docs/evaluation-snapshot.md` lists every number with its denominator. The committed `.json` files
+are the runs reported.
+
+## Expected output 
+
+Offline scripts reproduce exactly. Live-DNS scripts drift as real domains change their records, so
+expect numbers close to these:
+
+| Script | Expect |
+|---|---|
+| `pytest` | `234 passed, 17 deselected` |
+| `eval.py` | spam detected 90.0%, false-positive rate 1.2% (per-message timing varies by machine) |
+| `eval_labeled.py` | MailGuard 27/27 shared faults, checkdmarc 23/27, 0/8 false positives |
+| `eval_holdout.py` | MailGuard 15/15 shared, checkdmarc 12/15, 0/5 failed lookups reported as missing (first run: 10/15) |
+| `eval_clean.py` | MailGuard 0/50 false positives (95% bound ≤ 7.1%) |
+| `eval_rollout_holdout.py` | MailGuard 34/50, pass-rate rule 37/50, DNS-only advice 12/50 |
+| `eval_reference.py` | 100% agreement on each of the 8 facts |
+| `eval_realworld.py` | invalid SPF: both ≈87, MailGuard only ≈3, checkdmarc only ≈10, neither ≈158 |
+| `eval_adjudicate.py` | 14 MailGuard right, 4 both flag, 4 transient, 1 ambiguous; exits with an error if a new disagreement has no verdict |
+| `eval_sensitivity.py` | one weight ±10 changes 2–12% of grades |
+| `eval_load.py` | 0 incomplete scans; p95 a few seconds at 20 concurrent |
+
+A typical `eval_holdout.py` line: `spf_include_loop  error  MG HIT  CD HIT`, then a JSON summary.
+
+## Ethics / Legal statement
+
+MailGuard performs **passive lookups of public DNS records only**: the same records every mail server
+on the internet reads. It sends no mail to scanned domains, attempts no login or authentication, and
+contains **no attack or penetration-testing code**. The real-domain evaluations query only public
+DNS for well-known domains (the Tranco list); no system was probed or tested beyond that. The
+security tests (SSRF, XXE, rate limiting) run offline against our own code. The message corpus is a
+public research dataset.
+
+Because the app makes DNS and HTTPS requests for user-supplied names, it validates input, rejects
+names resolving to private or reserved addresses (SSRF and DNS rebinding), rate-limits per client
+and per target domain, and sends strict security headers. Never commit keys or secrets: `.env`,
+`*.pem`, `*.key` and `id_*` are git-ignored, and none are needed to run or evaluate the project.
+
+## Known issues and limitations
+
+- **Test sets:** the labeled, holdout and clean sets and the rollout scenarios are written by the
+  team. The 1,000 real domains add real-world evidence, but measure agreement with checkdmarc;
+  every disagreement is hand-checked in `eval_adjudicate.py`.
+- **After-fix numbers:** the holdout (15/15) and the first rollout set (10/10) were re-run after
+  fixing what they found, so they are no longer unseen tests; the first runs are kept and reported.
+- **Rollout gate:** cannot tell a legitimate server with no authentication and no confirmed reverse
+  DNS from a spoofer, and ignores failures below 1% of a report (`eval_rollout_holdout.py`).
+- **Score:** the weights and caps are a design choice, checked for sensitivity but not fitted to data.
+- **Not evaluated:** monitoring, the blocklist check, and the message check on modern mail (its
+  corpus is from 2002–2005).
+- **DKIM:** selectors can't be listed through DNS, so keys under an unknown selector are reported as
+  unverified.
+- **Live-DNS results drift** as domains change their records. The demo's free hosting sleeps when
+  idle; scan history and monitoring are not kept on the free demo (no database attached).
+
+## Acknowledgments
+
+- [checkdmarc](https://github.com/domainaware/checkdmarc) by Sean Whalen: the comparison tool in every evaluation.
+- [Apache SpamAssassin public corpus](https://spamassassin.apache.org/old/publiccorpus/): message-check evaluation data.
+- [Tranco list](https://tranco-list.eu/) (Le Pochat et al., NDSS 2019): real-domain samples.
+- [Public Suffix List](https://publicsuffix.org/) via `publicsuffixlist`: organizational and public-suffix domains.
+- [dnspython](https://www.dnspython.org/), [Flask](https://flask.palletsprojects.com/), [React](https://react.dev/), [Vite](https://vite.dev/) and [Tailwind CSS](https://tailwindcss.com/).
+- **AI assistance:** Claude (Anthropic) was used to help write and review code, the evaluation scripts and
+  documentation. The team reviewed, ran and verified all code and results; details are in the report's
+  AI-use statement.
+
+---
+
+# Reference
 
 ## What it checks
 
@@ -34,7 +223,7 @@ Every scan runs these checks concurrently against live DNS:
 |---|---|---|
 | **SPF** | RFC 7208 | Record syntax, the final `all` qualifier (following `redirect=`), every `include:` resolved recursively and counted against the 10-lookup limit, void lookups, duplicate records, SPF macros (`%{d}`, `%{o}`) |
 | **DKIM** | RFC 6376 | Probes ~80 common selectors (plus your own), key type and length, testing mode (`t=y`), weak hashes, revoked keys. Uses the `_domainkey` zone to tell "no DKIM" apart from "keys under a selector we can't guess" |
-| **DMARC** | RFC 7489 | Policy (`p`, `sp`, `pct`), alignment, reporting addresses, organizational-domain fallback via the Public Suffix List, and whether external report addresses are authorized (§7.1) |
+| **DMARC** | RFC 9989 (replaces RFC 7489) | Policy (`p`, `sp`, `pct`), alignment, reporting addresses, organizational-domain fallback via the Public Suffix List, and whether external report addresses are authorized (§7.1) |
 | **MX** | RFC 5321 | Mail servers, redundancy, reachability, null MX |
 | **Blocklists** | DNSBL | MX IPs against Spamhaus ZEN, SpamCop, Barracuda and PSBL (Spamhaus PBL policy listings are not counted as spam listings). Not weighted: a listing caps the grade |
 
@@ -81,153 +270,6 @@ other checks) and the report is marked **Partial score**. Partial reports are
 not cached, so a rescan retries them. DKIM keys that exist under a selector
 nobody can guess are handled the same way and shown as **Unverified**. If DNS
 doesn't answer at all, the API returns `503` instead of a grade.
-
-## Accuracy
-
-`eval_reference.py` scans the 20 benchmark domains with the real scan path and
-compares every fact against an independent reference: the open-source
-[checkdmarc](https://github.com/domainaware/checkdmarc) library, plus the
-internet.nl method for DKIM (NOERROR vs NXDOMAIN on `_domainkey`).
-
-On 28 Sep 2026 the scanner agreed with the reference on **100%** of facts
-(SPF presence, validity, lookup count and `all` qualifier; DMARC presence and
-policy; MX count; DNSSEC; MTA-STS; TLS-RPT; BIMI; DKIM) for all 20 domains.
-Where the two legitimately differ (checkdmarc doesn't expand SPF macro
-includes), the field is skipped and recorded in `eval_reference.json`.
-
-```bash
-venv/bin/pip install -r requirements-dev.txt
-venv/bin/python eval_reference.py              # all benchmark domains
-venv/bin/python eval_reference.py example.com  # or specific domains
-```
-
-## Project layout
-
-```
-app.py                  Flask app: API routes, scan orchestration, CLI commands
-wsgi.py                 WSGI entry point (gunicorn)
-email_checker/
-  *_analyzer.py         one module per check (spf, dkim, dmarc, mx, dnssec, mtasts,
-                        dane, tlsrpt, bimi, ptr, blacklist) + email_analyzer (message check)
-  scoring.py            weights, grade caps, unknown-check handling
-  advisor.py            DMARC rollout plan
-  generator.py          suggested DNS records
-  dns_collecter.py      cached DNS queries          resolvers.py  resolver selection/failover
-  db.py                 database layer (SQLite / Postgres)
-  history.py            scan history                 monitor.py    change monitoring + alerts
-  store.py, cache.py    shared (Redis) and in-memory caches
-  validators.py, domains.py, rate_limiter.py, domain_limiter.py, auth.py, metrics.py, mailer.py
-frontend/               React + Vite + Tailwind web app (built into frontend/dist)
-tests/                  pytest suite (offline by default)
-data/                   SpamAssassin corpus used by eval.py
-eval*.py, eval*.json    evaluation scripts and their recorded results
-```
-
-## Getting started
-
-You need three things installed first:
-
-| Tool | Version | Check with |
-|---|---|---|
-| Python | 3.11 or newer | `python3 --version` (Windows: `python --version`) |
-| Node.js | 20.19+ or 22.12+ (the website build needs it) | `node -v` |
-| Git | any | `git --version` |
-
-Get Node from [nodejs.org](https://nodejs.org) (the LTS version) if yours is older.
-Run every command below **one line at a time**, from the folder named in each step.
-
-### 1. Set up Python (run in `mailguard-pro/`)
-
-macOS / Linux:
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-Windows (PowerShell):
-
-```powershell
-python -m venv venv
-venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
-```
-
-If PowerShell refuses to run `Activate.ps1`, run
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again.
-The `.env` file works as-is for local use; see [Configuration](#configuration) to change settings.
-
-### 2. Build the website (run in `mailguard-pro/frontend/`)
-
-```bash
-cd frontend
-npm ci
-npm run build
-cd ..
-```
-
-This creates `frontend/dist/`, which the server needs. It must finish **without
-errors**; if `npm ci` says "Unsupported engine", update Node (see the table above).
-The build folder is not stored in git, so every new copy of the project needs this step.
-
-### 3. Start the server (run in `mailguard-pro/`, with the venv active)
-
-macOS / Linux:
-
-```bash
-python3 app.py
-```
-
-Windows:
-
-```powershell
-python app.py
-```
-
-Open **http://127.0.0.1:5002** in your browser. If port 5002 is busy, the
-terminal prints the port it used instead. Stop the server with Ctrl+C.
-
-Next time you only need to activate the venv (step 2's `activate` line) and run step 4.
-After changing anything in `frontend/src`, repeat step 3.
-
-### Troubleshooting
-
-| You see | Cause and fix |
-|---|---|
-| `Frontend not built` in the browser | Step 3 didn't finish. Run it again and fix any errors it prints (usually an old Node). Reload the page; no restart needed. |
-| `Scan failed` / "DNS lookups didn't answer" | Your network blocks public DNS servers. In `.env` set `DNS_RESOLVERS=system`, then restart the server. |
-| `The token '&&' is not a valid statement separator` | Older PowerShell doesn't support `&&`. Run the commands one line at a time as shown above. |
-| `ModuleNotFoundError` when starting | The venv isn't active. Run the `activate` line from step 2 first. |
-
-### Frontend development (hot reload)
-
-On macOS / Linux, one command starts the API and the Vite dev server together
-(run in `mailguard-pro/`, after steps 2 and 3):
-
-```bash
-./dev.sh
-```
-
-Open **http://localhost:5173**. Ctrl+C stops both. It picks the first free
-port from 5002 for the API and points Vite's `/api` proxy at it, and runs
-`npm install` in `frontend/` if `node_modules` is missing.
-
-On Windows, or to run them separately, use two terminals:
-
-```bash
-python app.py                     # terminal 1, in mailguard-pro/: API on :5002
-```
-
-```bash
-cd frontend
-npm run dev                       # terminal 2: http://localhost:5173, proxies /api to :5002
-```
-
-If `app.py` started on another port (for example 5003), start Vite with
-`API_PORT=5003 npm run dev` (PowerShell: `$env:API_PORT=5003; npm run dev`).
 
 ## Configuration
 
@@ -362,66 +404,3 @@ cd frontend
 npm test                          # Vitest
 npm run typecheck
 ```
-
-## Evaluation
-
-The measurements in the project report are regenerated by these scripts, run
-from the repository root:
-
-```bash
-# Message classification on the SpamAssassin corpus (offline, deterministic)
-tar xjf data/20050311_spam_2.tar.bz2 -C data/
-tar xjf data/20030228_easy_ham_2.tar.bz2 -C data/
-python eval.py                    # -> eval_results.json
-
-# Domain posture vs a presence-only baseline (live DNS)
-python eval_dns.py                # -> eval_dns.json
-
-# Scan latency, cold vs cached (live DNS)
-python eval_lat.py                # -> eval_lat.json
-
-# Scan facts vs checkdmarc (live DNS)
-python eval_reference.py          # -> eval_reference.json
-
-# Labeled misconfiguration set: MailGuard vs checkdmarc (offline, synthetic DNS zone)
-python eval_labeled.py            # -> eval_labeled.json
-
-# Holdout: faults not used for tuning, frozen before its first run (same zone and rule)
-python eval_holdout.py            # -> eval_holdout.json
-
-# Rollout gate: report-based "ready for p=reject?" vs DNS-only and pass-rate advice (offline)
-python eval_rollout.py            # -> eval_rollout.json
-
-# 300 real domains vs checkdmarc (live DNS; frozen sample in data/realworld-sample.txt)
-python eval_realworld.py          # -> eval_realworld.json
-
-# False alarms: 40 more clean controls, plus the real-world rate (offline)
-python eval_clean.py             # -> eval_clean.json
-
-# Load: scans in flight at once, p50/p95 and throughput (live DNS)
-python eval_load.py               # -> eval_load.json
-```
-
-`eval.py` reproduces bit-for-bit. The live-DNS scripts drift as the scanned
-domains change their records; the committed `.json` files are the recorded runs.
-
-Message check on the SpamAssassin corpus: TPR 90.0%, FPR 1.2% (precision
-98.7%). The rules were tuned only on files 500 onwards of each folder and are
-measured on the untouched first 500. The corpus predates
-Authentication-Results headers, so this measures the content heuristics alone.
-
-## Security and ethics
-
-All measurements are passive lookups of publicly published DNS records. The
-tool sends no mail to scanned domains, attempts no authentication, and contains
-no attack or penetration-testing code.
-
-Because it issues DNS queries and HTTPS requests for user-supplied names, it:
-
-- validates input against RFC label rules and rejects names resolving to
-  private or reserved address space (DNS-rebinding and SSRF mitigation);
-- rate-limits per client IP and per target domain;
-- sends strict security headers (CSP, frame denial, no sniffing) and allows
-  cross-origin API calls only from an explicit `CORS_ORIGINS` list.
-
-Never commit keys or secrets. `.env`, `*.pem`, `*.key` and `id_*` are ignored.
