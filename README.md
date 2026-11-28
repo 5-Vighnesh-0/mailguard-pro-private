@@ -44,7 +44,6 @@ eval*.py                   evaluation scripts, one per report result
 eval*.json                 the recorded output of each script (the numbers in the report)
 data/                      frozen real-domain samples; the email corpus is downloaded here
 download_data.py           fetches the SpamAssassin corpus used by eval.py
-docs/evaluation-snapshot.md   every evaluation number with its denominator
 Dockerfile, render.yaml, vercel.json   deployment
 ```
 
@@ -145,8 +144,7 @@ python eval_sensitivity.py
 | Hand-checked verdict for every real-domain disagreement | `python eval_adjudicate.py` | `eval_adjudicate.json` |
 | Score sensitivity to weights and caps, 1,000 domains | `python eval_sensitivity.py` | `eval_sensitivity.json` |
 
-`docs/evaluation-snapshot.md` lists every number with its denominator. The committed `.json` files
-are the runs reported.
+The committed `.json` files are the runs reported.
 
 ## Expected output 
 
@@ -328,8 +326,7 @@ Backups: `flask --app wsgi monitor-backup` writes a consistent copy of the
 SQLite file; for Postgres use `pg_dump` or your provider's snapshots.
 
 Scan history keeps the latest 200 scans per domain and is served by
-`GET /api/history/<domain>`. More detail, including when to add migrations:
-[docs/database-and-mobile.md](docs/database-and-mobile.md).
+`GET /api/history/<domain>`. 
 
 ## Web app
 
