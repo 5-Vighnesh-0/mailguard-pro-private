@@ -49,7 +49,11 @@ def test_totals_and_pass_rule():
 
 
 def test_spf_alone_passes_dmarc():
-    xml = NOT_READY.replace(b"<dkim>fail</dkim>\n        <spf>fail</spf>", b"<dkim>fail</dkim>\n        <spf>pass</spf>", 1)
+    #For Linux
+    #xml = NOT_READY.replace(b"<dkim>fail</dkim>\n        <spf>fail</spf>", b"<dkim>fail</dkim>\n        <spf>pass</spf>", 1)
+
+    #For Windows
+    xml = NOT_READY.replace(b"\r\n", b"\n").replace(b"<dkim>fail</dkim>\n        <spf>fail</spf>", b"<dkim>fail</dkim>\n        <spf>pass</spf>", 1)
     s = summarize_report(xml, "r.xml")
     assert _source(s, "198.51.100.25")["dmarc_pass"] == 340
 

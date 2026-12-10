@@ -152,7 +152,7 @@ expect numbers close to these:
 
 | Script | Expect |
 |---|---|
-| `pytest` | `234 passed, 17 deselected` |
+| `pytest` | Linux: 234 passed, 17 deselected; Windows: 233 passed, 1 skipped, 17 deselected |
 | `eval.py` | spam detected 90.0%, false-positive rate 1.2% (per-message timing varies by machine) |
 | `eval_labeled.py` | MailGuard 27/27 shared faults, checkdmarc 23/27, 0/8 false positives |
 | `eval_holdout.py` | MailGuard 15/15 shared, checkdmarc 12/15, 0/5 failed lookups reported as missing (first run: 10/15) |
@@ -165,6 +165,8 @@ expect numbers close to these:
 | `eval_load.py` | 0 incomplete scans; p95 a few seconds at 20 concurrent |
 
 A typical `eval_holdout.py` line: `spf_include_loop  error  MG HIT  CD HIT`, then a JSON summary.
+On Windows, the file descriptor leak test is intentionally skipped because it requires the Linux /proc filesystem.
+**Note:** In `tests/test_dmarc_reports.py`, if `test_spf_alone_passes_dmarc` fails due to platform-specific line endings, uncomment the appropriate Linux or Windows implementation and comment out the other before rerunning the tests.
 
 ## Ethics / Legal statement
 
