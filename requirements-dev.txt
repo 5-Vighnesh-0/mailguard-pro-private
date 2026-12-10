@@ -2,6 +2,7 @@
 pytest==7.4.3
 fakeredis==2.38.0
 ruff==0.13.3
+scikit-learn==1.10.0
 pip-audit==2.9.0
 checkdmarc==6.0.3          # the reference tool in every evaluation
 cryptography==50.0.1       # test DKIM keys in eval_labeled.py (also a checkdmarc dependency)
