@@ -1,13 +1,12 @@
 # MailGuard Pro: DMARC Posture Assessment and Rollout Advisor
 
-**Team:** Kennedy Robinson, Ashrita Koshy, Vighnesh Nair · **Track:** Industry-Focused Application ·
+**Team:** Kennedy Robinson, Ashrita Koshy, Vighnesh Nair · 
+
+**Track:** Industry-Focused Application ·
 CS/ECE 5584 Network Security, Virginia Tech, Fall 2026
 
 **Live demo:** https://mailguard-pro-1ueg.onrender.com (free hosting; the first visit after an idle
-period can take 30–50 s to wake up) · **Backup:** https://mailguard-pro-psi.vercel.app · No login
-needed.
-
-**Final version for grading:** tag `v1.0-final` (commit hash in the Canvas submission).
+period can take 30–50 s to wake up) · 
 
 ## Overview
 
@@ -44,7 +43,7 @@ eval*.py                   evaluation scripts, one per report result
 eval*.json                 the recorded output of each script (the numbers in the report)
 data/                      frozen real-domain samples; the email corpus is downloaded here
 download_data.py           fetches the SpamAssassin corpus used by eval.py
-Dockerfile, render.yaml, vercel.json   deployment
+Dockerfile, render.yaml, deployment
 ```
 
 ## Requirements
@@ -205,9 +204,7 @@ and per target domain, and sends strict security headers. Never commit keys or s
 - [Tranco list](https://tranco-list.eu/) (Le Pochat et al., NDSS 2019): real-domain samples.
 - [Public Suffix List](https://publicsuffix.org/) via `publicsuffixlist`: organizational and public-suffix domains.
 - [dnspython](https://www.dnspython.org/), [Flask](https://flask.palletsprojects.com/), [React](https://react.dev/), [Vite](https://vite.dev/) and [Tailwind CSS](https://tailwindcss.com/).
-- **AI assistance:** Claude (Anthropic) was used to help write and review code, the evaluation scripts and
-  documentation. The team reviewed, ran and verified all code and results; details are in the report's
-  AI-use statement.
+
 
 ---
 
