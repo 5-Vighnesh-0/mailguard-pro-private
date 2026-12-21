@@ -8,12 +8,12 @@ gunicorn==26.2.0           # >=22.0 for CVE-2024-1135 (request smuggling)
 flask-limiter==4.1.1
 
 # DNS
-dnspython==2.8.0           # >=2.6.1 for CVE-2023-29483 (TuDoor); 2.8.0 closes its per-query epoll selector (2.7.0 leaked one fd per query until the server hit its open-file limit)
+dnspython==2.9.2           # >=2.9.2 for GHSA-45c3-73f7-pv4m and GHSA-vvf4-9x63-8xvv; >=2.8.0 closes its per-query epoll selector (2.7.0 leaked one fd per query until the server hit its open-file limit)
 publicsuffixlist==1.0.2.20260925
 
 # HTTPS (MTA-STS policy fetch)
 urllib3==2.8.0            # 2.8.0 fixes PYSEC-2026-4175, -4176 and -4177
-certifi==2026.7.22
+certifi==2026.10.23
 
 # Database: SQLite by default, Postgres when DATABASE_URL is set
 sqlalchemy==2.0.52

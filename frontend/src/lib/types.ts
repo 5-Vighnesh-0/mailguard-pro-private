@@ -323,7 +323,7 @@ export interface DmarcReportSource {
     dkim: { domain: string | null; result: string | null; selector: string | null }[];
     spf: { domain: string | null; result: string | null }[];
   };
-  classification: "pass" | "misaligned" | "unauthenticated";
+  classification: "pass" | "misaligned" | "yours_unauthenticated" | "unauthenticated";
   explanation: string;
   fix: string | null;
 }

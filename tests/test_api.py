@@ -59,6 +59,35 @@ def test_scan_rejects_bad_domain(client):
     assert r.status_code == 400 and "Invalid domain" in r.get_json()["error"]
 
 
+@pytest.mark.parametrize("target", [
+    "127.0.0.1", "127.1", "2130706433", "0177.0.0.1", "0x7f000001", "0x7f.0.0.1",
+    "169.254.169.254", "10.0.0.1", "localhost", "[::1]", "::1", "::ffff:127.0.0.1",
+])
+def test_scan_rejects_ssrf_targets(client, target):
+    """SSRF: IP literals in any encoding, and names that aren't public domains, never reach DNS."""
+    r = client.post("/api/scan", json={"domain": target})
+    assert r.status_code == 400, target
+
+
+def test_scan_rejects_domain_resolving_to_private_ip(client, monkeypatch):
+    """SSRF via DNS: a public-looking name that points at an internal address is refused."""
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(None, None, None, None, ("10.1.2.3", 0))])
+    r = client.post("/api/scan", json={"domain": "internal.example.com"})
+    assert r.status_code == 400 and "private IP" in r.get_json()["error"]
+
+
+def test_scan_is_rate_limited_per_client(client, monkeypatch):
+    """DoS: the 21st scan from one address within a minute gets 429; another address is unaffected."""
+    monkeypatch.setattr(app_module, "validate_domain_safe", lambda d: d)
+    monkeypatch.setattr(app_module, "get_assessment", lambda d, **k: {"domain": d})
+    codes = [client.post("/api/scan", json={"domain": "example.com"}, environ_overrides={"REMOTE_ADDR": "203.0.113.77"}).status_code
+             for _ in range(21)]
+    assert 429 not in codes[:20] and codes[20] == 429
+    other = client.post("/api/scan", json={"domain": "example.com"}, environ_overrides={"REMOTE_ADDR": "203.0.113.78"})
+    assert other.status_code != 429
+
+
 def test_api_keys_plain_and_hashed(monkeypatch):
     import hashlib
 
@@ -215,3 +244,13 @@ def test_report_page_has_its_own_link_preview(client, tmp_path, monkeypatch):
     assert 'og:title" content="State of email security 2026' in html and "100,000 domains" in html
     assert "Generic" not in html
     assert "Generic" in client.get("/benchmark").get_data(as_text=True)  # other pages keep the defaults
+
+
+def test_benchmark_builds_inside_the_request_on_vercel(client, monkeypatch):
+    """Vercel freezes the process after the response, so the benchmark can't be built in the background there."""
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setattr(app_module.benchmark_cache, "get", lambda k: None)
+    monkeypatch.setattr(app_module.benchmark_cache, "set", lambda *a, **k: None)
+    monkeypatch.setattr(app_module, "_run_benchmark", lambda: {"domains": ["example.com"]})
+    r = client.get("/api/benchmark")
+    assert r.status_code == 200 and r.get_json() == {"domains": ["example.com"]}

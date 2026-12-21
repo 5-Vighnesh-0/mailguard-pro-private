@@ -15,3 +15,11 @@ def _isolated_database(tmp_path, monkeypatch):
     # Sign-in providers come only from each test, never from a developer's real .env
     for name in ("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "APPLE_AUDIENCES", "APP_REDIRECT_PREFIXES"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Each test starts with empty per-IP counters, so earlier tests can't use up 127.0.0.1's minute."""
+    from email_checker.rate_limiter import limiter
+
+    limiter.reset()

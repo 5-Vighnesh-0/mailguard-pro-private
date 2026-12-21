@@ -150,7 +150,7 @@ def build_lookup_tree(
     mechanisms: list,
     domain: str,
     depth: int = 0,
-    visited_domains: set = None,
+    visited_domains: dict = None,
     via: str = "root",
     record: str = None,
     sender_domain: str = None,
@@ -161,11 +161,13 @@ def build_lookup_tree(
     costs against the RFC 7208 §4.6.4 limit of 10 DNS lookups.
     """
     if visited_domains is None:
-        visited_domains = set()
+        visited_domains = {}  # target -> lookups its record costs, nested includes included
     if sender_domain is None:
         sender_domain = domain
 
     node = _node(domain, via, record)
+    # redirect= is ignored when the record has an "all" mechanism (RFC 7208 §6.1), so it costs nothing
+    has_all = any(m["type"] == "all" for m in mechanisms)
     if depth > MAX_DNS_LOOKUPS:  # deeper chains are over the lookup limit anyway (loops are caught by visited_domains)
         node["error"] = "Nested too deeply"
         return node
@@ -175,6 +177,9 @@ def build_lookup_tree(
 
         if mech_type in ("ip4", "ip6"):
             node["ips"].append(f"{mech_type}:{mech['value']}")
+
+        elif mech_type == "redirect" and has_all:
+            continue
 
         elif mech_type in ("include", "redirect"):
             raw_target = mech.get("value", "")
@@ -188,9 +193,11 @@ def build_lookup_tree(
                 # Including a domain that is already being evaluated never ends (RFC 7208 §4.6.4)
                 child["error"] = "Include loop back to an including domain (PermError)"
             elif target in visited_domains:
-                child["error"] = "Already included elsewhere (counted once more)"
+                # Receivers evaluate a repeated include again, nested lookups and all (RFC 7208 §4.6.4)
+                child["error"] = "Already included elsewhere (counted again)"
+                child["cost"] = visited_domains[target]
             else:
-                visited_domains.add(target)
+                visited_domains[target] = 0
                 try:
                     txt = safe_dns_query(target, "TXT")
                     records = [r for r in txt if parse_spf_record(r)]
@@ -200,6 +207,7 @@ def build_lookup_tree(
                                                   ancestors + (domain.lower(),))
                         # A syntax error in an included record is a PermError for every domain that
                         # includes it (RFC 7208 §4.6), e.g. Yandex's "ipv4:" for ip4:
+                        visited_domains[target] = child["cost"]
                         bad = [m["raw"] for m in sub if is_unknown_term(m) or is_invalid_ip(m)]
                         if bad:
                             child["error"] = f"Invalid term {bad[0]!r} in its SPF record (PermError)"
@@ -233,7 +241,7 @@ def build_lookup_tree(
 
 
 def count_dns_lookups(
-    mechanisms: list, domain: str, depth: int = 0, visited_domains: set = None
+    mechanisms: list, domain: str, depth: int = 0, visited_domains: dict = None
 ) -> int:
     """Recursively count DNS lookups per RFC 7208 (total of the lookup tree)."""
     return build_lookup_tree(mechanisms, domain, depth, visited_domains)["cost"]

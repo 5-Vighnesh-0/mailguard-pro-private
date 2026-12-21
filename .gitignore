@@ -29,3 +29,6 @@ debug_images/
 /package-lock.json
 /skills-lock.json
 /data/
+
+# Vercel build output (frontend/dist copied here)
+public/

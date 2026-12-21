@@ -22,6 +22,7 @@ const SAMPLES = [
 const CLASS: Record<DmarcReportSource["classification"], { label: string; tone: Tone }> = {
   pass: { label: "Passing", tone: "pass" },
   misaligned: { label: "Misaligned", tone: "warn" },
+  yours_unauthenticated: { label: "Yours, unauthenticated", tone: "warn" },
   unauthenticated: { label: "Unauthenticated", tone: "fail" },
 };
 

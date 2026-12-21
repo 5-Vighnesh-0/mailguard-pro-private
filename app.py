@@ -585,7 +585,7 @@ def api_analyze_email():
 @require_turnstile
 def api_dmarc_report():
     """Summarize an uploaded DMARC aggregate report. Read in memory, never stored or logged."""
-    from email_checker.dmarc_reports import ReportError, summarize_report
+    from email_checker.dmarc_reports import ReportError, own_host, summarize_report
 
     upload = request.files.get("file")
     if upload is None or not upload.filename:
@@ -593,7 +593,7 @@ def api_dmarc_report():
     if not upload.filename.lower().endswith((".xml", ".gz", ".zip")):
         return _json_error("Upload a .xml, .xml.gz or .zip DMARC aggregate report.", 400)
     try:
-        return jsonify(summarize_report(upload.read(), upload.filename))
+        return jsonify(summarize_report(upload.read(), upload.filename, is_own=own_host))
     except ReportError as e:
         return _json_error(str(e), 400)
 
@@ -678,6 +678,16 @@ def api_benchmark():
     """Live benchmark of well-known domains (cached for 6 hours, rebuilt in the background)."""
     data = benchmark_cache.get("latest")
     if data is not None:
+        return jsonify(data)
+    if os.getenv("VERCEL"):
+        # Serverless: the process is frozen once a response is sent, so a background
+        # build never finishes. Build inside the request; concurrent visitors wait for it.
+        with _benchmark_lock:
+            data = benchmark_cache.get("latest")
+            if data is None:
+                data = _run_benchmark()
+                benchmark_cache.set("latest", data)
+                benchmark_cache.set("last", data, ttl=BENCHMARK_KEEP)
         return jsonify(data)
     # One background build at a time; requests never wait the ~80s it takes
     if _benchmark_lock.acquire(blocking=False):

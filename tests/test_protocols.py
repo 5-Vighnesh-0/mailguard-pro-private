@@ -136,6 +136,26 @@ class TestSpfVoidLookups:
         }))
         assert not spf_analyzer.analyze_spf("example.com")["analysis"]["permerror"]
 
+    def test_repeated_include_counts_its_nested_lookups_again(self, monkeypatch):
+        # nitrotype.com: sendgrid.net (which includes ab.sendgrid.net) appears twice; checkdmarc counted 11, we said 10
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({
+            ("example.com", "TXT"): ["v=spf1 include:a.example.net include:esp.example.org -all"],
+            ("a.example.net", "TXT"): ["v=spf1 include:esp.example.org ~all"],
+            ("esp.example.org", "TXT"): ["v=spf1 include:ab.esp.example.org ~all"],
+            ("ab.esp.example.org", "TXT"): ["v=spf1 ip4:192.0.2.0/24 ~all"],
+        }))
+        assert spf_analyzer.analyze_spf("example.com")["analysis"]["lookup_count"] == 5  # a, esp, ab, then esp and ab again
+
+    def test_redirect_is_ignored_when_record_has_all(self, monkeypatch):
+        # headtopics.com: "redirect=_spf.yandex.net include:_spf.yandex.net ~all" costs one branch, not two
+        monkeypatch.setattr(spf_analyzer, "safe_dns_query", dns({
+            ("example.com", "TXT"): ["v=spf1 redirect=_spf.example.net include:_spf.example.net ~all"],
+            ("_spf.example.net", "TXT"): ["v=spf1 include:a.example.net include:b.example.net ~all"],
+            ("a.example.net", "TXT"): ["v=spf1 ip4:192.0.2.0/24 ~all"],
+            ("b.example.net", "TXT"): ["v=spf1 ip4:198.51.100.0/24 ~all"],
+        }))
+        assert spf_analyzer.analyze_spf("example.com")["analysis"]["lookup_count"] == 3
+
     def test_bad_ip_values_are_permerror(self, monkeypatch):
         # can.az publishes "ip4:" with nothing after it
         for rec in ("v=spf1 ip4: ~all", "v=spf1 ip4:2001:db8::1 ~all", "v=spf1 ip4:192.0.2.0/28ip4:198.51.100.1 ~all"):

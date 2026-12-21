@@ -1,10 +1,10 @@
 {
   "n": 12,
-  "cold_mean": 464.5,
-  "cold_p50": 259.7,
-  "cold_p95": 1118.6,
-  "cold_max": 1118.6,
-  "warm_mean": 255.3,
-  "warm_p95": 925.9,
-  "speedup": 1.8
+  "cold_mean": 572.1,
+  "cold_p50": 341.1,
+  "cold_p95": 3054.6,
+  "cold_max": 3054.6,
+  "warm_mean": 375.0,
+  "warm_p95": 998.3,
+  "speedup": 1.5
 }

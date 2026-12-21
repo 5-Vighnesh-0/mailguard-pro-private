@@ -90,21 +90,185 @@ works: SPF, DMARC and MX take 0–3 ms when warm. The difference is the blacklis
 this network today. The warm figure is therefore dominated by DNSBL latency, which
 depends on the network the scan runs from. With n=12, p95 is the single slowest domain.
 
-## 5. Private branch (`app`) after fixing the holdout misses
+## 5. Added after the Presentation 3 feedback (2026-11-13)
 
-After the holdout run, `app` was changed to flag the three faults it still missed:
-an invalid DMARC `fo=` value (`invalid_fo`), a DKIM key type other than rsa or ed25519
-(`unknown_key_type`), and an SPF `ip4` range wider than /8 or `ip6` wider than /32
-(`overly_broad_ip`). After those fixes it scores 15/15 on the shared holdout cases
-(checkdmarc 12/15) and 17/17 overall, with 0/10 clean false positives. It still scores
-27/27 on the labeled set.
+### Rollout gate (`eval_rollout.py`): is it safe to move to p=reject?
 
-Because the fixes were made after seeing the holdout, 15/15 is now a development score
-like 35/35. Any future accuracy claim needs a new holdout.
+There are 10 DMARC-report scenarios, each with a known answer, frozen before the first run. "Safe" means
+every legitimate sender passes DMARC. An empty report is not evidence.
 
-On the same day the live-DNS evals were also re-run on `app` (`eval_dns.json`, `eval_lat.json`,
-`eval_reference.json` in this branch): concurrent cold mean 465 ms (p95 1119 ms), warm 255 ms;
-17/20 domains pass presence-only, because `app` finds twitter.com's 1024-bit key under the
-`google` selector even though `_domainkey.twitter.com` answers NXDOMAIN. The `_domainkey`
-reference probe still says "absent", so DKIM agreement is 19/20 there: the reference is the
-one that is wrong. The course report quotes the `main` numbers, since that is the code graders run.
+| Advisor | Correct | Said "ready" but would block real mail | Said "wait" when already safe |
+|---|---|---|---|
+| DNS-only advice (records valid, so go to reject) | 6/10 | 4 | 0 |
+| Pass rate ≥ 95% | 8/10 | 0 | 2 |
+| **MailGuard report gate** | **9/10** | **1** | 0 |
+
+- **MailGuard's one miss:** a legitimate internal server with no SPF or DKIM at all. Reports can't tell
+  it apart from spoofing, so MailGuard calls it spoofing. Its summary still warns: "Unauthenticated
+  sources should be ones you don't recognise."
+- **Pass-rate rule:** wrongly says "wait" whenever spoofing volume is high.
+- **Caveat:** the scenarios are self-written.
+
+### Real domains (`eval_realworld.py`): 300 domains, live DNS
+
+The sample is frozen in `data/realworld-sample.txt`:
+- 150 Tranco top-10k domains that either tool had flagged for invalid SPF in an earlier 9,981-domain comparison
+- 150 random others
+
+Real domains have no labels, so the table counts agreement between the two tools.
+
+| | Both flag | MailGuard only | checkdmarc only | Neither |
+|---|---|---|---|---|
+| Invalid SPF (259 compared) | 86 | 4 | 11 | 158 |
+| Missing DMARC (299 compared) | 71 | 0 | 1 | 227 |
+
+Of checkdmarc's 11:
+- **6 are the holdout weakness seen in real life:** 5 nested includes of a domain with no SPF record, and 1 empty `ip4:`.
+- **1 is probably a checkdmarc error:** an uppercase `v=SPF1`, which RFC 7208 treats as case-insensitive.
+- **1 is a lookup-count difference:** checkdmarc counted 11, MailGuard 10.
+- **1 is an include whose DNS server failed (SERVFAIL),** which checkdmarc counts as an error.
+- **2 are checkdmarc finding no SPF record.**
+
+On the other side, 3 of MailGuard's 4 are "include target has no SPF", which checkdmarc didn't flag.
+Each reason is listed in `eval_realworld.json`.
+
+### Load (`eval_load.py`): 20 benchmark domains, scan engine, cache cleared per level
+
+| Scans in flight | Scans/s | p50 | p95 | Incomplete |
+|---|---|---|---|---|
+| 1 | 1.1 | 545 ms | 2595 ms | 0 |
+| 5 | 7.8 | 330 ms | 1707 ms | 0 |
+| 10 | 9.2 | 653 ms | 916 ms | 0 |
+| 20 | 14.4 | 756 ms | 1237 ms | 0 |
+
+This measures the engine, not HTTP; the per-IP rate limit deliberately refuses a single client's burst.
+The operating system's own DNS cache warms across levels, so the higher levels are somewhat optimistic.
+
+### Holdout inconclusive cases
+
+There were 5 cases: DNS timeouts for SPF, DKIM and MX, a DMARC SERVFAIL, and keys under an unguessable DKIM selector.
+- **MailGuard:** reported "missing" in 0/5; it marked each one unknown.
+- **checkdmarc:** reported "missing" in 0/3. Two of the cases are DKIM, which it doesn't check.
+
+### Threat tests (`tests/test_api.py`, `tests/test_dmarc_reports.py`, `tests/test_mtasts.py`)
+
+- **SSRF:** these are all rejected before any DNS lookup:
+  - `127.0.0.1`, `127.1`, `2130706433`, `0177.0.0.1`, `0x7f000001`, `0x7f.0.0.1`
+  - `169.254.169.254`, `10.0.0.1`, `localhost`, `[::1]`, `::1`, `::ffff:127.0.0.1`
+  - a public-looking name that resolves to 10.x
+- **XXE and billion-laughs XML:** rejected.
+- **Rate limit:** the 21st scan in a minute from one address gets HTTP 429, and other addresses are unaffected.
+- **Suite:** 219 offline tests pass.
+
+### More clean controls (`eval_clean.py`), added 2026-11-16
+
+There are 40 further clean domains, frozen before the first run. Each is valid but unusual: SPF macros and
+redirects, DMARC `np`/`ri`/`rf`/size limits, 3072-bit, 4096-bit and Ed25519 DKIM keys, IPv6 and provider MX hosts.
+
+| | MailGuard | checkdmarc |
+|---|---|---|
+| False positives, 40 new clean domains | **0/40** | 6/40 |
+| With the 10 holdout clean domains | **0/50 (95% bound ≤ 7.1%)** | 6/50 |
+
+Of checkdmarc's 6:
+- **5 are notices that RFC 9989 removed `pct`, `ri`, `rf` and the rua size limit.** These are fair deprecation warnings, not
+  false alarms, and MailGuard doesn't warn about them yet.
+- **1 is missing reverse DNS on IPv6 MX hosts,** a gap in our test zone.
+
+**Real world (from `eval_realworld.json`):**
+- Of the 162 domains whose SPF checkdmarc rated valid, MailGuard called 4 invalid: **2.5%, 95% bound ≤ 6.2%**.
+- 3 of those 4 are `include:` targets with no SPF record (a PermError under RFC 7208).
+
+## 6. After fixing the misses (2026-11-24, Presentation 3 feedback)
+
+The professor asked us to match checkdmarc on the checks both tools perform, then re-run the holdout. Fixed in the
+group code (ported from the development branch, each with a unit test):
+- SPF: invalid terms inside *included* records, include loops, empty or malformed `ip4:`/`ip6:`, glued tokens, include
+  chains deeper than 5, and overly broad `ip4`/`ip6` ranges
+- DMARC: `fo=` validation; an advisory notice for tags RFC 9989 removed (`pct`, `ri`, `rf`)
+- DKIM: unknown key types (`k=dsa`)
+- Rollout gate: a failing source whose forward-confirmed reverse DNS is the report domain's own is "yours, unauthenticated"
+  and blocks readiness, instead of being counted as spoofing
+
+| | First run (frozen) | After fixes |
+|---|---|---|
+| Holdout, shared with checkdmarc | 10/15 (checkdmarc 12/15) | **15/15** (checkdmarc 12/15) |
+| Holdout, outside checkdmarc's scope | 1/2 | 2/2 |
+| Rollout gate, 10 scenarios | 9/10 | 10/10 |
+| False positives, 50 clean domains | 0/50 | 0/50 |
+
+The after-fix numbers are **not** fresh holdout scores: the fixes were made after seeing the misses. The frozen first-run
+results are kept in `eval_holdout_first_run.json` and `eval_rollout_first_run.json`.
+
+## 7. Final report evidence (2026-11-24, all re-run once on the final code)
+
+### Real domains: 1,000 (`eval_realworld.py`)
+
+- **300 sample:** the frozen 300 from Section 5.
+- **700 random:** a further 700 drawn uniformly at random from the Tranco top 10,000 (`data/realworld-random-700.txt`,
+  seed 2026, frozen before the run).
+
+| | Both | MailGuard only | checkdmarc only | Neither |
+|---|---|---|---|---|
+| Invalid SPF, 300 sample (258) | 87 | 3 | 10 | 158 |
+| Invalid SPF, 700 random (527) | 23 | 1 | 2 | 501 |
+| Missing DMARC, 300 sample (299) | 71 | 0 | 1 | 227 |
+| Missing DMARC, 700 random (698) | 213 | 0 | 6 | 479 |
+
+### Every disagreement checked by hand (`eval_adjudicate.py`)
+
+All 23 disagreements were checked against live DNS and RFC 7208 / RFC 9989:
+
+| Verdict | Count | Typical cause |
+|---|---|---|
+| MailGuard right | 14 | checkdmarc misreads SPF split into quoted strings (incl. via CNAME), a record starting with a stray quote, macro includes, extra TXT next to DMARC |
+| Both flag the fault, labelled differently | 4 | multiple or malformed DMARC records |
+| Ambiguous in the RFC | 1 | upper-case `v=SPF1` |
+| Transient DNS | 4 | answers differed between the two tools' lookups |
+| checkdmarc right | 0 | (five earlier ones were MailGuard bugs, fixed below) |
+
+The adjudication found four MailGuard bugs, all now fixed with tests:
+- a repeated include was counted without its nested lookups (nitrotype.com: 11 lookups, not 10)
+- `redirect=` was counted although `~all` makes receivers ignore it (headtopics.com: 8, not 16)
+- no RFC 9989 policy discovery up to the public suffix (thefuse.co.za, web.nhk)
+- an empty `ip4:` (can.az)
+
+### Rollout gate: 50 new frozen scenarios (`eval_rollout_holdout.py`)
+
+| | Correct | Unsafe "ready" | Needless "wait" |
+|---|---|---|---|
+| DNS-only advice | 12/50 | 38 | 0 |
+| Pass rate ≥ 95% | 37/50 | 2 | 11 |
+| **MailGuard** | **34/50** | 10 | 6 |
+| *MailGuard, the 17 scenarios with no hard case* | *17/17* | *0* | *0* |
+
+Every MailGuard error comes from the three hard profiles built in on purpose:
+- **10 unsafe "ready":** a legitimate sender failing on a few messages, under the 1% noise floor (6); your own
+  server with no authentication and no confirmed reverse DNS (3); both in the same scenario (1).
+- **6 needless "wait":** a spoofer that passes SPF for its own domain.
+
+### Score sensitivity: 996 real domains (`eval_sensitivity.py`)
+
+The same evidence was re-scored under other weights and caps. Grades that change:
+
+| Change | Grades changing |
+|---|---|
+| One weight ±10 points | 2.3–12.0% |
+| Equal weights | 12.6% |
+| DMARC-heavy (25/20/45/10) | 10.1% |
+| No MX weight | 9.6% |
+| No caps | 12.9% |
+| All caps 10 points stricter | 21.6% |
+
+Mean score changes stay between 1 and 4 points.
+
+**Worked missing-evidence example: archive.ph** (DKIM keys exist under an unguessable selector)
+- **MailGuard:** SPF 100%, DMARC 60%, MX 100%, with weights renormalised to 40/40/20, gives 84 (B).
+- **If unknown counted as 0%:** 63 (D).
+
+### Unchanged
+
+- Development set: 27/27.
+- Holdout after fixes: 15/15 shared and 2/2 outside scope (first run 10/15).
+- 0/50 false positives.
+- Reference agreement on the 20 benchmark domains: 100% on all 8 facts.

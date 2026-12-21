@@ -141,6 +141,18 @@ def detect_dmarc_issues(tags: dict) -> list:
             }
         )
 
+    # RFC 9989 (DMARCbis, replacing RFC 7489) removed these tags; receivers following it ignore them
+    removed = [t for t in ("pct", "ri", "rf") if t in tags]
+    if removed:
+        issues.append(
+            {
+                "type": "obsolete_tags",
+                "severity": "low",
+                "description": f"RFC 9989 removed the {', '.join(removed)} tag{'s' if len(removed) > 1 else ''}; receivers that follow it ignore "
+                + ("them" if len(removed) > 1 else "it") + ". For a trial run use p=none (or t=y) instead of pct.",
+            }
+        )
+
     # Validate reporting URIs
     if "rua" in tags:
         for uri in tags["rua"].split(","):

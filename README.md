@@ -302,6 +302,15 @@ gunicorn logs a warning at startup for each of the first four that is missing.
    `flask --app wsgi monitor-run` hourly (cron, Cloud Scheduler).
 8. Your load balancer or orchestrator restarts the container when `/api/health` fails.
 
+**On Vercel** (how mailguardpro.site runs): `vercel.json` builds `frontend/dist`
+and serves every path through the Flask function, so the security headers apply
+to the pages too. Set `DATABASE_URL` (Postgres; the disk is throwaway),
+`LOG_DIR=/tmp/logs` and `TRUSTED_PROXY_COUNT=1`, plus the secrets listed in
+`render.yaml`. Monitoring and backups run from GitHub Actions, not on the host.
+Point the domain at Vercel with DNS only (Cloudflare's grey cloud): behind the
+orange-cloud proxy every visitor would share Cloudflare's addresses and rate
+limits.
+
 ## Database
 
 One database stores monitoring subscriptions, their change history, and the

@@ -13,7 +13,7 @@ import logging
 import os
 import time
 
-LOG_DIR = "logs"
+LOG_DIR = os.getenv("LOG_DIR", "logs")  # serverless hosts allow writes only under /tmp
 KEEP_DAYS = int(os.getenv("AUDIT_LOG_DAYS", "30"))
 
 os.makedirs(LOG_DIR, exist_ok=True)
